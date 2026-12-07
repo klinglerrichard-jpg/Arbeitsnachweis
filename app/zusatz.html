@@ -1,0 +1,46 @@
+  <!-- Anmeldung (Supabase) -->
+  <form class="auth-screen" id="authScreen" hidden autocomplete="on">
+    <img class="auth-logo" id="authLogo" alt="Klingler – das Bad, die Heizung">
+    <h2>Arbeitsnachweis</h2>
+    <p>Bitte mit Ihrer Firmen-E-Mail und Ihrem Passwort anmelden.</p>
+    <input type="email" id="authEmail" placeholder="E-Mail" autocomplete="username" required>
+    <input type="password" id="authPw" placeholder="Passwort" autocomplete="current-password" required>
+    <div class="auth-msg" id="authMsg" hidden></div>
+    <button type="submit" class="primary-btn" id="authBtn">Anmelden</button>
+  </form>
+
+  <div class="acct-bar" id="acctBar" hidden>
+    <span class="who" id="acctWho"></span>
+    <span class="outbox-badge" id="outboxBadge" hidden></span>
+    <button type="button" id="myListBtn">Meine Nachweise</button>
+    <button type="button" id="acctBtn">Konto</button>
+  </div>
+  <div class="korr-banner" id="korrBanner" hidden>
+    <b>Korrektur für das Büro</b>
+    <span id="korrText"></span><br>
+    <button type="button" id="korrCancel">Korrektur abbrechen und neues Formular</button>
+  </div>
+
+  <!-- Meine Nachweise -->
+  <div class="sheet-backdrop" id="mySheet" hidden>
+    <div class="sheet" role="dialog" aria-labelledby="myTitle">
+      <div class="sheet-title" id="myTitle">Meine Nachweise</div>
+      <div class="sheet-sub" id="mySub">Die letzten 50 Nachweise</div>
+      <div class="my-list" id="myList"></div>
+      <button type="button" class="ghost-btn" id="myClose">Schließen</button>
+    </div>
+  </div>
+
+  <!-- Konto -->
+  <div class="sheet-backdrop" id="acctSheet" hidden>
+    <div class="sheet acct-sheet" role="dialog" aria-labelledby="acctTitle">
+      <div class="sheet-title" id="acctTitle">Mein Konto</div>
+      <div class="sheet-sub" id="acctInfo"></div>
+      <span class="lbl">Neues Passwort (mind. 8 Zeichen)</span>
+      <input type="password" id="acctPw1" autocomplete="new-password" minlength="8">
+      <input type="password" id="acctPw2" autocomplete="new-password" minlength="8" placeholder="Passwort wiederholen">
+      <button type="button" class="primary-btn" id="acctPwSave">Passwort ändern</button>
+      <button type="button" class="secondary-btn" id="acctLogout">Abmelden</button>
+      <button type="button" class="ghost-btn" id="acctClose">Schließen</button>
+    </div>
+  </div>

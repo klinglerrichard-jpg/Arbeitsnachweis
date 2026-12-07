@@ -1,0 +1,37 @@
+
+  /* ---------- Anmeldung, Konto, Senden ans Büro ---------- */
+  .auth-screen{ position:absolute; inset:0; z-index:60; background:var(--surface); display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:14px; padding:28px 24px calc(28px + env(safe-area-inset-bottom,0px)); }
+  .auth-screen .auth-logo{ align-self:center; width:220px; max-width:80%; }
+  .auth-screen h2{ font-family:"Archivo Narrow", sans-serif; text-transform:uppercase; letter-spacing:.03em; color:var(--brand); margin:6px 0 0; text-align:center; font-size:1.3rem; }
+  .auth-screen p{ margin:0; color:var(--muted); font-size:.9rem; text-align:center; }
+  .auth-screen input, .acct-sheet input{ width:100%; font:inherit; font-size:1rem; padding:12px; border:1.5px solid var(--line-strong); border-radius:10px; background:var(--surface); color:var(--text); }
+  .auth-msg{ padding:10px 12px; border-radius:10px; font-size:.9rem; background:#fbe9e5; color:var(--danger); }
+  .auth-msg.ok{ background:#e4f3e9; color:#1d6b3e; }
+
+  .acct-bar{ display:flex; align-items:center; gap:8px; padding:7px 14px; background:var(--brand-mid); color:#fff; font-size:.82rem; }
+  .acct-bar .who{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.92; }
+  .acct-bar button{ background:rgba(255,255,255,.12); color:#fff; border:0; border-radius:999px; padding:5px 11px; font:inherit; font-weight:600; font-size:.78rem; cursor:pointer; }
+  .outbox-badge{ background:#f0a43a; color:#2b1a00; border-radius:999px; padding:3px 9px; font-weight:700; font-size:.74rem; white-space:nowrap; }
+
+  .korr-banner{ margin:10px 14px 0; padding:10px 12px; border-radius:10px; background:#fdf1dc; color:#6b4106; font-size:.86rem; border-left:4px solid #c27a12; }
+  .korr-banner b{ display:block; margin-bottom:2px; }
+  .korr-banner button{ margin-top:6px; background:none; border:0; padding:0; color:#6b4106; text-decoration:underline; font:inherit; font-weight:600; cursor:pointer; }
+
+  .send-btn{ background:#1d7a46 !important; }
+  .send-result{ padding:10px 12px; border-radius:10px; font-size:.9rem; background:#e4f3e9; color:#1d6b3e; }
+  .send-result.wait{ background:#fdf1dc; color:#6b4106; }
+  .send-result.err{ background:#fbe9e5; color:var(--danger); }
+
+  .my-list{ display:flex; flex-direction:column; gap:8px; max-height:58vh; overflow:auto; margin:6px 0 10px; }
+  .my-item{ border:1.5px solid var(--line); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:4px; }
+  .my-item .row{ display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .my-item .t{ font-weight:600; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .my-item .d{ font-size:.8rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .my-item .bem{ font-size:.84rem; background:#fdf1dc; color:#6b4106; padding:6px 8px; border-radius:8px; }
+  .st{ font-size:.72rem; font-weight:700; padding:2px 9px; border-radius:999px; white-space:nowrap; }
+  .st.eingereicht{ background:#fdf1dc; color:#8a5408; }
+  .st.korrektur{ background:#fbe9e5; color:var(--danger); }
+  .st.freigegeben{ background:#e4f3e9; color:#1d6b3e; }
+  .st.wartet{ background:#e3f1fb; color:#1f5f94; }
+  .acct-sheet{ display:flex; flex-direction:column; gap:10px; }
+  .acct-sheet .lbl{ font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }

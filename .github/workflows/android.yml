@@ -1,0 +1,73 @@
+name: Android-App bauen
+
+# Baut bei jeder Änderung an der App die APK, signiert sie mit dem Firmenschlüssel
+# (GitHub-Secrets ANDROID_KEYSTORE_B64 und ANDROID_KEYSTORE_PASSWORD) und stellt sie
+# als Release bereit. Neueste Version immer unter:
+# https://github.com/klinglerrichard-jpg/Arbeitsnachweis/releases/latest/download/Arbeitsnachweis.apk
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/index.html', 'android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Werkzeuge bereitstellen
+        run: |
+          curl -fsSL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.4.1/apktool_2.4.1.jar
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "BT=$BT" >> "$GITHUB_ENV"
+          echo "Build-Tools: $BT"
+
+      - name: Version setzen
+        run: |
+          VC=$((100 + GITHUB_RUN_NUMBER))
+          VN="5.$GITHUB_RUN_NUMBER"
+          sed -i "s/versionCode: .*/versionCode: '$VC'/; s/versionName: .*/versionName: '$VN'/" android/apktool.yml
+          sed -i "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$VC\"/; s/android:versionName=\"[^\"]*\"/android:versionName=\"$VN\"/" android/AndroidManifest.xml
+          echo "VN=$VN" >> "$GITHUB_ENV"
+
+      - name: App-Inhalt übernehmen
+        run: |
+          mkdir -p android/assets
+          cp app/index.html android/assets/index.html
+
+      - name: APK bauen
+        run: java -jar apktool.jar b android -o unsigned.apk
+
+      - name: Ausrichten und signieren
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::error::Die Secrets ANDROID_KEYSTORE_B64 und ANDROID_KEYSTORE_PASSWORD fehlen (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          echo "$KS_B64" | base64 -d > ks.p12
+          "$BT/zipalign" -p -f 4 unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks ks.p12 --ks-type PKCS12 --ks-pass env:KS_PASS --key-pass env:KS_PASS --out Arbeitsnachweis.apk aligned.apk
+          rm -f ks.p12
+          "$BT/apksigner" verify --verbose Arbeitsnachweis.apk
+
+      - name: Als Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "app-v$VN" Arbeitsnachweis.apk \
+            --title "Arbeitsnachweis $VN" \
+            --notes "Automatisch gebaut aus Stand ${GITHUB_SHA::7}. Installation: APK am Handy öffnen und installieren." \
+            --latest
