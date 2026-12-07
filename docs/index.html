@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbeitsnachweis Verwaltung</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: feste Kopfleiste mit Reitern, darunter eine Arbeitsfläche je Reiter */
+:root{
+  --navy:#0d2c3e; --brand:#154889; --brand-soft:#e7eef7;
+  --bg:#f4f6f8; --surface:#ffffff; --line:#d9e0e7; --ink:#14212b; --muted:#5f7482;
+  --ok:#1d7a46; --ok-soft:#e3f3e9; --warn:#a3620a; --warn-soft:#fdf1dc; --bad:#b3261e; --bad-soft:#fbe7e5;
+  --f-display:"Archivo Narrow", "Arial Narrow", Arial, sans-serif;
+  --f-body:"Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0f171d; --surface:#162129; --line:#2a3944; --ink:#e6edf2; --muted:#93a6b3;
+    --brand-soft:#1c2f45; --ok-soft:#163222; --warn-soft:#3a2a10; --bad-soft:#3b1a18; color-scheme:dark; }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:15px/1.5 var(--f-body);background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--f-display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.hidden{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+
+/* Kopf */
+.top{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20}
+.top-in{max-width:1280px;margin:0 auto;padding:10px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.brand{display:flex;align-items:center;gap:12px;padding-bottom:10px}
+.brand img{height:30px;border-radius:3px;background:#fff;padding:2px}
+.brand b{font-family:var(--f-display);font-size:1.15rem;font-weight:600;letter-spacing:.02em}
+.who{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:.85rem;padding-bottom:10px}
+.who .rolle{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;background:rgba(255,255,255,.14);padding:2px 8px;border-radius:99px}
+.tabs{display:flex;gap:2px;width:100%;overflow-x:auto}
+.tab{background:none;border:0;color:#b9cad6;padding:10px 14px;border-bottom:3px solid transparent;cursor:pointer;font-weight:600;white-space:nowrap}
+.tab:hover{color:#fff}
+.tab[aria-selected="true"]{color:#fff;border-bottom-color:#7fb2e5}
+.linkbtn{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0;font-size:inherit}
+
+main{max-width:1280px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:14px}
+.head h1{font-size:1.6rem}
+.head .sp{flex:1}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.pad{padding:16px}
+
+/* Steuerelemente */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:7px 13px;border-radius:6px;cursor:pointer;font-weight:600;font-size:.9rem}
+.btn:hover{border-color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.warn{background:var(--warn);border-color:var(--warn);color:#fff}
+.btn.bad{color:var(--bad);border-color:var(--bad)}
+.btn.print{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid #7fb2e5;outline-offset:2px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+label.f input,label.f select,label.f textarea{text-transform:none;letter-spacing:0;font-weight:400;font-size:.95rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-width:0}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px 16px;border-bottom:1px solid var(--line)}
+.filters label.f{flex:1 1 150px}
+
+/* Kennzahlen */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.stat .k{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.stat .v{font-family:var(--f-display);font-size:1.7rem;font-weight:700;color:var(--brand)}
+
+/* Tabellen */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;background:var(--bg);white-space:nowrap}
+td.r,th.r{text-align:right}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover{background:var(--brand-soft)}
+tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+.empty{padding:28px 16px;color:var(--muted);text-align:center}
+
+.pill{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.pill.eingereicht{background:var(--warn-soft);color:var(--warn)}
+.pill.korrektur{background:var(--bad-soft);color:var(--bad)}
+.pill.freigegeben{background:var(--ok-soft);color:var(--ok)}
+.pill.inaktiv{background:var(--bad-soft);color:var(--bad)}
+.pill.aktiv{background:var(--ok-soft);color:var(--ok)}
+
+/* Detail */
+.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 24px;margin:14px 0}
+.kv .k{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.kv .v{font-weight:500;overflow-wrap:anywhere}
+.sec{margin-top:18px}
+.sec h3{font-size:1.05rem;margin-bottom:6px;color:var(--brand)}
+.note{border-left:4px solid var(--bad);background:var(--bad-soft);padding:8px 12px;border-radius:0 6px 6px 0;margin:10px 0}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.photos a{display:block;aspect-ratio:4/3;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.photos img{width:100%;height:100%;object-fit:cover;display:block}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.actions textarea{flex:1 1 280px;min-height:42px}
+.leistung{white-space:pre-wrap}
+
+/* Login */
+.login{max-width:380px;margin:9vh auto;padding:28px;display:flex;flex-direction:column;gap:14px}
+.login img{width:200px;align-self:center}
+.login h1{text-align:center;font-size:1.4rem}
+.msg{font-size:.9rem;padding:8px 12px;border-radius:6px}
+.msg.err{background:var(--bad-soft);color:var(--bad)}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}
+
+/* Formular-Raster */
+.formrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:8px;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100vw - 32px)}
+.toast.err{background:var(--bad)}
+.confirm{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+
+.print-head{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;color:#000;font-size:10pt}
+  .top,.filters,.no-print,.actions,.toast{display:none!important}
+  main{padding:0;max-width:none}
+  .panel,.stat{border:0}
+  .print-head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0d2c3e;padding-bottom:6px;margin-bottom:10px}
+  .print-head img{height:34px}
+  th{background:#eef2f5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr{break-inside:avoid}
+  .photos{grid-template-columns:repeat(4,1fr)}
+}
+</style>
+</head>
+<body>
+
+<!-- Anmeldung -->
+<section id="loginView" class="hidden">
+  <form class="login panel" id="loginForm">
+    <img src="klingler-logo.jpg" alt="Klingler – das Bad, die Heizung">
+    <h1>Arbeitsnachweis · Verwaltung</h1>
+    <label class="f">E-Mail<input type="email" id="loginEmail" autocomplete="username" required></label>
+    <label class="f">Passwort<input type="password" id="loginPw" autocomplete="current-password" required></label>
+    <div id="loginMsg" class="msg err hidden"></div>
+    <button class="btn primary" type="submit" id="loginBtn">Anmelden</button>
+  </form>
+</section>
+
+<!-- Anwendung -->
+<div id="appView" class="hidden">
+  <header class="top">
+    <div class="top-in">
+      <div class="brand"><img src="klingler-logo.jpg" alt=""><b>Arbeitsnachweis</b></div>
+      <div class="who"><span id="meName"></span><span class="rolle" id="meRolle"></span><button class="linkbtn" id="logoutBtn">Abmelden</button></div>
+      <nav class="tabs" role="tablist">
+        <button class="tab" role="tab" data-view="nachweise">Nachweise</button>
+        <button class="tab" role="tab" data-view="auswertung" data-min="verwaltung">Monatsauswertung</button>
+        <button class="tab" role="tab" data-view="mitarbeiter" data-min="admin">Mitarbeiter</button>
+        <button class="tab" role="tab" data-view="konto">Mein Konto</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="print-head"><img src="klingler-logo.jpg" alt=""><div id="printTitle"></div></div>
+
+    <!-- NACHWEISE -->
+    <section data-pane="nachweise">
+      <div id="listWrap">
+        <div class="head"><h1>Arbeitsnachweise</h1><span class="sp"></span>
+          <button class="btn" id="reloadBtn">Aktualisieren</button>
+          <button class="btn print" data-print="Arbeitsnachweise">Drucken</button>
+        </div>
+        <div class="stats" id="listStats"></div>
+        <div class="panel">
+          <div class="filters">
+            <label class="f">Von<input type="date" id="fVon"></label>
+            <label class="f">Bis<input type="date" id="fBis"></label>
+            <label class="f" id="fMaWrap">Monteur<select id="fMa"><option value="">Alle</option></select></label>
+            <label class="f">Status<select id="fStatus"><option value="">Alle</option><option value="eingereicht">Offen</option><option value="korrektur">Zur Korrektur</option><option value="freigegeben">Freigegeben</option></select></label>
+            <label class="f">Suche<input type="search" id="fText" placeholder="Kunde, Baustelle, Auftrag"></label>
+          </div>
+          <div class="tw"><table>
+            <thead><tr><th>Datum</th><th>Monteur</th><th>Auftraggeber</th><th>Baustelle / Auftrag</th><th class="r">Regiestd.</th><th class="r">Arbeitszeit</th><th>Status</th></tr></thead>
+            <tbody id="listBody"></tbody>
+          </table></div>
+        </div>
+      </div>
+
+      <div id="detailWrap" class="hidden"></div>
+    </section>
+
+    <!-- AUSWERTUNG -->
+    <section data-pane="auswertung" class="hidden">
+      <div class="head"><h1>Monatsauswertung</h1><span class="sp"></span>
+        <button class="btn" id="xlsBtn">Excel herunterladen</button>
+        <button class="btn print" data-print="Monatsauswertung">Drucken</button>
+      </div>
+      <div class="panel">
+        <div class="filters">
+          <label class="f">Monat<input type="month" id="aMonat"></label>
+          <label class="f">Nachweise<select id="aNur"><option value="alle">Alle eingereichten</option><option value="freigegeben">Nur freigegebene</option></select></label>
+        </div>
+        <div class="tw"><table id="aTable">
+          <thead><tr><th>Mitarbeiter</th><th class="r">Arbeitszeit Std.</th><th class="r">Regie Std.</th><th class="r">Werkstatt Std.</th><th class="r">Krankenstand Tage</th><th class="r">Urlaub Tage</th><th class="r">Schule Tage</th><th class="r">Feiertag Tage</th><th class="r">Fortzahlung Std.</th><th class="r">Zulagen</th><th class="r">Nachweise</th></tr></thead>
+          <tbody id="aBody"></tbody><tfoot id="aFoot"></tfoot>
+        </table></div>
+      </div>
+      <p class="no-print" style="color:var(--muted);font-size:.85rem">Stunden werden dem Namen zugeordnet, der im Nachweis bei der jeweiligen Position eingetragen ist. Krankenstand, Urlaub und Schule zählen nach Kalendertag im gewählten Monat.</p>
+    </section>
+
+    <!-- MITARBEITER -->
+    <section data-pane="mitarbeiter" class="hidden">
+      <div class="head"><h1>Mitarbeiter</h1><span class="sp"></span><button class="btn print" data-print="Mitarbeiterliste">Drucken</button></div>
+      <div class="panel pad no-print" style="margin-bottom:14px">
+        <h3 style="margin-bottom:10px">Mitarbeiter anlegen</h3>
+        <form id="newMaForm" class="formrow">
+          <label class="f">Name<input id="nmName" required autocomplete="off"></label>
+          <label class="f">E-Mail<input id="nmEmail" type="email" required autocomplete="off"></label>
+          <label class="f">Startpasswort<input id="nmPw" type="text" minlength="8" required autocomplete="new-password" placeholder="mind. 8 Zeichen"></label>
+          <label class="f">Rolle<select id="nmRolle"><option value="anwender">Anwender (Monteur)</option><option value="verwaltung">Verwaltung</option><option value="admin">Administrator</option></select></label>
+          <button class="btn primary" type="submit" id="nmBtn">Anlegen</button>
+        </form>
+      </div>
+      <div class="panel"><div class="tw"><table>
+        <thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th class="no-print">Passwort</th></tr></thead>
+        <tbody id="maBody"></tbody>
+      </table></div></div>
+    </section>
+
+    <!-- KONTO -->
+    <section data-pane="konto" class="hidden">
+      <div class="head"><h1>Mein Konto</h1></div>
+      <div class="panel pad" style="max-width:520px">
+        <div class="kv"><div class="k">Angemeldet als</div><div class="v" id="kEmail"></div></div>
+        <form id="pwForm" style="display:flex;flex-direction:column;gap:12px;margin-top:16px">
+          <h3>Passwort ändern</h3>
+          <label class="f">Neues Passwort<input type="password" id="pw1" minlength="8" required autocomplete="new-password"></label>
+          <label class="f">Neues Passwort wiederholen<input type="password" id="pw2" minlength="8" required autocomplete="new-password"></label>
+          <div><button class="btn primary" type="submit">Passwort speichern</button></div>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+(function(){
+"use strict";
+var SUPABASE_URL = "https://scyjcxvtaklfgnwvurth.supabase.co";
+var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjeWpjeHZ0YWtsZmdud3Z1cnRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MzA2MzgsImV4cCI6MjExMjIwNjYzOH0.3DOiLFKfQW1BRCIiXLsN0vdqEw8sxQLkn7okRtEPA7A";
+var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+var RANG = { anwender:1, verwaltung:2, admin:3 };
+var ROLLENNAME = { anwender:"Anwender", verwaltung:"Verwaltung", admin:"Administrator" };
+var STATUSNAME = { eingereicht:"Offen", korrektur:"Zur Korrektur", freigegeben:"Freigegeben" };
+var ARTNAME = { krankenstand:"Krankenstand", urlaub:"Urlaub", schule:"Schule", feiertag:"Feiertag", fortzahlung:"Andere Fortzahlung", zulage:"Zulage" };
+var me = null, profiles = [], current = null;
+
+function $(id){ return document.getElementById(id); }
+function el(tag, attrs, kids){
+  var e = document.createElement(tag);
+  if(attrs) for(var k in attrs){
+    if(k === "text") e.textContent = attrs[k];
+    else if(k === "cls") e.className = attrs[k];
+    else if(k.slice(0,2) === "on") e.addEventListener(k.slice(2), attrs[k]);
+    else if(attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  }
+  (kids || []).forEach(function(c){ if(c !== null && c !== undefined) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+  return e;
+}
+function toast(msg, err){
+  var t = $("toast"); t.textContent = msg; t.className = "toast" + (err ? " err" : "");
+  clearTimeout(toast._t); toast._t = setTimeout(function(){ t.className = "toast hidden"; }, err ? 6000 : 3000);
+}
+function fmtDate(d){ if(!d) return ""; var p = String(d).slice(0,10).split("-"); return p[2]+"."+p[1]+"."+p[0]; }
+function fmtH(n){ n = Number(n) || 0; return n.toLocaleString("de-AT",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtN(n){ n = Number(n) || 0; return n.toLocaleString("de-AT",{maximumFractionDigits:2}); }
+function sum(arr, f){ return (arr || []).reduce(function(a, x){ return a + (Number(f(x)) || 0); }, 0); }
+function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function profName(id){ var p = profiles.find(function(x){ return x.id === id; }); return p ? (p.name || p.email) : "–"; }
+function can(min){ return me && RANG[me.rolle] >= RANG[min]; }
+function pill(status){ return el("span", { cls:"pill " + status, text: STATUSNAME[status] || status }); }
+
+/* ---------- Anmeldung ---------- */
+$("loginForm").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var b = $("loginBtn"); b.disabled = true; $("loginMsg").classList.add("hidden");
+  sb.auth.signInWithPassword({ email: $("loginEmail").value.trim(), password: $("loginPw").value })
+    .then(function(r){
+      b.disabled = false;
+      if(r.error){ showLoginError(/invalid/i.test(r.error.message) ? "E-Mail oder Passwort stimmt nicht." : r.error.message); return; }
+      start();
+    });
+});
+function showLoginError(m){ var e = $("loginMsg"); e.textContent = m; e.classList.remove("hidden"); }
+$("logoutBtn").addEventListener("click", function(){ sb.auth.signOut().then(function(){ location.reload(); }); });
+
+function start(){
+  sb.auth.getUser().then(function(r){
+    if(!r.data || !r.data.user){ $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden"); return; }
+    var uid = r.data.user.id;
+    sb.from("profiles").select("id,name,email,rolle,aktiv,created_at").order("name").then(function(res){
+      if(res.error){ toast(res.error.message, true); return; }
+      profiles = res.data || [];
+      me = profiles.find(function(p){ return p.id === uid; });
+      if(!me || !me.aktiv){
+        sb.auth.signOut();
+        $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden");
+        showLoginError("Ihr Konto ist noch nicht freigeschaltet. Bitte wenden Sie sich an die Verwaltung.");
+        return;
+      }
+      $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
+      $("meName").textContent = me.name || me.email;
+      $("meRolle").textContent = ROLLENNAME[me.rolle];
+      $("kEmail").textContent = me.email;
+      document.querySelectorAll(".tab").forEach(function(t){ var m = t.getAttribute("data-min"); t.classList.toggle("hidden", !!m && !can(m)); });
+      $("fMaWrap").classList.toggle("hidden", !can("verwaltung"));
+      var sel = $("fMa"); sel.length = 1;
+      profiles.forEach(function(p){ sel.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
+      initFilters();
+      show(location.hash.replace("#","") || "nachweise");
+    });
+  });
+}
+
+/* ---------- Reiter ---------- */
+function show(view){
+  var tab = document.querySelector('.tab[data-view="'+view+'"]');
+  if(!tab || tab.classList.contains("hidden")) view = "nachweise";
+  document.querySelectorAll(".tab").forEach(function(t){ t.setAttribute("aria-selected", t.getAttribute("data-view") === view ? "true" : "false"); });
+  document.querySelectorAll("[data-pane]").forEach(function(p){ p.classList.toggle("hidden", p.getAttribute("data-pane") !== view); });
+  history.replaceState(null, "", "#" + view);
+  if(view === "nachweise"){ closeDetail(); loadList(); }
+  if(view === "auswertung") loadAuswertung();
+  if(view === "mitarbeiter") renderMitarbeiter();
+}
+document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click", function(){ show(t.getAttribute("data-view")); }); });
+document.querySelectorAll("[data-print]").forEach(function(b){
+  b.addEventListener("click", function(){ $("printTitle").textContent = b.getAttribute("data-print") + " · gedruckt am " + fmtDate(iso(new Date())); window.print(); });
+});
+
+/* ---------- Nachweise ---------- */
+function initFilters(){
+  var now = new Date();
+  $("fVon").value = iso(new Date(now.getFullYear(), now.getMonth()-1, 1));
+  $("fBis").value = iso(now);
+  $("aMonat").value = now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+  ["fVon","fBis","fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
+  var tt; $("fText").addEventListener("input", function(){ clearTimeout(tt); tt = setTimeout(loadList, 350); });
+  $("reloadBtn").addEventListener("click", loadList);
+  ["aMonat","aNur"].forEach(function(id){ $(id).addEventListener("change", loadAuswertung); });
+}
+var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,regiestunden(stunden),zeiten(stunden)";
+function loadList(){
+  var q = sb.from("nachweise").select(SELECT_LIST).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(500);
+  if($("fVon").value) q = q.gte("datum", $("fVon").value);
+  if($("fBis").value) q = q.lte("datum", $("fBis").value);
+  if($("fMa").value) q = q.eq("erstellt_von", $("fMa").value);
+  if($("fStatus").value) q = q.eq("status", $("fStatus").value);
+  var t = $("fText").value.trim().replace(/[,()%]/g, " ").trim();
+  if(t) q = q.or("auftraggeber.ilike.%"+t+"%,baustelle.ilike.%"+t+"%,auftragsnummer.ilike.%"+t+"%");
+  var body = $("listBody");
+  body.replaceChildren(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Lädt …" })]));
+  q.then(function(r){
+    if(r.error){ toast("Nachweise konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
+    var rows = r.data || [];
+    var st = $("listStats"); st.replaceChildren();
+    [["Nachweise", rows.length], ["Offen", rows.filter(function(x){return x.status==="eingereicht";}).length],
+     ["Zur Korrektur", rows.filter(function(x){return x.status==="korrektur";}).length],
+     ["Regiestunden", fmtH(sum(rows, function(x){ return sum(x.regiestunden, function(y){ return y.stunden; }); }))]]
+      .forEach(function(s){ st.appendChild(el("div", { cls:"stat" }, [el("div",{cls:"k",text:s[0]}), el("div",{cls:"v num",text:String(s[1])})])); });
+    body.replaceChildren();
+    if(!rows.length){ body.appendChild(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Keine Nachweise für diese Auswahl." })])); return; }
+    rows.forEach(function(n){
+      var tr = el("tr", { cls:"click", tabindex:"0", onclick:function(){ openDetail(n.id); }, onkeydown:function(e){ if(e.key === "Enter") openDetail(n.id); } }, [
+        el("td", { cls:"num", text: fmtDate(n.datum) }),
+        el("td", { text: profName(n.erstellt_von) }),
+        el("td", { text: n.auftraggeber || "" }),
+        el("td", { text: [n.baustelle, n.auftragsnummer].filter(Boolean).join(" · ") }),
+        el("td", { cls:"r num", text: fmtH(sum(n.regiestunden, function(y){ return y.stunden; })) }),
+        el("td", { cls:"r num", text: fmtH(sum(n.zeiten, function(y){ return y.stunden; })) }),
+        el("td", null, [pill(n.status)])
+      ]);
+      body.appendChild(tr);
+    });
+  });
+}
+
+function closeDetail(){ $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
+function openDetail(id){
+  sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*)").eq("id", id).single().then(function(r){
+    if(r.error){ toast(r.error.message, true); return; }
+    current = r.data; renderDetail(); window.scrollTo(0, 0);
+  });
+}
+function smallTable(head, rows, numericCols){
+  if(!rows.length) return el("div", { cls:"empty", style:"padding:10px 0;text-align:left", text:"Keine Einträge" });
+  return el("div", { cls:"tw" }, [el("table", null, [
+    el("thead", null, [el("tr", null, head.map(function(h, i){ return el("th", { cls: numericCols.indexOf(i) >= 0 ? "r" : null, text:h }); }))]),
+    el("tbody", null, rows.map(function(row){ return el("tr", null, row.map(function(c, i){ return el("td", { cls: numericCols.indexOf(i) >= 0 ? "r num" : null, text: c == null ? "" : String(c) }); })); }))
+  ])]);
+}
+function t5(x){ return x ? String(x).slice(0,5) : ""; }
+function renderDetail(){
+  var n = current, w = $("detailWrap");
+  $("listWrap").classList.add("hidden"); w.classList.remove("hidden"); w.replaceChildren();
+  var head = el("div", { cls:"head" }, [
+    el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeDetail(); } }),
+    el("h1", { text:"Arbeitsnachweis vom " + fmtDate(n.datum) }), pill(n.status), el("span", { cls:"sp" }),
+    n.pdf_pfad ? el("button", { cls:"btn", text:"PDF öffnen", onclick:function(){ openFile(n.pdf_pfad); } }) : null,
+    el("button", { cls:"btn print", text:"Drucken", onclick:function(){ $("printTitle").textContent = "Arbeitsnachweis · gedruckt am " + fmtDate(iso(new Date())); window.print(); } })
+  ]);
+  var p = el("div", { cls:"panel pad" });
+  w.append(head, p);
+  if(n.status === "korrektur" && n.bemerkung_verwaltung) p.appendChild(el("div", { cls:"note" }, [el("b", { text:"Rückmeldung an den Monteur: " }), n.bemerkung_verwaltung]));
+  var kv = [["Monteur", profName(n.erstellt_von)], ["Auftraggeber", n.auftraggeber], ["Baustelle", n.baustelle], ["Auftragsnummer", n.auftragsnummer],
+            ["Unterschrift Kunde", n.unterschrift_name], ["Eingereicht am", n.created_at ? new Date(n.created_at).toLocaleString("de-AT") : ""],
+            ["Freigegeben", n.freigegeben_am ? profName(n.freigegeben_von) + ", " + new Date(n.freigegeben_am).toLocaleString("de-AT") : "–"]];
+  p.appendChild(el("div", { cls:"detail-grid" }, kv.map(function(x){ return el("div", { cls:"kv" }, [el("div",{cls:"k",text:x[0]}), el("div",{cls:"v",text:x[1] || "–"})]); })));
+  if(n.leistung) p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Leistungsbeschreibung"}), el("div",{cls:"leistung",text:n.leistung})]));
+  p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Arbeitszeiten"}),
+    smallTable(["Position","Name","Beginn","Ende","Pause Min.","Stunden"], (n.zeiten||[]).map(function(z){ return [z.position, z.mitarbeiter_name, t5(z.beginn), t5(z.ende), z.pause_min || "", fmtH(z.stunden)]; }), [4,5])]));
+  p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Regiestunden"}),
+    smallTable(["Position","Name","Stunden"], (n.regiestunden||[]).map(function(z){ return [z.position, z.mitarbeiter_name, fmtH(z.stunden)]; }), [2])]));
+  if((n.werkstattstunden||[]).length) p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Werkstattstunden"}),
+    smallTable(["Name","Beginn","Ende","Stunden","Tätigkeit"], n.werkstattstunden.map(function(z){ return [z.mitarbeiter_name, t5(z.beginn), t5(z.ende), fmtH(z.stunden), z.beschreibung]; }), [3])]));
+  if((n.abwesenheiten||[]).length) p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Sonstiges"}),
+    smallTable(["Art","Tag","Menge"], n.abwesenheiten.map(function(a){ return [ARTNAME[a.art] || a.art, fmtDate(a.tag), a.menge != null ? fmtN(a.menge) + " " + ({tag:"Tag(e)",std:"Std.",stk:"Stk."}[a.einheit] || "") : ""]; }), [2])]));
+  if((n.fotos||[]).length){
+    var ph = el("div", { cls:"photos" });
+    p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Fotodokumentation (" + n.fotos.length + ")"}), ph]));
+    sb.storage.from("nachweise").createSignedUrls(n.fotos.map(function(f){ return f.pfad; }), 3600).then(function(r){
+      (r.data || []).forEach(function(u){ if(u.signedUrl) ph.appendChild(el("a", { href:u.signedUrl, target:"_blank", rel:"noopener" }, [el("img", { src:u.signedUrl, alt:"Foto zum Nachweis", loading:"lazy" })])); });
+    });
+  }
+  if(can("verwaltung")){
+    var ta = el("textarea", { placeholder:"Rückmeldung an den Monteur (bei „Zur Korrektur“ Pflicht)", "aria-label":"Rückmeldung an den Monteur" });
+    var acts = el("div", { cls:"actions" }, [
+      n.status !== "freigegeben" ? el("button", { cls:"btn ok", text:"Freigeben", onclick:function(){ setStatus("freigegeben", null); } }) : null,
+      n.status !== "korrektur" ? ta : null,
+      n.status !== "korrektur" ? el("button", { cls:"btn warn", text:"Zur Korrektur zurückschicken", onclick:function(){
+        if(!ta.value.trim()){ ta.focus(); toast("Bitte kurz schreiben, was korrigiert werden soll.", true); return; }
+        setStatus("korrektur", ta.value.trim()); } }) : null,
+      n.status === "freigegeben" ? el("button", { cls:"btn", text:"Freigabe aufheben", onclick:function(){ setStatus("eingereicht", null); } }) : null
+    ]);
+    if(can("admin")) acts.appendChild(confirmButton("Nachweis löschen", "Endgültig löschen?", deleteCurrent));
+    p.appendChild(acts);
+  }
+}
+function confirmButton(label, question, fn){
+  var wrap = el("span", { cls:"confirm" });
+  var b = el("button", { cls:"btn bad", text:label, onclick:function(){
+    wrap.replaceChildren(el("span", { text:question }),
+      el("button", { cls:"btn bad", text:"Ja", onclick:fn }),
+      el("button", { cls:"btn", text:"Abbrechen", onclick:function(){ wrap.replaceChildren(b); } }));
+  } });
+  wrap.appendChild(b); return wrap;
+}
+function setStatus(status, bemerkung){
+  var upd = { status: status };
+  if(status === "korrektur") upd.bemerkung_verwaltung = bemerkung;
+  if(status !== "freigegeben"){ upd.freigegeben_von = null; upd.freigegeben_am = null; }
+  sb.from("nachweise").update(upd).eq("id", current.id).select().single().then(function(r){
+    if(r.error){ toast("Speichern nicht möglich: " + r.error.message, true); return; }
+    toast(status === "freigegeben" ? "Nachweis freigegeben" : status === "korrektur" ? "Zur Korrektur an den Monteur zurückgeschickt" : "Freigabe aufgehoben");
+    openDetail(current.id);
+  });
+}
+function deleteCurrent(){
+  var n = current, pfade = (n.fotos || []).map(function(f){ return f.pfad; });
+  if(n.pdf_pfad) pfade.push(n.pdf_pfad);
+  sb.from("nachweise").delete().eq("id", n.id).then(function(r){
+    if(r.error){ toast("Löschen nicht möglich: " + r.error.message, true); return; }
+    if(pfade.length) sb.storage.from("nachweise").remove(pfade);
+    toast("Nachweis gelöscht"); closeDetail(); loadList();
+  });
+}
+function openFile(pfad){
+  var win = window.open("", "_blank");
+  sb.storage.from("nachweise").createSignedUrl(pfad, 600).then(function(r){
+    if(r.error || !r.data){ if(win) win.close(); toast("Datei nicht gefunden", true); return; }
+    if(win) win.location = r.data.signedUrl; else location.href = r.data.signedUrl;
+  });
+}
+
+/* ---------- Monatsauswertung ---------- */
+var aRows = [];
+function loadAuswertung(){
+  var m = $("aMonat").value; if(!m) return;
+  var y = +m.slice(0,4), mo = +m.slice(5,7);
+  var von = m + "-01", bis = iso(new Date(y, mo, 0));
+  var q = sb.from("nachweise").select("id,datum,status,erstellt_von,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden)").gte("datum", von).lte("datum", bis);
+  if($("aNur").value === "freigegeben") q = q.eq("status", "freigegeben");
+  var qa = sb.from("abwesenheiten").select("mitarbeiter_id,art,tag,menge,einheit,nachweise(datum,status)");
+  $("aBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Lädt …" })])); $("aFoot").replaceChildren();
+  Promise.all([q, qa]).then(function(res){
+    if(res[0].error || res[1].error){ toast((res[0].error || res[1].error).message, true); return; }
+    var map = {};
+    function row(name){ var k = (name || "").trim() || "(ohne Name)"; return map[k] || (map[k] = { name:k, zeit:0, regie:0, werk:0, krank:0, urlaub:0, schule:0, feiertag:0, fortz:0, zulage:0, nachweise:0 }); }
+    res[0].data.forEach(function(n){
+      var creator = profName(n.erstellt_von);
+      row(creator).nachweise++;
+      (n.zeiten||[]).forEach(function(z){ row(z.mitarbeiter_name || creator).zeit += Number(z.stunden) || 0; });
+      (n.regiestunden||[]).forEach(function(z){ row(z.mitarbeiter_name || creator).regie += Number(z.stunden) || 0; });
+      (n.werkstattstunden||[]).forEach(function(z){ row(z.mitarbeiter_name || creator).werk += Number(z.stunden) || 0; });
+    });
+    res[1].data.forEach(function(a){
+      if($("aNur").value === "freigegeben" && a.nachweise && a.nachweise.status !== "freigegeben") return;
+      var d = a.tag || (a.nachweise && a.nachweise.datum); if(!d || d < von || d > bis) return;
+      var r = row(profName(a.mitarbeiter_id)), menge = a.menge != null ? Number(a.menge) : 1;
+      if(a.art === "krankenstand") r.krank += a.tag ? 1 : menge;
+      else if(a.art === "urlaub") r.urlaub += a.tag ? 1 : menge;
+      else if(a.art === "schule") r.schule += a.tag ? 1 : menge;
+      else if(a.art === "feiertag") r.feiertag += menge;
+      else if(a.art === "fortzahlung") r.fortz += menge;
+      else if(a.art === "zulage") r.zulage += 1;
+    });
+    aRows = Object.keys(map).sort(function(a, b){ return a.localeCompare(b, "de"); }).map(function(k){ return map[k]; });
+    var body = $("aBody"); body.replaceChildren();
+    if(!aRows.length){ body.appendChild(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Keine Daten in diesem Monat." })])); return; }
+    var cols = ["zeit","regie","werk","krank","urlaub","schule","feiertag","fortz","zulage","nachweise"];
+    aRows.forEach(function(r){
+      body.appendChild(el("tr", null, [el("td", { text:r.name })].concat(cols.map(function(c, i){ return el("td", { cls:"r num", text: i < 3 || c === "fortz" ? fmtH(r[c]) : fmtN(r[c]) }); }))));
+    });
+    $("aFoot").appendChild(el("tr", null, [el("td", { text:"Summe" })].concat(cols.map(function(c, i){ var s = sum(aRows, function(r){ return r[c]; }); return el("td", { cls:"r num", text: i < 3 || c === "fortz" ? fmtH(s) : fmtN(s) }); }))));
+  });
+}
+$("xlsBtn").addEventListener("click", function(){
+  if(!aRows.length){ toast("Für diesen Monat gibt es keine Daten.", true); return; }
+  var head = ["Mitarbeiter","Arbeitszeit Std.","Regie Std.","Werkstatt Std.","Krankenstand Tage","Urlaub Tage","Schule Tage","Feiertag Tage","Fortzahlung Std.","Zulagen","Nachweise"];
+  var data = [head].concat(aRows.map(function(r){ return [r.name, r.zeit, r.regie, r.werk, r.krank, r.urlaub, r.schule, r.feiertag, r.fortz, r.zulage, r.nachweise]; }));
+  var ws = XLSX.utils.aoa_to_sheet(data); ws["!cols"] = head.map(function(h, i){ return { wch: i ? 14 : 26 }; });
+  var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Auswertung " + $("aMonat").value);
+  XLSX.writeFile(wb, "Monatsauswertung_" + $("aMonat").value + ".xlsx");
+});
+
+/* ---------- Mitarbeiter ---------- */
+function reloadProfiles(){
+  return sb.from("profiles").select("id,name,email,rolle,aktiv,created_at").order("name").then(function(r){ if(!r.error) profiles = r.data || []; });
+}
+function renderMitarbeiter(){
+  var body = $("maBody"); body.replaceChildren();
+  profiles.forEach(function(p){
+    var isMe = p.id === me.id;
+    var name = el("input", { value:p.name || "", "aria-label":"Name", style:"width:100%;min-width:140px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)" });
+    name.addEventListener("change", function(){ upd(p, { name: name.value.trim() }, "Name gespeichert"); });
+    var rolle = el("select", { "aria-label":"Rolle", disabled: isMe ? "disabled" : null }, ["anwender","verwaltung","admin"].map(function(r){ var o = el("option", { value:r, text:ROLLENNAME[r] }); if(r === p.rolle) o.selected = true; return o; }));
+    rolle.addEventListener("change", function(){ upd(p, { rolle: rolle.value }, "Rolle geändert"); });
+    var status = el("button", { cls:"btn" + (p.aktiv ? "" : " bad"), disabled: isMe ? "disabled" : null, text: p.aktiv ? "Aktiv – sperren" : "Gesperrt – freischalten",
+      onclick:function(){ upd(p, { aktiv: !p.aktiv }, p.aktiv ? "Konto gesperrt" : "Konto freigeschaltet"); } });
+    var pwIn = el("input", { type:"text", placeholder:"neues Passwort", minlength:"8", autocomplete:"new-password", "aria-label":"Neues Passwort", style:"width:150px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)" });
+    var pwBtn = el("button", { cls:"btn", text:"Setzen", onclick:function(){
+      if(pwIn.value.length < 8){ toast("Das Passwort braucht mindestens 8 Zeichen.", true); pwIn.focus(); return; }
+      pwBtn.disabled = true;
+      callAdmin({ aktion:"passwort", id:p.id, passwort:pwIn.value }).then(function(ok){ pwBtn.disabled = false; if(ok){ pwIn.value = ""; toast("Neues Passwort für " + (p.name || p.email) + " gesetzt"); } });
+    } });
+    body.appendChild(el("tr", null, [
+      el("td", null, [name]), el("td", { text:p.email || "" }), el("td", null, [rolle]),
+      el("td", null, [el("span", { cls:"pill " + (p.aktiv ? "aktiv" : "inaktiv"), text: p.aktiv ? "aktiv" : "gesperrt" }), " ", isMe ? el("small", { text:"(Sie)" }) : status]),
+      el("td", { cls:"no-print" }, [el("span", { cls:"confirm" }, [pwIn, pwBtn])])
+    ]));
+  });
+}
+function upd(p, values, msg){
+  sb.from("profiles").update(values).eq("id", p.id).select().single().then(function(r){
+    if(r.error){ toast("Speichern nicht möglich: " + r.error.message, true); return; }
+    toast(msg); reloadProfiles().then(renderMitarbeiter);
+  });
+}
+function callAdmin(body){
+  return sb.functions.invoke("mitarbeiter-admin", { body: body }).then(function(r){
+    if(!r.error) return true;
+    var ctx = r.error.context;
+    if(ctx && typeof ctx.json === "function") return ctx.json().then(function(j){ toast(j.fehler || "Fehler", true); return false; }, function(){ toast(r.error.message, true); return false; });
+    toast(r.error.message, true); return false;
+  });
+}
+$("newMaForm").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var b = $("nmBtn"); b.disabled = true;
+  callAdmin({ aktion:"anlegen", name:$("nmName").value.trim(), email:$("nmEmail").value.trim(), passwort:$("nmPw").value, rolle:$("nmRolle").value }).then(function(ok){
+    b.disabled = false;
+    if(!ok) return;
+    toast($("nmName").value.trim() + " angelegt und freigeschaltet");
+    $("newMaForm").reset(); reloadProfiles().then(renderMitarbeiter);
+  });
+});
+
+/* ---------- Konto ---------- */
+$("pwForm").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  if($("pw1").value !== $("pw2").value){ toast("Die beiden Passwörter stimmen nicht überein.", true); return; }
+  sb.auth.updateUser({ password: $("pw1").value }).then(function(r){
+    if(r.error){ toast(/different|same/i.test(r.error.message) ? "Das neue Passwort muss sich vom alten unterscheiden." : r.error.message, true); return; }
+    $("pwForm").reset(); toast("Passwort geändert");
+  });
+});
+
+start();
+})();
+</script>
+</body>
+</html>
