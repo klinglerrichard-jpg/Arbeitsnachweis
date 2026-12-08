@@ -150,6 +150,12 @@
     }
     var d = sammleDaten();
     if(!d.datum){ ergebnis("Bitte im Reiter Auftrag ein Datum eintragen.", "err"); return; }
+    var heute = new Date(), heuteIso = heute.getFullYear() + "-" + String(heute.getMonth()+1).padStart(2,"0") + "-" + String(heute.getDate()).padStart(2,"0");
+    if(d.datum !== heuteIso && sendBtn.getAttribute("data-datum-ok") !== d.datum){
+      sendBtn.setAttribute("data-datum-ok", d.datum);
+      ergebnis("Achtung: Das Datum im Nachweis ist der " + fmtD(d.datum) + ", nicht heute. Wenn das stimmt, nochmals „An Büro senden“ tippen – sonst im Reiter Auftrag das Datum ändern und das PDF neu erstellen.", "wait");
+      return;
+    }
     sendBtn.disabled = true; ergebnis("Wird gesendet …", "wait");
     var item = { client_id:d.client_id, uid:account.user.id, erstellt:new Date().toISOString(), payload:d, pdf:pdfState.blob,
                  fotos: (lsGet(KORR_KEY) && !photos.length) ? [] : photos.map(function(ph){ return dataUrlZuBlob(ph.data); }) };

@@ -12,5 +12,6 @@ rep('<div class="phone">', '<style>' + css + '</style>\n<script>/* Supabase JS 2
 rep('  <div class="toast" id="toast" hidden></div>\n', '  <div class="toast" id="toast" hidden></div>\n' + html)
 rep('  /* ---------- Draft save / restore (per-viewer convenience only) ---------- */', js + '\n  /* ---------- Draft save / restore (per-viewer convenience only) ---------- */')
 rep('    try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}\n    ctx.clearRect', '    try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}\n    formularNeu();\n    ctx.clearRect')
+rep('    setToday();\n    Object.keys(CAL_KEYS).forEach(renderCal);\n    recalcAll();\n    showScreen("auftrag");', '    document.getElementById("datum").value = "";\n    setToday();\n    Object.keys(CAL_KEYS).forEach(renderCal);\n    recalcAll();\n    showScreen("auftrag");')
 open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(s)
 print("index.html gebaut:", len(s), "Zeichen")
