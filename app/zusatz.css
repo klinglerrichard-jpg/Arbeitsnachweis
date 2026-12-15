@@ -35,3 +35,12 @@
   .st.wartet{ background:#e3f1fb; color:#1f5f94; }
   .acct-sheet{ display:flex; flex-direction:column; gap:10px; }
   .acct-sheet .lbl{ font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+
+  .sa-banner{ background:#e3f1fb; color:#1f4f7a; border-left-color:#1f5f94; }
+  .sa-banner button{ color:#1f4f7a; }
+  .st.offen{ background:#fdf1dc; color:#8a5408; }
+  .st.in_bearbeitung{ background:#e3f1fb; color:#1f5f94; }
+  .sa-links{ display:flex; flex-wrap:wrap; gap:6px; }
+  .sa-links button{ background:var(--surface); border:1.5px solid var(--line-strong); border-radius:999px; padding:5px 11px; font:inherit; font-size:.82rem; font-weight:600; color:var(--brand); cursor:pointer; }
+  .sa-text{ font-size:.86rem; color:var(--text); white-space:pre-wrap; }
+  .acct-bar .zahl{ background:#f0a43a; color:#2b1a00; border-radius:999px; padding:0 6px; margin-left:4px; font-size:.72rem; }

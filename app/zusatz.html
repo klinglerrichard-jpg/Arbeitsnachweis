@@ -12,13 +12,29 @@
   <div class="acct-bar" id="acctBar" hidden>
     <span class="who" id="acctWho"></span>
     <span class="outbox-badge" id="outboxBadge" hidden></span>
+    <button type="button" id="saBtn">Aufträge</button>
     <button type="button" id="myListBtn">Meine Nachweise</button>
     <button type="button" id="acctBtn">Konto</button>
+  </div>
+  <div class="korr-banner sa-banner" id="saBanner" hidden>
+    <b id="saBannerTitel">Serviceauftrag</b>
+    <span id="saBannerText"></span><br>
+    <button type="button" id="saBannerCancel">Zuordnung aufheben</button>
   </div>
   <div class="korr-banner" id="korrBanner" hidden>
     <b>Korrektur für das Büro</b>
     <span id="korrText"></span><br>
     <button type="button" id="korrCancel">Korrektur abbrechen und neues Formular</button>
+  </div>
+
+  <!-- Meine Aufträge -->
+  <div class="sheet-backdrop" id="saSheet" hidden>
+    <div class="sheet" role="dialog" aria-labelledby="saTitle">
+      <div class="sheet-title" id="saTitle">Meine Aufträge</div>
+      <div class="sheet-sub">Serviceaufträge, die dir das Büro zugeteilt hat</div>
+      <div class="my-list" id="saList"></div>
+      <button type="button" class="ghost-btn" id="saClose">Schließen</button>
+    </div>
   </div>
 
   <!-- Meine Nachweise -->

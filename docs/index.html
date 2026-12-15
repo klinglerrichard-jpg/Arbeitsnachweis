@@ -88,6 +88,39 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .pill.freigegeben{background:var(--ok-soft);color:var(--ok)}
 .pill.inaktiv{background:var(--bad-soft);color:var(--bad)}
 .pill.aktiv{background:var(--ok-soft);color:var(--ok)}
+.pill.offen{background:var(--warn-soft);color:var(--warn)}
+.pill.in_bearbeitung{background:var(--brand-soft);color:var(--brand)}
+.pill.hinfaellig{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.pill.fertig_rechnung{background:var(--ok-soft);color:var(--ok)}
+.stat.click{cursor:pointer}
+.stat.click[aria-pressed="true"]{outline:2px solid var(--brand)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.sa-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.sa-form .wide{grid-column:1/-1}
+.photo-del{position:relative}
+.photo-del button{position:absolute;top:4px;right:4px;padding:2px 8px;font-size:.75rem}
+.linklist{display:flex;flex-direction:column;gap:6px}
+.linkrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.linkrow:hover{background:var(--brand-soft)}
+/* Servicebericht */
+.bericht{background:#fff;color:#111;padding:28px 32px;max-width:860px;margin:0 auto;border:1px solid var(--line);border-radius:4px;font-size:.92rem}
+.bericht .bk{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:3px solid #154889;padding-bottom:10px}
+.bericht .bk img{height:56px}
+.bericht .firma{text-align:right;font-size:.8rem;line-height:1.45;color:#333}
+.bericht h2{font-family:var(--f-display);font-size:1.6rem;color:#154889;margin:16px 0 4px;text-transform:uppercase;letter-spacing:.03em}
+.bericht .meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px;margin:10px 0}
+.bericht .meta div{display:flex;gap:8px;border-bottom:1px solid #d5dbe1;padding:3px 0}
+.bericht .meta b{min-width:110px;color:#444;font-weight:600}
+.bericht h3{font-size:.95rem;color:#154889;margin:16px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.bericht .txt{white-space:pre-wrap;border:1px solid #d5dbe1;border-radius:3px;padding:8px 10px;min-height:48px}
+.bericht table th{background:#eef2f6;color:#333}
+.bericht table td,.bericht table th{border:1px solid #d5dbe1;padding:5px 8px}
+.bericht .sum td{font-weight:700}
+.bericht .photos{grid-template-columns:repeat(4,1fr)}
+.bericht .sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px}
+.bericht .sig div{border-top:1px solid #333;padding-top:4px;font-size:.8rem;color:#444}
+@media print{ .bericht{border:0;padding:0;max-width:none} .bericht-tools{display:none!important} body.bericht-druck .print-head{display:none!important} }
 
 /* Detail */
 .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 24px;margin:14px 0}
@@ -154,6 +187,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
       <div class="who"><span id="meName"></span><span class="rolle" id="meRolle"></span><button class="linkbtn" id="logoutBtn">Abmelden</button></div>
       <nav class="tabs" role="tablist">
         <button class="tab" role="tab" data-view="nachweise">Nachweise</button>
+        <button class="tab" role="tab" data-view="service" data-min="verwaltung">Serviceaufträge</button>
         <button class="tab" role="tab" data-view="auswertung" data-min="verwaltung">Monatsauswertung</button>
         <button class="tab" role="tab" data-view="mitarbeiter" data-min="admin">Mitarbeiter</button>
         <button class="tab" role="tab" data-view="konto">Mein Konto</button>
@@ -188,6 +222,29 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
       </div>
 
       <div id="detailWrap" class="hidden"></div>
+    </section>
+
+    <!-- SERVICEAUFTRÄGE -->
+    <section data-pane="service" class="hidden">
+      <div id="saListWrap">
+        <div class="head"><h1>Serviceaufträge</h1><span class="sp"></span>
+          <button class="btn primary" id="saNewBtn">Neuer Serviceauftrag</button>
+          <button class="btn print" data-print="Serviceaufträge">Drucken</button>
+        </div>
+        <div class="stats" id="saStats"></div>
+        <div class="panel">
+          <div class="filters">
+            <label class="f">Status<select id="saFStatus"><option value="">Alle außer hinfällig</option><option value="offen">Offen</option><option value="in_bearbeitung">In Bearbeitung</option><option value="fertig_rechnung">Fertig für Rechnung</option><option value="hinfaellig">Hinfällig</option><option value="alle">Alle</option></select></label>
+            <label class="f">Monteur<select id="saFMa"><option value="">Alle</option></select></label>
+            <label class="f">Suche<input type="search" id="saFText" placeholder="Kunde, Adresse, Nummer"></label>
+          </div>
+          <div class="tw"><table>
+            <thead><tr><th>Nummer</th><th>Termin</th><th>Kunde</th><th>Adresse</th><th>Monteur</th><th class="r">Nachweise</th><th>Status</th></tr></thead>
+            <tbody id="saBody"></tbody>
+          </table></div>
+        </div>
+      </div>
+      <div id="saDetailWrap" class="hidden"></div>
     </section>
 
     <!-- AUSWERTUNG -->
@@ -340,6 +397,7 @@ function show(view){
   if(view === "nachweise"){ closeDetail(); loadList(); }
   if(view === "auswertung") loadAuswertung();
   if(view === "mitarbeiter") renderMitarbeiter();
+  if(view === "service"){ closeService(); loadService(); }
 }
 document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click", function(){ show(t.getAttribute("data-view")); }); });
 document.querySelectorAll("[data-print]").forEach(function(b){
@@ -395,7 +453,7 @@ function loadList(){
 
 function closeDetail(){ $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
 function openDetail(id){
-  sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*)").eq("id", id).single().then(function(r){
+  sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*), serviceauftraege(id,nummer,kunde)").eq("id", id).single().then(function(r){
     if(r.error){ toast(r.error.message, true); return; }
     current = r.data; renderDetail(); window.scrollTo(0, 0);
   });
@@ -420,7 +478,7 @@ function renderDetail(){
   var p = el("div", { cls:"panel pad" });
   w.append(head, p);
   if(n.status === "korrektur" && n.bemerkung_verwaltung) p.appendChild(el("div", { cls:"note" }, [el("b", { text:"Rückmeldung an den Monteur: " }), n.bemerkung_verwaltung]));
-  var kv = [["Monteur", profName(n.erstellt_von)], ["Auftraggeber", n.auftraggeber], ["Baustelle", n.baustelle], ["Auftragsnummer", n.auftragsnummer],
+  var kv = [["Serviceauftrag", n.serviceauftraege ? n.serviceauftraege.nummer + " · " + n.serviceauftraege.kunde : "–"], ["Monteur", profName(n.erstellt_von)], ["Auftraggeber", n.auftraggeber], ["Baustelle", n.baustelle], ["Auftragsnummer", n.auftragsnummer],
             ["Unterschrift Kunde", n.unterschrift_name], ["Eingereicht am", n.created_at ? new Date(n.created_at).toLocaleString("de-AT") : ""],
             ["Freigegeben", n.freigegeben_am ? profName(n.freigegeben_von) + ", " + new Date(n.freigegeben_am).toLocaleString("de-AT") : "–"]];
   p.appendChild(el("div", { cls:"detail-grid" }, kv.map(function(x){ return el("div", { cls:"kv" }, [el("div",{cls:"k",text:x[0]}), el("div",{cls:"v",text:x[1] || "–"})]); })));
@@ -488,6 +546,248 @@ function openFile(pfad){
     if(r.error || !r.data){ if(win) win.close(); toast("Datei nicht gefunden", true); return; }
     if(win) win.location = r.data.signedUrl; else location.href = r.data.signedUrl;
   });
+}
+
+/* ---------- Serviceaufträge ---------- */
+var SA_STATUS = { offen:"Offen", in_bearbeitung:"In Bearbeitung", fertig_rechnung:"Fertig für Rechnung", hinfaellig:"Hinfällig" };
+var FIRMA = ["Klingler Installationen GmbH", "Dorf, Oberau 213, 6311 Wildschönau", "Tel.: +43 5339 81560", "office@klinglerteam.at"];
+var sa = null, saInit = false;
+function saPill(st){ return el("span", { cls:"pill " + st, text: SA_STATUS[st] || st }); }
+function fmtTermin(t){ if(!t) return ""; var d = new Date(t); return d.toLocaleDateString("de-AT") + " " + d.toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }); }
+function toLocalInput(t){ if(!t) return ""; var d = new Date(t); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); }
+function initService(){
+  if(saInit) return; saInit = true;
+  var sel = $("saFMa");
+  profiles.forEach(function(p){ sel.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
+  ["saFStatus","saFMa"].forEach(function(id){ $(id).addEventListener("change", loadService); });
+  var tt; $("saFText").addEventListener("input", function(){ clearTimeout(tt); tt = setTimeout(loadService, 350); });
+  $("saNewBtn").addEventListener("click", function(){ openService(null); });
+}
+function closeService(){ $("saDetailWrap").classList.add("hidden"); $("saListWrap").classList.remove("hidden"); sa = null; }
+function loadService(){
+  initService();
+  var st = $("saFStatus").value;
+  var q = sb.from("serviceauftraege").select("id,nummer,kunde,adresse,telefon,termin,monteur_id,status,created_at,nachweise(id)").order("termin", { ascending:true, nullsFirst:false }).order("created_at", { ascending:false }).limit(500);
+  if(st === "") q = q.neq("status", "hinfaellig"); else if(st !== "alle") q = q.eq("status", st);
+  if($("saFMa").value) q = q.eq("monteur_id", $("saFMa").value);
+  var t = $("saFText").value.trim().replace(/[,()%]/g, " ").trim();
+  if(t) q = q.or("kunde.ilike.%"+t+"%,adresse.ilike.%"+t+"%,nummer.ilike.%"+t+"%");
+  var body = $("saBody");
+  body.replaceChildren(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Lädt …" })]));
+  Promise.all([q, sb.from("serviceauftraege").select("status")]).then(function(res){
+    var r = res[0];
+    if(r.error){ toast("Serviceaufträge konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
+    var alle = res[1].data || [], stats = $("saStats"); stats.replaceChildren();
+    ["offen","in_bearbeitung","fertig_rechnung","hinfaellig"].forEach(function(k){
+      var n = alle.filter(function(x){ return x.status === k; }).length;
+      stats.appendChild(el("div", { cls:"stat click", role:"button", tabindex:"0", "aria-pressed": $("saFStatus").value === k ? "true" : "false",
+        onclick:function(){ $("saFStatus").value = ($("saFStatus").value === k ? "" : k); loadService(); } },
+        [el("div",{cls:"k",text:SA_STATUS[k]}), el("div",{cls:"v num",text:String(n)})]));
+    });
+    var rows = r.data || [];
+    body.replaceChildren();
+    if(!rows.length){ body.appendChild(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Keine Serviceaufträge für diese Auswahl." })])); return; }
+    rows.forEach(function(a){
+      body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openService(a.id); }, onkeydown:function(e){ if(e.key === "Enter") openService(a.id); } }, [
+        el("td", { cls:"num", text:a.nummer }), el("td", { cls:"num", text:fmtTermin(a.termin) }), el("td", { text:a.kunde }),
+        el("td", { text:a.adresse || "" }), el("td", { text: a.monteur_id ? profName(a.monteur_id) : "–" }),
+        el("td", { cls:"r num", text:String((a.nachweise || []).length) }), el("td", null, [saPill(a.status)])
+      ]));
+    });
+  });
+}
+function openService(id){
+  if(!id){ sa = { id:null, status:"offen", kunde:"", adresse:"", telefon:"", auftragstext:"", termin:null, monteur_id:null, durchgefuehrt:"", bemerkung_intern:"" }; renderService(); return; }
+  sb.from("serviceauftraege").select("*, serviceauftrag_fotos(*)").eq("id", id).single().then(function(r){
+    if(r.error){ toast(r.error.message, true); return; }
+    sa = r.data;
+    sb.from("nachweise").select("id,datum,status,erstellt_von,leistung,auftraggeber,zeiten(*),regiestunden(*),werkstattstunden(*),fotos(*)").eq("serviceauftrag_id", id).order("datum").then(function(n){
+      sa._nachweise = n.data || []; renderService(); window.scrollTo(0, 0);
+    });
+  });
+}
+function feld(label, input, wide){ return el("label", { cls:"f" + (wide ? " wide" : "") }, [label, input]); }
+function renderService(){
+  var a = sa, w = $("saDetailWrap");
+  $("saListWrap").classList.add("hidden"); w.classList.remove("hidden"); w.replaceChildren();
+  var neu = !a.id;
+  w.appendChild(el("div", { cls:"head" }, [
+    el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeService(); loadService(); } }),
+    el("h1", { text: neu ? "Neuer Serviceauftrag" : "Serviceauftrag " + a.nummer }), neu ? null : saPill(a.status), el("span", { cls:"sp" }),
+    neu ? null : el("button", { cls:"btn print", text:"Servicebericht", onclick:function(){ renderBericht(); } })
+  ]));
+  var p = el("div", { cls:"panel pad" }); w.appendChild(p);
+  var f = {
+    kunde: el("input", { value:a.kunde || "", required:"required" }),
+    telefon: el("input", { value:a.telefon || "", type:"tel" }),
+    adresse: el("input", { value:a.adresse || "" }),
+    termin: el("input", { type:"datetime-local", value: toLocalInput(a.termin) }),
+    monteur: el("select", null, [el("option", { value:"", text:"– noch niemand –" })].concat(profiles.filter(function(x){ return x.aktiv; }).map(function(x){
+      var o = el("option", { value:x.id, text:(x.name || x.email) + (x.rolle === "anwender" ? "" : " (" + ROLLENNAME[x.rolle] + ")") }); if(x.id === a.monteur_id) o.selected = true; return o; }))),
+    auftragstext: el("textarea", { rows:"4", placeholder:"Was ist zu tun? Störung, Wunsch des Kunden …" }),
+    durchgefuehrt: el("textarea", { rows:"4", placeholder:"Erscheint im Servicebericht. Leer lassen: Leistungsbeschreibungen aus den Arbeitsnachweisen werden übernommen." }),
+    intern: el("textarea", { rows:"2", placeholder:"Nur fürs Büro, erscheint nicht im Bericht" })
+  };
+  f.auftragstext.value = a.auftragstext || ""; f.durchgefuehrt.value = a.durchgefuehrt || ""; f.intern.value = a.bemerkung_intern || "";
+  p.appendChild(el("div", { cls:"sa-form" }, [
+    feld("Kunde *", f.kunde), feld("Telefon", f.telefon), feld("Adresse", f.adresse, true), feld("Termin", f.termin), feld("Zuständiger Monteur", f.monteur),
+    feld("Auftrag / Störung", f.auftragstext, true), feld("Durchgeführte Arbeiten (für den Bericht)", f.durchgefuehrt, true), feld("Interne Bemerkung", f.intern, true)
+  ]));
+  var seg = el("div", { cls:"seg" });
+  Object.keys(SA_STATUS).forEach(function(k){
+    seg.appendChild(el("button", { cls:"btn", type:"button", "aria-pressed": a.status === k ? "true" : "false", text:SA_STATUS[k], onclick:function(){
+      a.status = k; seg.querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b.textContent === SA_STATUS[k] ? "true" : "false"); });
+    } }));
+  });
+  p.appendChild(el("div", { cls:"sec" }, [el("h3", { text:"Status" }), seg]));
+  var save = el("button", { cls:"btn primary", text: neu ? "Serviceauftrag anlegen" : "Änderungen speichern", onclick:function(){
+    if(!f.kunde.value.trim()){ f.kunde.focus(); toast("Bitte den Kunden eintragen.", true); return; }
+    var rec = { kunde:f.kunde.value.trim(), telefon:f.telefon.value.trim() || null, adresse:f.adresse.value.trim() || null,
+      termin: f.termin.value ? new Date(f.termin.value).toISOString() : null, monteur_id: f.monteur.value || null,
+      auftragstext:f.auftragstext.value.trim() || null, durchgefuehrt:f.durchgefuehrt.value.trim() || null, bemerkung_intern:f.intern.value.trim() || null, status:a.status };
+    save.disabled = true;
+    var q = neu ? sb.from("serviceauftraege").insert(rec).select().single() : sb.from("serviceauftraege").update(rec).eq("id", a.id).select().single();
+    q.then(function(r){
+      save.disabled = false;
+      if(r.error){ toast("Speichern nicht möglich: " + r.error.message, true); return; }
+      toast(neu ? "Serviceauftrag " + r.data.nummer + " angelegt" : "Gespeichert"); openService(r.data.id);
+    });
+  } });
+  var acts = el("div", { cls:"actions" }, [save]);
+  if(!neu && can("admin")) acts.appendChild(confirmButton("Auftrag löschen", "Endgültig löschen?", function(){
+    var pf = (a.serviceauftrag_fotos || []).map(function(x){ return x.pfad; });
+    sb.from("serviceauftraege").delete().eq("id", a.id).then(function(r){
+      if(r.error){ toast("Löschen nicht möglich: " + r.error.message, true); return; }
+      if(pf.length) sb.storage.from("service").remove(pf);
+      toast("Serviceauftrag gelöscht"); closeService(); loadService();
+    });
+  }));
+  p.appendChild(acts);
+  if(neu) return;
+
+  // Fotos
+  var fotos = a.serviceauftrag_fotos || [];
+  var grid = el("div", { cls:"photos" });
+  var file = el("input", { type:"file", accept:"image/*", multiple:"multiple", style:"display:none" });
+  file.addEventListener("change", function(){ fotosHochladen(Array.prototype.slice.call(file.files)); file.value = ""; });
+  p.appendChild(el("div", { cls:"sec" }, [el("h3", { text:"Fotos (" + fotos.length + ")" }),
+    el("div", { cls:"no-print", style:"margin-bottom:8px" }, [el("button", { cls:"btn", text:"Fotos importieren", onclick:function(){ file.click(); } }), file,
+      el("span", { style:"color:var(--muted);font-size:.85rem;margin-left:8px", text:"JPG, PNG oder HEIC, mehrere auf einmal möglich" })]), grid]));
+  if(fotos.length) sb.storage.from("service").createSignedUrls(fotos.map(function(x){ return x.pfad; }), 3600).then(function(r){
+    (r.data || []).forEach(function(u, i){
+      if(!u.signedUrl) return;
+      var cell = el("div", { cls:"photo-del" }, [el("a", { href:u.signedUrl, target:"_blank", rel:"noopener" }, [el("img", { src:u.signedUrl, alt:"Foto zum Serviceauftrag", loading:"lazy" })])]);
+      cell.appendChild(el("span", { cls:"no-print" }, [confirmButton("×", "Löschen?", function(){ fotoLoeschen(fotos[i]); })]));
+      grid.appendChild(cell);
+    });
+  });
+
+  // Verknüpfte Arbeitsnachweise
+  var ln = el("div", { cls:"linklist" });
+  (a._nachweise || []).forEach(function(n){
+    ln.appendChild(el("div", { cls:"linkrow", tabindex:"0", onclick:function(){ zeigeNachweis(n.id); } }, [
+      el("b", { cls:"num", text:fmtDate(n.datum) }), el("span", { text:profName(n.erstellt_von) }),
+      el("span", { cls:"num", text:"Arbeitszeit " + fmtH(sum(n.zeiten, function(z){ return z.stunden; })) + " Std. · Regie " + fmtH(sum(n.regiestunden, function(z){ return z.stunden; })) + " Std." }), pill(n.status)
+    ]));
+  });
+  if(!(a._nachweise || []).length) ln.appendChild(el("div", { cls:"empty", style:"text-align:left;padding:4px 0", text:"Noch keine Arbeitsnachweise. Der Monteur schreibt sie in der App unter „Meine Aufträge“, oder du ordnest unten einen bestehenden zu." }));
+  var zu = el("select", { "aria-label":"Arbeitsnachweis zuordnen" }, [el("option", { value:"", text:"Bestehenden Arbeitsnachweis zuordnen …" })]);
+  sb.from("nachweise").select("id,datum,auftraggeber,erstellt_von").is("serviceauftrag_id", null).order("datum", { ascending:false }).limit(100).then(function(r){
+    (r.data || []).forEach(function(n){ zu.appendChild(el("option", { value:n.id, text:fmtDate(n.datum) + " · " + profName(n.erstellt_von) + " · " + (n.auftraggeber || "ohne Auftraggeber") })); });
+  });
+  zu.addEventListener("change", function(){
+    if(!zu.value) return;
+    sb.from("nachweise").update({ serviceauftrag_id:a.id }).eq("id", zu.value).then(function(r){
+      if(r.error){ toast("Zuordnen nicht möglich: " + r.error.message, true); return; }
+      toast("Arbeitsnachweis zugeordnet"); openService(a.id);
+    });
+  });
+  p.appendChild(el("div", { cls:"sec" }, [el("h3", { text:"Arbeitsnachweise (" + (a._nachweise || []).length + ")" }), ln, el("div", { cls:"no-print", style:"margin-top:8px" }, [zu])]));
+}
+function fotosHochladen(files){
+  if(!files.length) return;
+  var a = sa, done = 0, fehler = 0;
+  toast(files.length === 1 ? "Foto wird hochgeladen …" : files.length + " Fotos werden hochgeladen …");
+  var kette = Promise.resolve();
+  files.forEach(function(fl, i){
+    kette = kette.then(function(){
+      var name = Date.now() + "_" + i + "_" + fl.name.replace(/[^\w.\-]+/g, "_");
+      var pfad = a.id + "/" + name;
+      return sb.storage.from("service").upload(pfad, fl, { contentType: fl.type || "image/jpeg" }).then(function(r){
+        if(r.error) throw r.error;
+        return sb.from("serviceauftrag_fotos").insert({ auftrag_id:a.id, pfad:pfad });
+      }).then(function(r){ if(r && r.error) throw r.error; done++; }, function(){ fehler++; });
+    });
+  });
+  kette.then(function(){
+    toast(fehler ? done + " hochgeladen, " + fehler + " fehlgeschlagen" : (done === 1 ? "Foto hinzugefügt" : done + " Fotos hinzugefügt"), !!fehler);
+    openService(a.id);
+  });
+}
+function fotoLoeschen(ft){
+  sb.from("serviceauftrag_fotos").delete().eq("id", ft.id).then(function(r){
+    if(r.error){ toast("Löschen nicht möglich: " + r.error.message, true); return; }
+    sb.storage.from("service").remove([ft.pfad]); toast("Foto gelöscht"); openService(sa.id);
+  });
+}
+function zeigeNachweis(id){
+  show("nachweise"); openDetail(id);
+}
+
+/* Servicebericht (A4, druckfertig) */
+function renderBericht(){
+  var a = sa, w = $("saDetailWrap"), ns = a._nachweise || [];
+  w.replaceChildren();
+  w.appendChild(el("div", { cls:"head bericht-tools" }, [
+    el("button", { cls:"btn", text:"← Zurück zum Auftrag", onclick:function(){ renderService(); } }), el("span", { cls:"sp" }),
+    el("button", { cls:"btn print", text:"Drucken / als PDF speichern", onclick:function(){
+      document.body.classList.add("bericht-druck"); window.print();
+      setTimeout(function(){ document.body.classList.remove("bericht-druck"); }, 1500); } })
+  ]));
+  var b = el("div", { cls:"bericht" }); w.appendChild(b);
+  b.appendChild(el("div", { cls:"bk" }, [el("img", { src:"klingler-logo.jpg", alt:"Klingler – das Bad, die Heizung" }),
+    el("div", { cls:"firma" }, FIRMA.map(function(x, i){ return el("div", { text:x, style: i ? null : "font-weight:700" }); }))]));
+  b.appendChild(el("h2", { text:"Servicebericht" }));
+  var mon = a.monteur_id ? profName(a.monteur_id) : "";
+  var namen = {}; ns.forEach(function(n){ (n.zeiten || []).forEach(function(z){ if(z.mitarbeiter_name) namen[z.mitarbeiter_name] = 1; }); });
+  var tage = ns.map(function(n){ return fmtDate(n.datum); }).filter(function(x, i, arr){ return arr.indexOf(x) === i; });
+  var meta = [["Auftrag Nr.", a.nummer], ["Datum", fmtDate(iso(new Date()))], ["Kunde", a.kunde], ["Telefon", a.telefon || ""],
+              ["Adresse", a.adresse || ""], ["Termin", fmtTermin(a.termin)], ["Ausgeführt am", tage.join(", ")], ["Monteur", Object.keys(namen).join(", ") || mon]];
+  b.appendChild(el("div", { cls:"meta" }, meta.map(function(m){ return el("div", null, [el("b", { text:m[0] }), el("span", { text:m[1] || "–" })]); })));
+  b.appendChild(el("h3", { text:"Auftrag" })); b.appendChild(el("div", { cls:"txt", text:a.auftragstext || "" }));
+  var durch = a.durchgefuehrt || ns.map(function(n){ return n.leistung; }).filter(Boolean).join("\n\n");
+  b.appendChild(el("h3", { text:"Durchgeführte Arbeiten" })); b.appendChild(el("div", { cls:"txt", text:durch }));
+  var zr = [], rr = [];
+  ns.forEach(function(n){
+    (n.zeiten || []).forEach(function(z){ zr.push([fmtDate(n.datum), z.position, z.mitarbeiter_name || "", t5(z.beginn), t5(z.ende), z.pause_min ? z.pause_min + " Min." : "", Number(z.stunden) || 0]); });
+    (n.regiestunden || []).forEach(function(z){ rr.push([fmtDate(n.datum), z.position, z.mitarbeiter_name || "", Number(z.stunden) || 0]); });
+    (n.werkstattstunden || []).forEach(function(z){ rr.push([fmtDate(n.datum), "Werkstatt: " + (z.beschreibung || ""), z.mitarbeiter_name || "", Number(z.stunden) || 0]); });
+  });
+  function tab(head, rows, sumCol){
+    if(!rows.length) return el("div", { cls:"txt", text:"Keine Einträge" });
+    var total = rows.reduce(function(s, r){ return s + r[sumCol]; }, 0);
+    return el("table", null, [
+      el("thead", null, [el("tr", null, head.map(function(h, i){ return el("th", { cls: i === sumCol ? "r" : null, text:h }); }))]),
+      el("tbody", null, rows.map(function(r){ return el("tr", null, r.map(function(c, i){ return el("td", { cls: i === sumCol ? "r num" : null, text: i === sumCol ? fmtH(c) : String(c) }); })); })),
+      el("tfoot", null, [el("tr", { cls:"sum" }, head.map(function(h, i){ return el("td", { cls: i === sumCol ? "r num" : null, text: i === 0 ? "Summe" : i === sumCol ? fmtH(total) + " Std." : "" }); }))])
+    ]);
+  }
+  b.appendChild(el("h3", { text:"Arbeitszeit" })); b.appendChild(tab(["Datum","Position","Name","Beginn","Ende","Pause","Stunden"], zr, 6));
+  if(rr.length){ b.appendChild(el("h3", { text:"Regiestunden" })); b.appendChild(tab(["Datum","Position / Tätigkeit","Name","Stunden"], rr, 3)); }
+  var pf = (a.serviceauftrag_fotos || []).map(function(x){ return ["service", x.pfad]; });
+  ns.forEach(function(n){ (n.fotos || []).forEach(function(x){ pf.push(["nachweise", x.pfad]); }); });
+  if(pf.length){
+    var grid = el("div", { cls:"photos" });
+    b.appendChild(el("h3", { text:"Fotodokumentation" })); b.appendChild(grid);
+    ["service","nachweise"].forEach(function(bucket){
+      var list = pf.filter(function(x){ return x[0] === bucket; }).map(function(x){ return x[1]; });
+      if(list.length) sb.storage.from(bucket).createSignedUrls(list, 3600).then(function(r){
+        (r.data || []).forEach(function(u){ if(u.signedUrl) grid.appendChild(el("a", { href:u.signedUrl, target:"_blank", rel:"noopener" }, [el("img", { src:u.signedUrl, alt:"Foto" })])); });
+      });
+    });
+  }
+  b.appendChild(el("div", { cls:"sig" }, [el("div", { text:"Datum, Unterschrift Kunde" }), el("div", { text:"Unterschrift Monteur" })]));
+  window.scrollTo(0, 0);
 }
 
 /* ---------- Monatsauswertung ---------- */
