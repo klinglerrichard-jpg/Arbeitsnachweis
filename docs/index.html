@@ -92,6 +92,9 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .pill.in_bearbeitung{background:var(--brand-soft);color:var(--brand)}
 .pill.hinfaellig{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
 .pill.fertig_rechnung{background:var(--ok-soft);color:var(--ok)}
+.erp-row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.erp-row .sp{flex:1}
+.erp-ordner{font-size:.85rem;color:var(--muted)}
 .stat.click{cursor:pointer}
 .stat.click[aria-pressed="true"]{outline:2px solid var(--brand)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
@@ -230,6 +233,17 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
         <div class="head"><h1>Serviceaufträge</h1><span class="sp"></span>
           <button class="btn primary" id="saNewBtn">Neuer Serviceauftrag</button>
           <button class="btn print" data-print="Serviceaufträge">Drucken</button>
+        </div>
+        <div class="panel pad no-print erp-box" style="margin-bottom:14px">
+          <div class="erp-row">
+            <div><b>ERP-Import</b><div class="erp-ordner" id="erpOrdner"></div></div>
+            <span class="sp"></span>
+            <button class="btn" id="erpConnectBtn">ERP-Ordner verbinden</button>
+            <button class="btn primary hidden" id="erpRunBtn">Jetzt importieren</button>
+            <button class="btn" id="erpFileBtn">Excel-Datei importieren</button>
+            <input type="file" id="erpFile" accept=".xls,.xlsx,.csv" multiple class="hidden">
+          </div>
+          <div id="erpInfo" class="msg ok hidden" style="margin-top:10px"></div>
         </div>
         <div class="stats" id="saStats"></div>
         <div class="panel">
@@ -553,7 +567,7 @@ var SA_STATUS = { offen:"Offen", in_bearbeitung:"In Bearbeitung", fertig_rechnun
 var FIRMA = ["Klingler Installationen GmbH", "Dorf, Oberau 213, 6311 Wildschönau", "Tel.: +43 5339 81560", "office@klinglerteam.at"];
 var sa = null, saInit = false;
 function saPill(st){ return el("span", { cls:"pill " + st, text: SA_STATUS[st] || st }); }
-function fmtTermin(t){ if(!t) return ""; var d = new Date(t); return d.toLocaleDateString("de-AT") + " " + d.toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }); }
+function fmtTermin(t){ if(!t) return ""; var d = new Date(t); return d.toLocaleDateString("de-AT") + (d.getHours() || d.getMinutes() ? " " + d.toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }) : ""); }
 function toLocalInput(t){ if(!t) return ""; var d = new Date(t); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); }
 function initService(){
   if(saInit) return; saInit = true;
@@ -562,6 +576,7 @@ function initService(){
   ["saFStatus","saFMa"].forEach(function(id){ $(id).addEventListener("change", loadService); });
   var tt; $("saFText").addEventListener("input", function(){ clearTimeout(tt); tt = setTimeout(loadService, 350); });
   $("saNewBtn").addEventListener("click", function(){ openService(null); });
+  erpInit();
 }
 function closeService(){ $("saDetailWrap").classList.add("hidden"); $("saListWrap").classList.remove("hidden"); sa = null; }
 function loadService(){
@@ -788,6 +803,203 @@ function renderBericht(){
   }
   b.appendChild(el("div", { cls:"sig" }, [el("div", { text:"Datum, Unterschrift Kunde" }), el("div", { text:"Unterschrift Monteur" })]));
   window.scrollTo(0, 0);
+}
+
+/* ---------- ERP-Import: Excel-Exporte aus einem verbundenen Ordner einlesen ---------- */
+var erpDir = null, erpLaeuft = false, erpTimer = null;
+function erpIdb(){
+  return new Promise(function(res, rej){
+    var r = indexedDB.open("arbeitsnachweis-portal", 1);
+    r.onupgradeneeded = function(){ r.result.createObjectStore("kv"); };
+    r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); };
+  });
+}
+function erpKvGet(k){ return erpIdb().then(function(db){ return new Promise(function(res){ var q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ res(null); }; }); }).catch(function(){ return null; }); }
+function erpKvSet(k, v){ return erpIdb().then(function(db){ return new Promise(function(res){ var t = db.transaction("kv", "readwrite"); if(v === null) t.objectStore("kv").delete(k); else t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = res; }); }).catch(function(){}); }
+function erpInfo(text, art){ var e = $("erpInfo"); e.textContent = text; e.className = "msg " + (art || "ok"); e.classList.toggle("hidden", !text); }
+function erpButtons(){
+  var ok = !!window.showDirectoryPicker;
+  $("erpConnectBtn").classList.toggle("hidden", !ok);
+  $("erpRunBtn").classList.toggle("hidden", !ok || !erpDir);
+  $("erpConnectBtn").textContent = erpDir ? "Anderen ERP-Ordner wählen" : "ERP-Ordner verbinden";
+  $("erpOrdner").textContent = erpDir ? "ERP-Ordner: " + erpDir.name : (ok ? "Kein ERP-Ordner verbunden" : "Ordner-Import geht nur in Chrome oder Edge am PC – Excel-Dateien hier einzeln importieren.");
+}
+function erpInit(){
+  $("erpConnectBtn").addEventListener("click", function(){
+    window.showDirectoryPicker({ id:"erp-export", mode:"readwrite" }).then(function(h){
+      erpDir = h; erpKvSet("erpDir", h); erpButtons(); erpImport(false);
+    }, function(){});
+  });
+  $("erpRunBtn").addEventListener("click", function(){ erpBerechtigung(true).then(function(ok){ if(ok) erpImport(false); }); });
+  var fi = $("erpFile");
+  $("erpFileBtn").addEventListener("click", function(){ fi.click(); });
+  fi.addEventListener("change", function(){
+    var files = Array.prototype.slice.call(fi.files); fi.value = "";
+    erpDateienImportieren(files.map(function(f){ return { name:f.name, file:f, handle:null }; }), false);
+  });
+  erpButtons();
+  if(!window.showDirectoryPicker) return;
+  erpKvGet("erpDir").then(function(h){
+    if(!h) return;
+    erpDir = h; erpButtons();
+    erpBerechtigung(false).then(function(ok){
+      if(ok) erpImport(true);
+      else erpInfo("Der Browser braucht die Erlaubnis für den Ordner „" + h.name + "“. Bitte auf „Jetzt importieren“ klicken und „Zulassen“ wählen.", "err");
+    });
+    erpTimer = setInterval(function(){
+      if(document.hidden || $("saListWrap").classList.contains("hidden")) return;
+      erpBerechtigung(false).then(function(ok){ if(ok) erpImport(true); });
+    }, 120000);
+  });
+}
+function erpBerechtigung(fragen){
+  if(!erpDir || !erpDir.queryPermission) return Promise.resolve(false);
+  return erpDir.queryPermission({ mode:"readwrite" }).then(function(p){
+    if(p === "granted") return true;
+    if(!fragen) return false;
+    return erpDir.requestPermission({ mode:"readwrite" }).then(function(q){ return q === "granted"; });
+  }).catch(function(){ return false; });
+}
+function erpImport(still){
+  if(erpLaeuft || !erpDir) return;
+  var liste = [];
+  var it = erpDir.values();
+  function weiter(){
+    return it.next().then(function(x){
+      if(x.done) return;
+      var h = x.value;
+      if(h.kind === "file" && /\.(xlsx?|csv)$/i.test(h.name) && h.name.indexOf("~$") !== 0) liste.push(h);
+      return weiter();
+    });
+  }
+  weiter().then(function(){
+    if(!liste.length){ if(!still) erpInfo("Keine neuen Excel-Dateien im Ordner „" + erpDir.name + "“."); return; }
+    return Promise.all(liste.map(function(h){ return h.getFile().then(function(f){ return { name:h.name, file:f, handle:h }; }); }))
+      .then(function(files){ return erpDateienImportieren(files, still); });
+  }).catch(function(e){ erpInfo("Ordner konnte nicht gelesen werden: " + (e && e.message || e), "err"); });
+}
+function erpDateienImportieren(files, still){
+  if(!files.length) return Promise.resolve();
+  erpLaeuft = true;
+  if(!still) erpInfo("Importiere " + files.length + (files.length === 1 ? " Datei …" : " Dateien …"));
+  var gesamt = { neu:0, akt:0, fehler:[], hinweise:[] };
+  var kette = Promise.resolve();
+  files.forEach(function(f){
+    kette = kette.then(function(){ return f.file.arrayBuffer(); }).then(function(buf){
+      var zeilen = erpLesen(buf);
+      if(!zeilen.length) throw new Error("keine Aufträge gefunden (Spalte „Belegnummer“ fehlt oder leer)");
+      return erpSpeichern(zeilen);
+    }).then(function(r){
+      gesamt.neu += r.neu; gesamt.akt += r.akt; gesamt.hinweise = gesamt.hinweise.concat(r.hinweise);
+      if(r.fehler.length){ gesamt.fehler = gesamt.fehler.concat(r.fehler.map(function(x){ return f.name + ": " + x; })); return; }
+      if(f.handle) return erpAblegen(f.handle);
+    }).catch(function(e){ gesamt.fehler.push(f.name + ": " + (e && e.message || e)); });
+  });
+  return kette.then(function(){
+    erpLaeuft = false;
+    var t = [];
+    if(gesamt.neu) t.push(gesamt.neu === 1 ? "1 Auftrag neu" : gesamt.neu + " Aufträge neu");
+    if(gesamt.akt) t.push(gesamt.akt === 1 ? "1 Auftrag aktualisiert" : gesamt.akt + " Aufträge aktualisiert");
+    var msg = "ERP-Import " + new Date().toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }) + ": " + (t.join(", ") || "nichts Neues") + ".";
+    if(gesamt.hinweise.length) msg += " " + gesamt.hinweise.join(" ");
+    if(gesamt.fehler.length) msg += " Nicht importiert: " + gesamt.fehler.join("; ");
+    if(!still || t.length || gesamt.fehler.length){ erpInfo(msg, gesamt.fehler.length ? "err" : "ok"); }
+    if(t.length) loadService();
+  });
+}
+function erpDatum(v){
+  if(v === null || v === undefined || v === "") return null;
+  if(typeof v === "number" && isFinite(v)){ var u = new Date(Math.round((v - 25569) * 864e5)); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()); }
+  if(v instanceof Date) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
+  var m = String(v).match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
+  if(m){ var y = +m[3]; if(y < 100) y += 2000; return new Date(y, +m[2] - 1, +m[1]); }
+  m = String(v).match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function erpLesen(buf){
+  var wb = XLSX.read(buf, { type:"array" });
+  var ws = wb.Sheets[wb.SheetNames[0]];
+  var rows = XLSX.utils.sheet_to_json(ws, { header:1, raw:true, defval:"" });
+  var hi = rows.findIndex(function(r){ return r.some(function(c){ return String(c).trim().toLowerCase() === "belegnummer"; }); });
+  if(hi < 0) return [];
+  var kopf = rows[hi].map(function(c){ return String(c).trim().toLowerCase(); });
+  function spalte(name){ return kopf.indexOf(name.toLowerCase()); }
+  var S = { beleg:spalte("Belegnummer"), adr:spalte("Rechnungsadresse"), betreff:spalte("Betreff"), sparte:spalte("Sparte"), status:spalte("Auftragsstatus"),
+            status2:spalte("Status"), monteur:spalte("Monteur"), ausf:spalte("Datum Ausführung"), fix:spalte("Fixtermin"), belegdatum:spalte("Belegdatum"),
+            kdnr:spalte("KundenNr"), sb:spalte("Sachbearbeiter") };
+  function g(r, i){ return i < 0 ? "" : r[i]; }
+  return rows.slice(hi + 1).filter(function(r){ return String(g(r, S.beleg)).trim(); }).map(function(r){
+    return { nummer:String(g(r, S.beleg)).trim(), adresse:String(g(r, S.adr)), betreff:String(g(r, S.betreff)).trim(), sparte:String(g(r, S.sparte)).trim(),
+             status:String(g(r, S.status) || g(r, S.status2)).trim(), monteur:String(g(r, S.monteur)).trim(),
+             termin: erpDatum(g(r, S.fix)) || erpDatum(g(r, S.ausf)), belegdatum: erpDatum(g(r, S.belegdatum)),
+             kdnr:String(g(r, S.kdnr)).trim(), sb:String(g(r, S.sb)).trim() };
+  });
+}
+function erpStatus(t){
+  t = (t || "").toLowerCase();
+  if(/storn|hinf|abgesagt|annull/.test(t)) return "hinfaellig";
+  if(/erledigt|fertig|abgeschl|fakt|verrechn/.test(t)) return "fertig_rechnung";
+  if(/arbeit|begonn|laufend/.test(t)) return "in_bearbeitung";
+  return "offen";
+}
+function erpNamenTeile(s){
+  return (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z ]+/g, " ").split(/\s+/)
+    .filter(function(t){ return t && ["jun","sen","jr","sr","ing","dipl","mag"].indexOf(t) < 0; });
+}
+function erpMonteur(name){
+  var teile = erpNamenTeile(name); if(!teile.length) return null;
+  var treffer = profiles.filter(function(p){
+    var pt = erpNamenTeile(p.name); return p.aktiv && pt.length && pt.every(function(t){ return teile.indexOf(t) >= 0; });
+  });
+  return treffer.length === 1 ? treffer[0].id : null;
+}
+function erpAdresse(s){
+  var z = String(s || "").split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+  var kunde = z.shift() || "", aus = [];
+  z.forEach(function(x){ if(/^\d+[a-z]?([\/\-]\d+[a-z]?)*$/i.test(x) && aus.length) aus[aus.length - 1] += " " + x; else aus.push(x); });
+  return { kunde:kunde, adresse:aus.join(", ") };
+}
+function erpSpeichern(zeilen){
+  var nummern = zeilen.map(function(z){ return z.nummer; });
+  return sb.from("serviceauftraege").select("id,nummer,monteur_id,status").in("nummer", nummern).then(function(r){
+    if(r.error) throw r.error;
+    var vorhanden = {}; (r.data || []).forEach(function(a){ vorhanden[a.nummer] = a; });
+    var erg = { neu:0, akt:0, fehler:[], hinweise:[] }, kette = Promise.resolve();
+    zeilen.forEach(function(z){
+      kette = kette.then(function(){
+        var ad = erpAdresse(z.adresse), mid = erpMonteur(z.monteur), st = erpStatus(z.status);
+        if(z.monteur && !mid) erg.hinweise.push("Monteur „" + z.monteur + "“ (" + z.nummer + ") nicht gefunden – bitte zuweisen.");
+        var text = [z.betreff, z.sparte ? "Sparte: " + z.sparte : ""].filter(Boolean).join("\n");
+        var rec = { kunde: ad.kunde || "(ohne Name)", adresse: ad.adresse || null, auftragstext: text || null,
+                    termin: z.termin ? z.termin.toISOString() : null };
+        var a = vorhanden[z.nummer];
+        if(a){
+          if(!a.monteur_id && mid) rec.monteur_id = mid;
+          if(st === "hinfaellig" || st === "fertig_rechnung") rec.status = st;
+          return sb.from("serviceauftraege").update(rec).eq("id", a.id).then(function(x){ if(x.error) erg.fehler.push(z.nummer + ": " + x.error.message); else erg.akt++; });
+        }
+        rec.nummer = z.nummer; rec.status = st; rec.monteur_id = mid;
+        rec.bemerkung_intern = ["Aus ERP", z.kdnr ? "Kunden-Nr. " + z.kdnr : "", z.sb ? "Sachbearbeiter " + z.sb : "",
+          z.belegdatum ? "Beleg vom " + z.belegdatum.toLocaleDateString("de-AT") : "", z.monteur && !mid ? "Monteur laut ERP: " + z.monteur : ""].filter(Boolean).join(" · ");
+        return sb.from("serviceauftraege").insert(rec).then(function(x){ if(x.error) erg.fehler.push(z.nummer + ": " + x.error.message); else erg.neu++; });
+      });
+    });
+    return kette.then(function(){ return erg; });
+  });
+}
+function erpAblegen(fh){
+  var stamp = new Date(), name = stamp.getFullYear() + "-" + String(stamp.getMonth()+1).padStart(2,"0") + "-" + String(stamp.getDate()).padStart(2,"0") + "_" +
+    String(stamp.getHours()).padStart(2,"0") + String(stamp.getMinutes()).padStart(2,"0") + String(stamp.getSeconds()).padStart(2,"0") + "_" + fh.name;
+  return erpDir.getDirectoryHandle("importiert", { create:true }).then(function(sub){
+    var verschieben = fh.move ? fh.move(sub, name) : Promise.reject(new Error("move fehlt"));
+    return verschieben.catch(function(){
+      return fh.getFile().then(function(f){
+        return sub.getFileHandle(name, { create:true }).then(function(nh){
+          return nh.createWritable().then(function(w){ return w.write(f).then(function(){ return w.close(); }); });
+        }).then(function(){ return erpDir.removeEntry(fh.name); });
+      });
+    });
+  });
 }
 
 /* ---------- Monatsauswertung ---------- */
