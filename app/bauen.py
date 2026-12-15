@@ -13,5 +13,12 @@ rep('  <div class="toast" id="toast" hidden></div>\n', '  <div class="toast" id=
 rep('  /* ---------- Draft save / restore (per-viewer convenience only) ---------- */', js + '\n  /* ---------- Draft save / restore (per-viewer convenience only) ---------- */')
 rep('    try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}\n    ctx.clearRect', '    try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}\n    formularNeu();\n    ctx.clearRect')
 rep('    setToday();\n    Object.keys(CAL_KEYS).forEach(renderCal);\n    recalcAll();\n    showScreen("auftrag");', '    document.getElementById("datum").value = "";\n    setToday();\n    Object.keys(CAL_KEYS).forEach(renderCal);\n    recalcAll();\n    showScreen("auftrag");')
+# --- Dezember: Mail-Button und Firmen-Upload entfernen, Regie-Feld umbenennen ---
+rep('        <span class="cap">Beschreibung</span>\n        <textarea id="beschreibung" rows="4" placeholder="Anmerkungen, Besonderheiten…"></textarea>',
+    '        <span class="cap">Leistungsbeschreibung</span>\n        <textarea id="beschreibung" rows="4" placeholder="Was wurde in Regie gemacht?"></textarea>')
+rep('    <label>Beschreibung</label>\n', '    <label>Leistungsbeschreibung (Regie)</label>\n')
+rep('textBlock("Beschreibung", val("beschreibung"), 4);', 'textBlock("Leistungsbeschreibung (Regie)", val("beschreibung"), 4);')
+rep('    return u || DEFAULT_UPLOAD_URL;', '    return "";  /* Firmen-Upload entfernt: Nachweise gehen über „An Büro senden“ */')
+rep('<div class="phone">', '<style>#pdfMail,#mailSteps,#uploadSetupToggle,#uploadSetup,#uploadSteps,#uploadReopen{display:none!important}</style>\n<div class="phone">')
 open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(s)
 print("index.html gebaut:", len(s), "Zeichen")

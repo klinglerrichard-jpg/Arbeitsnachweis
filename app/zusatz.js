@@ -26,7 +26,7 @@
     var d = { client_id: clientId(), datum: val("datum") || null,
       auftraggeber: val("auftraggeber").trim(), auftragsnummer: val("auftragsnr").trim(),
       baustelle: [val("adresse").trim(), val("geschoss").trim() ? "Geschoss " + val("geschoss").trim() : "", val("raum").trim() ? "Raum " + val("raum").trim() : ""].filter(Boolean).join(", "),
-      leistung: [val("leistung").trim(), val("beschreibung").trim() ? "Anmerkungen: " + val("beschreibung").trim() : ""].filter(Boolean).join("\n\n"),
+      leistung: [val("leistung").trim(), val("beschreibung").trim() ? "Leistungsbeschreibung Regie: " + val("beschreibung").trim() : ""].filter(Boolean).join("\n\n"),
       unterschrift_name: val("sigName").trim(),
       zeiten: [], regie: [], werkstatt: [], abwesenheiten: [], fotos: [], daten: null };
     ZEIT_ROWS.forEach(function(pos, i){
