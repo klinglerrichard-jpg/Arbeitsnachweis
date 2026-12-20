@@ -2752,6 +2752,13 @@ window.addEventListener("error", function(e){
     }
     var d = sammleDaten();
     if(!d.datum){ ergebnis("Bitte im Reiter Auftrag ein Datum eintragen.", "err"); return; }
+    var hatStunden = d.zeiten.some(function(z){ return (Number(z.stunden) || 0) > 0 || (z.beginn && z.ende); })
+                  || d.regie.some(function(r){ return (Number(r.stunden) || 0) > 0; })
+                  || d.werkstatt.some(function(w){ return (Number(w.stunden) || 0) > 0 || (w.beginn && w.ende); });
+    if(!hatStunden){
+      ergebnis("Nicht gesendet: Im Nachweis sind keine Stunden eingetragen. Bitte unter „Zeiten“, „Regie“ oder bei den Werkstattstunden mindestens einen Eintrag machen.", "err");
+      return;
+    }
     var heute = new Date(), heuteIso = heute.getFullYear() + "-" + String(heute.getMonth()+1).padStart(2,"0") + "-" + String(heute.getDate()).padStart(2,"0");
     if(d.datum !== heuteIso && sendBtn.getAttribute("data-datum-ok") !== d.datum){
       sendBtn.setAttribute("data-datum-ok", d.datum);
