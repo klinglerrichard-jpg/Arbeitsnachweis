@@ -263,10 +263,15 @@
   function regieGefuellt(i){ return !!(val("r"+i+"name").trim() || val("r"+i+"std") || val("r"+i+"desc").trim()); }
   var maDl = document.createElement("datalist"); maDl.id = "maNamen"; document.body.appendChild(maDl);
   function meinName(){ return (account && account.profile && account.profile.name) || ""; }
+  var bekannteNamen = [];
   function namenLaden(){
     var namen = {};
     if(meinName()) namen[meinName()] = 1;
-    function zeigen(){ maDl.textContent = ""; Object.keys(namen).sort(function(a, b){ return a.localeCompare(b, "de"); }).forEach(function(n){ var o = document.createElement("option"); o.value = n; maDl.appendChild(o); }); }
+    function zeigen(){
+      bekannteNamen = Object.keys(namen).sort(function(a, b){ return a.localeCompare(b, "de"); });
+      maDl.textContent = ""; bekannteNamen.forEach(function(n){ var o = document.createElement("option"); o.value = n; maDl.appendChild(o); });
+      if(!maSheet.hidden) maAuswahl();
+    }
     try{ JSON.parse(lsGet("arbeitsnachweis-namen") || "[]").forEach(function(n){ namen[n] = 1; }); }catch(e){}
     zeigen();
     if(!sbc || !account.user) return;
@@ -284,7 +289,9 @@
   function personenListe(cfg){
     var karten = cfg.rows.map(function(_, i){
       var card = document.getElementById(cfg.p+i+"total").closest(".card");
-      document.getElementById(cfg.p+i+"name").setAttribute("list", "maNamen");
+      var nf = document.getElementById(cfg.p+i+"name");
+      nf.readOnly = true; nf.classList.add("gesperrt");
+      nf.title = i === 0 ? "Angemeldeter Mitarbeiter" : "Name wird über „+ Weitere Mitarbeiter“ gewählt";
       if(i > 0){
         var body = card.querySelector(".card-body");
         if(cfg.mitDesc){
@@ -329,7 +336,7 @@
     '<div class="sheet" role="dialog" aria-labelledby="maTitle">' +
       '<div class="sheet-title" id="maTitle">Weiterer Mitarbeiter</div>' +
       '<div class="sheet-sub" id="maSub"></div>' +
-      '<label class="field"><span class="cap">Name</span><input type="text" id="maName" list="maNamen" placeholder="Name wählen oder eintippen" autocomplete="off"></label>' +
+      '<label class="field"><span class="cap">Name</span><select id="maName"></select></label>' +
       '<div id="maZeit">' +
         '<div class="grid2"><label class="field"><span class="cap">Beginn</span><input type="time" id="maBeginn"></label><label class="field"><span class="cap">Ende</span><input type="time" id="maEnde"></label></div>' +
         '<div class="grid2"><label class="field"><span class="cap">Pause (Min.)</span><input type="number" min="0" step="5" placeholder="0" id="maPause"></label>' +
@@ -351,7 +358,17 @@
     document.getElementById("maStd").textContent = fmtHours(h) + " Std.";
   }
   ["maBeginn","maEnde","maPause"].forEach(function(id){ document.getElementById(id).addEventListener("input", maStunden); });
-  document.getElementById("maName").addEventListener("input", function(){ document.getElementById("maFehler").hidden = true; });
+  document.getElementById("maName").addEventListener("change", function(){ document.getElementById("maFehler").hidden = true; });
+  function maAuswahl(){
+    var sel = document.getElementById("maName"), vorher = sel.value, p = maCfg ? maCfg.p : "z", rows = maCfg ? maCfg.rows : ZEIT_ROWS;
+    var belegt = rows.map(function(_, k){ return val(p+k+"name").trim().toLowerCase(); });
+    var frei = bekannteNamen.filter(function(n){ return belegt.indexOf(n.toLowerCase()) < 0; });
+    sel.textContent = "";
+    var o0 = document.createElement("option"); o0.value = ""; o0.textContent = frei.length ? "– Mitarbeiter wählen –" : (bekannteNamen.length ? "Alle Mitarbeiter sind schon eingetragen" : "Namensliste wird geladen …"); sel.appendChild(o0);
+    frei.forEach(function(n){ var o = document.createElement("option"); o.value = n; o.textContent = n; sel.appendChild(o); });
+    sel.value = frei.indexOf(vorher) >= 0 ? vorher : "";
+    document.getElementById("maOk").disabled = !frei.length;
+  }
   function maOeffnen(cfg, zeile){
     maCfg = cfg; maZeile = zeile;
     var regie = cfg.p === "r";
@@ -359,6 +376,7 @@
     document.getElementById("maSub").textContent = regie ? "Stunden sind von der ersten Zeile übernommen – bei Bedarf ändern." : "Zeiten sind von der ersten Zeile übernommen – bei Bedarf ändern.";
     document.getElementById("maZeit").hidden = regie; document.getElementById("maRegie").hidden = !regie;
     document.getElementById("maName").value = "";
+    maAuswahl();
     document.getElementById("maBeginn").value = val("z0beginn");
     document.getElementById("maEnde").value = val("z0ende");
     document.getElementById("maPause").value = val("z0pause");
@@ -372,7 +390,8 @@
   document.getElementById("maAbbr").addEventListener("click", function(){ maSheet.hidden = true; });
   document.getElementById("maOk").addEventListener("click", function(){
     var name = val("maName").trim(), fe = document.getElementById("maFehler"), p = maCfg.p, i = maZeile;
-    if(!name){ fe.textContent = "Bitte einen Namen wählen oder eintippen."; fe.hidden = false; return; }
+    if(!name){ fe.textContent = "Bitte einen Mitarbeiter aus der Liste wählen."; fe.hidden = false; return; }
+    if(bekannteNamen.indexOf(name) < 0){ fe.textContent = "Nur Mitarbeiter aus der Liste sind möglich."; fe.hidden = false; return; }
     var doppelt = maCfg.rows.some(function(_, k){ return val(p+k+"name").trim().toLowerCase() === name.toLowerCase(); });
     if(doppelt){ fe.textContent = name + " ist schon eingetragen."; fe.hidden = false; return; }
     document.getElementById(p+i+"name").value = name;
@@ -401,6 +420,21 @@
     if(neu) recalcAll();
   }
   document.getElementById("resetBtn").addEventListener("click", function(){ setTimeout(meinenNamenEintragen, 0); });
+  (function(){
+    var sec = document.querySelector('[data-screen="auftrag"]'); if(!sec) return;
+    var b = document.createElement("button"); b.type = "button"; b.className = "ghost-btn reset-unten"; b.id = "resetBtnAuftrag"; b.textContent = "Formular zurücksetzen";
+    var t;
+    b.addEventListener("click", function(){
+      if(b.getAttribute("data-armed") !== "1"){
+        b.setAttribute("data-armed", "1"); b.textContent = "Wirklich zurücksetzen? Alle Eingaben gehen verloren – nochmals tippen";
+        clearTimeout(t); t = setTimeout(function(){ b.removeAttribute("data-armed"); b.textContent = "Formular zurücksetzen"; }, 4000);
+        return;
+      }
+      clearTimeout(t); b.removeAttribute("data-armed"); b.textContent = "Formular zurücksetzen";
+      formularZuruecksetzen(); toast("Formular zurückgesetzt");
+    });
+    sec.appendChild(b);
+  })();
 
 
   /* ---------- „Sonstiges“ ersetzt durch „Stunden“: Wochen- und Monatsübersicht des angemeldeten Mitarbeiters ---------- */

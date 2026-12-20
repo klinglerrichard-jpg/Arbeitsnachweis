@@ -97,3 +97,5 @@
   .std-fuss{ font-weight:700; border-bottom:0; background:#eef2f5; }
   .std-info{ font-size:.78rem; color:var(--muted); margin:8px 2px 0; }
   .std-kopf span{ color:var(--muted) !important; font-size:.7rem !important; }
+  .reset-unten{ width:100%; margin-top:18px; }
+  #maName{ width:100%; }
