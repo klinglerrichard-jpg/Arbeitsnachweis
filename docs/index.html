@@ -89,7 +89,11 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 th.sortierbar{cursor:pointer;user-select:none}
 th.sortierbar:hover{color:var(--brand)}
 th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
-.aktiv-btn{position:relative;gap:6px}
+.aktiv-tab{background:none;border:0;border-bottom:3px solid transparent;color:#b9cad6;padding:10px 14px;cursor:pointer;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.aktiv-tab:hover,.aktiv-tab[aria-expanded="true"]{color:#fff}
+.aktiv-tab[aria-expanded="true"]{border-bottom-color:#f0a43a}
+.aktiv-tab .badge{background:#e8eef3;color:var(--navy)}
+.aktiv-tab .badge.rot{background:#e5484d;color:#fff}
 .badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--brand);color:#fff;font-size:.72rem;font-weight:700}
 .badge.rot{background:var(--bad)}
 .aktiv-panel{margin-bottom:14px}
@@ -218,6 +222,7 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
         <button class="tab" role="tab" data-view="auswertung" data-min="verwaltung">Monatsauswertung</button>
         <button class="tab" role="tab" data-view="mitarbeiter" data-min="admin">Mitarbeiter</button>
         <button class="tab" role="tab" data-view="konto">Mein Konto</button>
+        <button class="aktiv-tab" type="button" id="aktivBtn" aria-controls="aktivPanel">Aktivitäten</button>
       </nav>
     </div>
   </header>
@@ -228,9 +233,7 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
     <!-- NACHWEISE -->
     <section data-pane="nachweise">
       <div id="listWrap">
-        <div class="head"><h1>Arbeitsnachweise</h1>
-          <button class="btn aktiv-btn no-print" id="aktivBtn" aria-controls="aktivPanel">Aktivitäten</button>
-          <span class="sp"></span>
+        <div class="head"><h1>Arbeitsnachweise</h1><span class="sp"></span>
           <button class="btn" id="reloadBtn">Aktualisieren</button>
           <button class="btn print" data-print="Arbeitsnachweise">Drucken</button>
         </div>
@@ -1319,11 +1322,14 @@ function aktivRender(){
 function aktivInit(){
   if(!can("verwaltung")){ $("aktivBtn").classList.add("hidden"); return; }
   $("aktivBtn").addEventListener("click", function(){
-    var p = $("aktivPanel"), auf = p.classList.contains("hidden");
-    p.classList.toggle("hidden", !auf);
+    var p = $("aktivPanel"), auf = p.classList.contains("hidden") || document.querySelector('[data-pane="nachweise"]').classList.contains("hidden");
+    if(auf && document.querySelector('[data-pane="nachweise"]').classList.contains("hidden")) show("nachweise");
+    if(auf) closeDetail();
+    p.classList.toggle("hidden", !auf); $("aktivBtn").setAttribute("aria-expanded", auf ? "true" : "false");
+    if(auf) window.scrollTo(0, 0);
     if(auf){ aktivRender(); try{ localStorage.setItem(aktivKey(), new Date().toISOString()); }catch(e){} aktivBadge(); }
   });
-  $("aktivClose").addEventListener("click", function(){ $("aktivPanel").classList.add("hidden"); });
+  $("aktivClose").addEventListener("click", function(){ $("aktivPanel").classList.add("hidden"); $("aktivBtn").setAttribute("aria-expanded", "false"); });
   aktivLaden();
   setInterval(function(){ if(!document.hidden) aktivLaden(); }, 60000);
 }
