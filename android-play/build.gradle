@@ -1,0 +1,50 @@
+// Play-Store-Version der Arbeitsnachweis-App (WebView mit der App aus app/index.html).
+// Gebaut von .github/workflows/play.yml – Versionsnummern und Signatur kommen von dort.
+plugins {
+    id 'com.android.application' version '8.11.1'
+}
+
+def vc = (project.findProperty('vc') ?: '1') as Integer
+def vn = (project.findProperty('vn') ?: '6.0') as String
+
+android {
+    namespace 'at.klinglerteam.arbeit'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'at.klinglerteam.arbeit'
+        minSdk 29
+        targetSdk 36
+        versionCode vc
+        versionName vn
+    }
+
+    signingConfigs {
+        firma {
+            def ks = System.getenv('KS_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storeType 'pkcs12'
+                storePassword System.getenv('KS_PASS')
+                keyAlias 'arbeitsnachweis'
+                keyPassword System.getenv('KS_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.firma
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        noCompress 'html'
+    }
+}

@@ -1,0 +1,79 @@
+name: Play-Store-Version bauen
+
+# Baut die App für Google Play (Android App Bundle .aab, Android 16 / API 36),
+# signiert mit dem Firmenschlüssel (als Upload-Schlüssel) und legt das Bundle
+# als Release "play-v6.N" ab (nicht als "latest", damit der APK-Link gleich bleibt).
+# Das .aab wird in der Play Console unter "Interner Test" hochgeladen.
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/index.html', 'android-play/**', '.github/workflows/play.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Version und App-Inhalt
+        run: |
+          VC=$((1000 + GITHUB_RUN_NUMBER))
+          VN="6.$GITHUB_RUN_NUMBER"
+          echo "VC=$VC" >> "$GITHUB_ENV"; echo "VN=$VN" >> "$GITHUB_ENV"
+          mkdir -p android-play/src/main/assets
+          cp app/index.html android-play/src/main/assets/index.html
+          sed -i "s/__APP_VERSION__/$VN/g; s/__APP_KANAL__/play/g" android-play/src/main/assets/index.html
+          grep -q "var APP_VERSION = \"$VN\", APP_KANAL = \"play\"" android-play/src/main/assets/index.html && echo "Version $VN (Play) eingetragen"
+
+      - name: Bauen und signieren
+        working-directory: android-play
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then echo "::error::Secrets ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD fehlen."; exit 1; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/ks.p12"
+          export KS_FILE="$RUNNER_TEMP/ks.p12"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          gradle --no-daemon -Pvc=$VC -Pvn=$VN bundleRelease assembleRelease
+          rm -f "$KS_FILE"
+          cp build/outputs/bundle/release/*.aab "$GITHUB_WORKSPACE/Arbeitsnachweis-Play-$VN.aab"
+          cp build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/Arbeitsnachweis-Play-$VN-test.apk"
+
+      - name: Prüfen
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "Arbeitsnachweis-Play-$VN-test.apk" | grep -i "SHA-256"
+          "$BT/aapt2" dump badging "Arbeitsnachweis-Play-$VN-test.apk" | grep -E "^package|targetSdkVersion|sdkVersion"
+          jarsigner -verify "Arbeitsnachweis-Play-$VN.aab" | tail -1
+          ls -la *.aab *.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Arbeitsnachweis-Play-${{ env.VN }}
+          path: |
+            Arbeitsnachweis-Play-*.aab
+            Arbeitsnachweis-Play-*-test.apk
+
+      - name: Als Release ablegen (nicht "latest")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "play-v$VN" "Arbeitsnachweis-Play-$VN.aab" \
+            --title "Play-Store-Bundle $VN" \
+            --notes "Für die Google Play Console (Interner Test): Datei Arbeitsnachweis-Play-$VN.aab hochladen. Stand ${GITHUB_SHA::7}." \
+            --latest=false

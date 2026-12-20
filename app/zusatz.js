@@ -443,7 +443,8 @@
 
 
   /* ---------- App-Update: neueste Version auf GitHub prüfen und laden ---------- */
-  var APP_VERSION = "__APP_VERSION__";
+  var APP_VERSION = "__APP_VERSION__", APP_KANAL = "__APP_KANAL__";
+  var ausPlay = APP_KANAL === "play";
   var APK_URL = "https://github.com/klinglerrichard-jpg/Arbeitsnachweis/releases/latest/download/Arbeitsnachweis.apk";
   var istApk = false; try{ istApk = !!AND && APP_VERSION.indexOf("__") !== 0; }catch(e){}
   var neueVersion = null;
@@ -456,6 +457,7 @@
     var st = document.getElementById("updStatus"), btn = document.getElementById("updBtn"), bar = document.getElementById("updBarBtn");
     document.getElementById("updVersion").textContent = istApk ? APP_VERSION : "Browser-Version (immer aktuell)";
     if(!istApk){ btn.hidden = true; bar.hidden = true; st.textContent = "Neue Versionen laden automatisch beim Öffnen."; return; }
+    if(ausPlay){ bar.hidden = true; st.textContent = "Updates kommen automatisch über den Google Play Store."; st.className = "upd-status"; btn.textContent = "Im Play Store öffnen"; btn.className = "secondary-btn"; return; }
     if(neueVersion){
       st.textContent = "Neue Version " + neueVersion + " verfügbar."; st.className = "upd-status neu";
       btn.textContent = "Jetzt auf " + neueVersion + " aktualisieren"; btn.className = "primary-btn";
@@ -465,7 +467,7 @@
     }
   }
   function updatePruefen(manuell){
-    if(!istApk){ updateAnzeigen(); return; }
+    if(!istApk || ausPlay){ updateAnzeigen(); return; }
     if(!manuell){ var zuletzt = +(lsGet("arbeitsnachweis-update-geprueft") || 0); if(Date.now() - zuletzt < 6 * 3600e3 && !lsGet("arbeitsnachweis-update-neu")){ updateAnzeigen(); return; } }
     var st = document.getElementById("updStatus"); if(manuell){ st.textContent = "Prüfe …"; st.className = "upd-status"; }
     fetch("https://api.github.com/repos/klinglerrichard-jpg/Arbeitsnachweis/releases/latest", { headers:{ "Accept":"application/vnd.github+json" } })
@@ -485,12 +487,15 @@
     aussenOeffnen(APK_URL);
     toast("Download startet – danach die Datei öffnen und „Aktualisieren“ tippen", false);
   }
-  document.getElementById("updBtn").addEventListener("click", function(){ if(neueVersion) updateLaden(); else updatePruefen(true); });
+  document.getElementById("updBtn").addEventListener("click", function(){
+    if(ausPlay){ aussenOeffnen("https://play.google.com/store/apps/details?id=at.klinglerteam.arbeit"); return; }
+    if(neueVersion) updateLaden(); else updatePruefen(true);
+  });
   document.getElementById("updBarBtn").addEventListener("click", function(){
     document.getElementById("acctInfo").textContent = (account.profile && account.profile.name ? account.profile.name + " · " : "") + (account.user ? account.user.email : "");
     document.getElementById("acctSheet").hidden = false;
   });
-  (function(){ var n = lsGet("arbeitsnachweis-update-neu"); if(n && versionNeuer(n, APP_VERSION)) neueVersion = n; updateAnzeigen(); })();
+  (function(){ var n = lsGet("arbeitsnachweis-update-neu"); if(!ausPlay && n && versionNeuer(n, APP_VERSION)) neueVersion = n; updateAnzeigen(); })();
 
   /* ---------- Konto ---------- */
   document.getElementById("acctBtn").addEventListener("click", function(){
