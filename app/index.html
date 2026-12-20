@@ -2715,6 +2715,29 @@ window.addEventListener("error", function(e){
     zeigeKorrektur(); showScreen("auftrag");
     document.getElementById("mySheet").hidden = true;
     toast("Nachweis zum Korrigieren geladen");
+    fotosZurueckholen(n.id);
+  }
+  /* Fotos eines Nachweises vom Server zurück ins Formular holen (bei Korrektur) */
+  function fotosZurueckholen(nachweisId){
+    if(!sbc) return;
+    sbc.from("fotos").select("pfad").eq("nachweis_id", nachweisId).order("created_at").then(function(r){
+      if(r.error || !r.data || !r.data.length) return;
+      var liste = r.data.slice(0, PHOTO_LIMIT), geladen = 0, fehler = 0, kette = Promise.resolve();
+      toast(liste.length === 1 ? "Foto wird geladen …" : liste.length + " Fotos werden geladen …");
+      liste.forEach(function(f){
+        kette = kette.then(function(){
+          return sbc.storage.from("nachweise").download(f.pfad).then(function(x){
+            if(x.error || !x.data) throw x.error || new Error("leer");
+            return shrink(x.data);
+          }).then(function(p){ photos.push(p); geladen++; }, function(){ fehler++; });
+        });
+      });
+      kette.then(function(){
+        renderPhotos(); recalcAll(); savePhotos();
+        if(geladen) toast(geladen === 1 ? "1 Foto übernommen" : geladen + " Fotos übernommen");
+        if(fehler) toast(fehler + " Foto(s) nicht geladen – kein Netz? Sie bleiben im Büro gespeichert.", true);
+      });
+    });
   }
 
   /* ---------- Meine Nachweise ---------- */
