@@ -194,6 +194,7 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
 .exp-menu button:hover,.exp-menu button:focus-visible{background:var(--brand-soft)}
 .exp-menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 .a-filters{align-items:flex-end}
+.n-ansicht{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:2px}
 .a-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .a-nav b{min-width:190px;text-align:center}
 #aModus .btn{padding:6px 11px}
@@ -273,6 +274,20 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
         </div>
         <div class="stats" id="listStats"></div>
         <div class="panel">
+          <div class="filters a-filters n-ansicht">
+            <div class="f"><span>Ansicht</span><div class="seg" id="nModus">
+              <button class="btn" type="button" data-nmodus="tag">Tagesansicht</button>
+              <button class="btn" type="button" data-nmodus="woche">Wochenansicht</button>
+              <button class="btn" type="button" data-nmodus="monat">Monatsansicht</button>
+              <button class="btn" type="button" data-nmodus="frei">Von – Bis</button>
+            </div></div>
+            <div class="f" id="nNavWrap"><span>Zeitraum</span><div class="a-nav">
+              <button class="btn" type="button" id="nPrev" aria-label="Zurück">◀</button>
+              <b id="nLabel" class="num"></b>
+              <button class="btn" type="button" id="nNext" aria-label="Weiter">▶</button>
+              <button class="btn" type="button" id="nHeute">Heute</button>
+            </div></div>
+          </div>
           <div class="filters">
             <label class="f">Von<input type="date" id="fVon"></label>
             <label class="f">Bis<input type="date" id="fBis"></label>
@@ -504,7 +519,9 @@ function initFilters(){
   var now = new Date();
   $("fVon").value = iso(new Date(now.getFullYear(), now.getMonth()-1, 1));
   $("fBis").value = iso(now);
-  ["fVon","fBis","fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
+  ["fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
+  ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
+  nAnsichtInit();
   var tt; $("fText").addEventListener("input", function(){ clearTimeout(tt); tt = setTimeout(loadList, 350); });
   $("reloadBtn").addEventListener("click", loadList);
   stundenInit();
@@ -1395,6 +1412,29 @@ function aktivInit(){
   $("aktivClose").addEventListener("click", function(){ $("aktivPanel").classList.add("hidden"); $("aktivBtn").setAttribute("aria-expanded", "false"); });
   aktivLaden();
   setInterval(function(){ if(!document.hidden) aktivLaden(); }, 60000);
+}
+
+/* ---------- Nachweise: Tages-, Wochen-, Monatsansicht ---------- */
+var nStand = { modus:"frei", ref:new Date() };
+function nAnsichtSetzen(datenSetzen){
+  var m = nStand.modus, r = nStand.ref, von, bis, label = "";
+  document.querySelectorAll("#nModus [data-nmodus]").forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-nmodus") === m ? "true" : "false"); });
+  $("nNavWrap").classList.toggle("hidden", m === "frei");
+  if(m === "tag"){ von = bis = iso(r); label = WT[r.getDay()] + " " + fmtDate(von); }
+  else if(m === "woche"){ var mo = montag(r), so = new Date(mo); so.setDate(mo.getDate() + 6); von = iso(mo); bis = iso(so); label = "KW " + kw(mo) + " · " + fmtDate(von).slice(0, 6) + " – " + fmtDate(bis); }
+  else if(m === "monat"){ von = iso(new Date(r.getFullYear(), r.getMonth(), 1)); bis = iso(new Date(r.getFullYear(), r.getMonth() + 1, 0)); label = MONATE[r.getMonth()] + " " + r.getFullYear(); }
+  $("nLabel").textContent = label;
+  if(datenSetzen && m !== "frei"){ $("fVon").value = von; $("fBis").value = bis; }
+  try{ localStorage.setItem("portal-nachweise-ansicht", m); }catch(e){}
+}
+function nAnsichtInit(){
+  try{ var g = localStorage.getItem("portal-nachweise-ansicht"); if(g) nStand.modus = g; }catch(e){}
+  document.querySelectorAll("#nModus [data-nmodus]").forEach(function(b){ b.addEventListener("click", function(){ nStand.modus = b.getAttribute("data-nmodus"); nStand.ref = new Date(); nAnsichtSetzen(true); loadList(); }); });
+  function schieb(n){ var r = nStand.ref; nStand.ref = nStand.modus === "tag" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + n) : nStand.modus === "woche" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + 7 * n) : new Date(r.getFullYear(), r.getMonth() + n, 1); nAnsichtSetzen(true); loadList(); }
+  $("nPrev").addEventListener("click", function(){ schieb(-1); });
+  $("nNext").addEventListener("click", function(){ schieb(1); });
+  $("nHeute").addEventListener("click", function(){ nStand.ref = new Date(); nAnsichtSetzen(true); loadList(); });
+  nAnsichtSetzen(true);
 }
 
 /* ---------- Stundenauswertung: Woche, Monat, Zeitraum; Eingabe von Werkstatt, Abwesenheiten, Fortzahlung, Zulage ---------- */

@@ -95,8 +95,9 @@
   }
   function zeigeAusgang(){
     obAll().then(function(list){
-      var b = document.getElementById("outboxBadge"), n = list.length;
-      b.hidden = !n; b.textContent = n === 1 ? "1 wartet auf Senden" : n + " warten auf Senden";
+      var b = document.getElementById("outboxBadge"), abg = list.filter(function(x){ return x.abgelehnt; }).length, n = list.length - abg;
+      b.hidden = !n && !abg;
+      b.textContent = [n ? (n === 1 ? "1 wartet auf Senden" : n + " warten auf Senden") : "", abg ? abg + " abgelehnt – siehe Meine Nachweise" : ""].filter(Boolean).join(" · ");
     });
   }
 
@@ -104,16 +105,18 @@
   function ausgangSenden(){
     if(sendetGerade || !sbc || !account.user) return Promise.resolve({ gesendet:0, offen:0 });
     sendetGerade = true;
-    var uid = account.user.id, gesendet = 0, offen = 0, abgelehnt = 0, fehler = "";
+    var uid = account.user.id, gesendet = 0, offen = 0, abgelehnt = 0, doppel = 0, fehler = "";
     return obAll().then(function(list){
       var kette = Promise.resolve();
       list.forEach(function(item){
         kette = kette.then(function(){
           if(item.uid && item.uid !== uid){ offen++; return; }
+          if(item.abgelehnt) return;
           return einenSenden(uid, item).then(function(){ gesendet++; return obDel(item.client_id); },
             function(err){
               var m = (err && err.message) || String(err);
               if(/Änderungszeit abgelaufen|kann nur von der Verwaltung/.test(m)){ abgelehnt++; fehler = m; return obDel(item.client_id); }
+              if(/Doppelbuchung/.test(m)){ abgelehnt++; doppel++; fehler = m; item.abgelehnt = m; return obPut(item); }
               offen++; fehler = m;
             });
         });
@@ -121,8 +124,9 @@
       return kette;
     }).then(function(){
       sendetGerade = false; zeigeAusgang();
-      if(abgelehnt) toast("Änderung nicht übernommen: Die Zeit zum Ändern ist abgelaufen – bitte das Büro kontaktieren.", true);
-      return { gesendet:gesendet, offen:offen, abgelehnt:abgelehnt, fehler:fehler };
+      if(doppel) toast("Nicht gesendet – Doppelbuchung. Bitte unter „Meine Nachweise“ die Zeiten korrigieren.", true);
+      else if(abgelehnt) toast("Änderung nicht übernommen: Die Zeit zum Ändern ist abgelaufen – bitte das Büro kontaktieren.", true);
+      return { gesendet:gesendet, offen:offen, abgelehnt:abgelehnt, doppel:doppel, fehler:fehler };
     }, function(err){ sendetGerade = false; zeigeAusgang(); return { gesendet:gesendet, offen:offen, fehler:String(err) }; });
   }
   function hochladen(pfad, blob, typ){
@@ -174,6 +178,7 @@
     }
     sendBtn.disabled = true; ergebnis("Wird gesendet …", "wait");
     var item = { client_id:d.client_id, uid:account.user.id, erstellt:new Date().toISOString(), version:Date.now(), payload:d, pdf:pdfState.blob,
+                 korr:lsGet(KORR_KEY), sa:lsGet(SA_KEY), fotosDaten:photos.slice(),
                  fotos: (lsGet(KORR_KEY) && !photos.length) ? [] : photos.map(function(ph){ return dataUrlZuBlob(ph.data); }) };
     obPut(item).then(function(){
       lsSet(SENT_KEY, d.client_id);
@@ -181,6 +186,7 @@
     }).then(function(r){
       sendBtn.disabled = false; neuBtn.hidden = false;
       parkLoeschen(parkSchluessel());
+      if(r.doppel){ ergebnis("Nicht gesendet: " + r.fehler.replace(/^.*?Doppelbuchung/, "Doppelbuchung") + " Danach PDF neu erstellen und erneut senden.", "err"); lsSet(SENT_KEY, null); neuBtn.hidden = true; return; }
       if(r.abgelehnt){ ergebnis("Nicht übernommen: " + r.fehler, "err"); lsSet(KORR_KEY, null); zeigeKorrektur(); return; }
       if(r.offen === 0){ ergebnis("Gesendet. Der Nachweis ist jetzt im Büro.", ""); lsSet(KORR_KEY, null); zeigeKorrektur(); korrekturZahl(); toast("Nachweis ans Büro gesendet"); }
       else if(!navigator.onLine || /fetch|network|Failed|Load failed/i.test(r.fehler || "")){ ergebnis("Kein Netz. Der Nachweis ist gespeichert und wird automatisch gesendet, sobald wieder Empfang da ist.", "wait"); }
@@ -566,6 +572,22 @@
     if(o.extra && o.extra.length){ var ex = document.createElement("div"); ex.className = "my-ex"; o.extra.forEach(function(x){ ex.appendChild(x); }); z.appendChild(ex); }
     return z;
   }
+  function abgelehntLaden(o){
+    parken().then(function(){
+      formularZuruecksetzen();
+      if(o.payload.daten){ lsSet(STORAGE_KEY, JSON.stringify(o.payload.daten)); restoreDraft(); }
+      photos = (o.fotosDaten || []).slice(); renderPhotos(); savePhotos();
+      Object.keys(CAL_KEYS).forEach(renderCal); recalcAll();
+      lsSet(CLIENT_KEY, o.client_id); lsSet(SENT_KEY, null);
+      lsSet(KORR_KEY, o.korr || null); lsSet(SA_KEY, o.sa || null);
+      zeigeKorrektur(); zeigeAuftrag(); saveDraft();
+      return obDel(o.client_id);
+    }).then(function(){
+      zeigeAusgang();
+      document.getElementById("mySheet").hidden = true; showScreen("zeiten");
+      toast("Nachweis geladen – bitte die Zeiten korrigieren und erneut senden", false);
+    });
+  }
   function kleinKnopf(text, art, fn){
     var b = document.createElement("button"); b.type = "button"; b.className = "my-btn " + (art || ""); b.textContent = text;
     b.addEventListener("click", fn);  // ein angefangenes Formular wird dabei automatisch zwischengespeichert
@@ -579,10 +601,14 @@
       .then(function(res){
         meineDaten = [];
         res[0].forEach(function(o){
-          var p = o.payload;
-          meineDaten.push({ such:[p.auftraggeber, p.auftragsnummer, fmtD(p.datum)].join(" ").toLowerCase(),
-            el: meineZeile({ datum:p.datum, titel:p.auftraggeber, nr:p.auftragsnummer, status:"wartet", statusText:"Wartet auf Netz",
-                             pdf: o.pdf ? oeffnenKnopf(function(){ return Promise.resolve(o.pdf); }, p.datum) : null }) });
+          var p = o.payload, ex = [];
+          if(o.abgelehnt){
+            var bm = document.createElement("div"); bm.className = "bem"; bm.textContent = o.abgelehnt.replace(/^.*?Doppelbuchung/, "Doppelbuchung"); ex.push(bm);
+            ex.push(kleinKnopf("Zeiten korrigieren", "rot", function(){ abgelehntLaden(o); }));
+          }
+          meineDaten.push({ such:[p.auftraggeber, p.auftragsnummer, fmtD(p.datum), o.abgelehnt ? "abgelehnt" : "wartet"].join(" ").toLowerCase(),
+            el: meineZeile({ datum:p.datum, titel:p.auftraggeber, nr:p.auftragsnummer, status:o.abgelehnt ? "korrektur" : "wartet", statusText:o.abgelehnt ? "Abgelehnt" : "Wartet auf Netz",
+                             pdf: o.pdf ? oeffnenKnopf(function(){ return Promise.resolve(o.pdf); }, p.datum) : null, extra:ex }) });
         });
         if(res[1].error){ list.textContent = ""; var e = document.createElement("div"); e.className = "send-result err"; e.textContent = "Liste nicht erreichbar – kein Netz?"; list.appendChild(e); return; }
         (res[1].data || []).forEach(function(n){
