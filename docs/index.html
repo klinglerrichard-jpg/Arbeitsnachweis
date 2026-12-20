@@ -189,6 +189,22 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
 .exp-menu button small{color:var(--muted);font-weight:500}
 .exp-menu button:hover,.exp-menu button:focus-visible{background:var(--bg,#eef2f5)}
 .exp-menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.a-filters{align-items:flex-end}
+.a-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.a-nav b{min-width:190px;text-align:center}
+#aModus .btn{padding:6px 11px}
+#aTable tbody tr{cursor:pointer}
+#aTable tbody tr:hover td{background:var(--brand-soft,#eef4fa)}
+#aTagTable input[type=number]{width:78px;text-align:right}
+#aTagTable input[type=text]{width:100%;min-width:140px}
+#aTagTable td{vertical-align:middle;padding:5px 10px}
+#aTagTable tr.we td{background:#f6f7f9}
+#aTagTable tr.heute td:first-child{font-weight:700;color:var(--brand)}
+#aTagTable input,#aTagTable select{font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:#fff}
+#aTagTable .aus-nw{display:block;font-size:.72rem;color:var(--muted)}
+#aTagTable td.gespeichert{box-shadow:inset 0 0 0 2px #2e7d32}
+.a-hinweis{color:var(--muted);font-size:.85rem}
+@media print{ #aTagTable input,#aTagTable select{border:0;padding:0;background:none;-webkit-appearance:none;appearance:none} }
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff;color:#000;font-size:10pt}
@@ -226,7 +242,7 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
       <nav class="tabs" role="tablist">
         <button class="tab" role="tab" data-view="nachweise">Nachweise</button>
         <button class="tab" role="tab" data-view="service" data-min="verwaltung">Serviceaufträge</button>
-        <button class="tab" role="tab" data-view="auswertung" data-min="verwaltung">Monatsauswertung</button>
+        <button class="tab" role="tab" data-view="auswertung" data-min="verwaltung">Stundenauswertung</button>
         <button class="tab" role="tab" data-view="mitarbeiter" data-min="admin">Mitarbeiter</button>
         <button class="tab" role="tab" data-view="konto">Mein Konto</button>
         <button class="aktiv-tab" type="button" id="aktivBtn" aria-controls="aktivPanel">Aktivitäten</button>
@@ -303,21 +319,38 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
 
     <!-- AUSWERTUNG -->
     <section data-pane="auswertung" class="hidden">
-      <div class="head"><h1>Monatsauswertung</h1><span class="sp"></span>
-        <button class="btn" id="xlsBtn">Excel herunterladen</button>
-        <button class="btn print" data-print="Monatsauswertung">Drucken</button>
+      <div class="head"><h1 id="aTitel">Stundenauswertung</h1><span class="sp"></span>
+        <button class="btn" id="aReload">Aktualisieren</button>
+        <button class="btn print" data-print="Stundenauswertung">Drucken</button>
       </div>
       <div class="panel">
-        <div class="filters">
-          <label class="f">Monat<input type="month" id="aMonat"></label>
+        <div class="filters a-filters">
+          <div class="f"><span>Ansicht</span><div class="seg" id="aModus">
+            <button class="btn" type="button" data-modus="woche">Wochenansicht</button>
+            <button class="btn" type="button" data-modus="monat">Monatsansicht</button>
+            <button class="btn" type="button" data-modus="zeitraum">Individueller Zeitraum</button>
+          </div></div>
+          <div class="f" id="aNavWrap"><span>Zeitraum</span><div class="a-nav">
+            <button class="btn" type="button" id="aPrev" aria-label="Zurück">◀</button>
+            <b id="aLabel" class="num"></b>
+            <button class="btn" type="button" id="aNext" aria-label="Weiter">▶</button>
+            <button class="btn" type="button" id="aHeute">Heute</button>
+          </div></div>
+          <label class="f hidden" id="aVonWrap">Von<input type="date" id="aVon"></label>
+          <label class="f hidden" id="aBisWrap">Bis<input type="date" id="aBis"></label>
+          <label class="f">Mitarbeiter<select id="aMa"><option value="">Alle (Übersicht)</option></select></label>
           <label class="f">Nachweise<select id="aNur"><option value="alle">Alle eingereichten</option><option value="freigegeben">Nur freigegebene</option></select></label>
         </div>
-        <div class="tw"><table id="aTable">
+        <div id="aZusammen" class="tw"><table id="aTable">
           <thead><tr><th>Mitarbeiter</th><th class="r">Arbeitszeit Std.</th><th class="r">Regie Std.</th><th class="r">Werkstatt Std.</th><th class="r">Krankenstand Tage</th><th class="r">Urlaub Tage</th><th class="r">Schule Tage</th><th class="r">Feiertag Tage</th><th class="r">Fortzahlung Std.</th><th class="r">Zulagen</th><th class="r">Nachweise</th></tr></thead>
           <tbody id="aBody"></tbody><tfoot id="aFoot"></tfoot>
         </table></div>
+        <div id="aTage" class="tw hidden"><table id="aTagTable">
+          <thead><tr><th>Tag</th><th class="r">Arbeitszeit Std.</th><th class="r">Regie Std.</th><th class="r">Werkstatt Std.</th><th>Werkstatt Tätigkeit</th><th>Abwesenheit</th><th class="r">Fortzahlung Std.</th><th>Zulage</th></tr></thead>
+          <tbody id="aTagBody"></tbody><tfoot id="aTagFoot"></tfoot>
+        </table></div>
       </div>
-      <p class="no-print" style="color:var(--muted);font-size:.85rem">Stunden werden dem Namen zugeordnet, der im Nachweis bei der jeweiligen Position eingetragen ist. Krankenstand, Urlaub und Schule zählen nach Kalendertag im gewählten Monat.</p>
+      <p class="no-print a-hinweis" id="aHinweis">Übersicht: Zeile anklicken, um die Tage eines Mitarbeiters zu sehen und Werkstatt, Abwesenheiten, Fortzahlung und Zulagen einzutragen. Arbeitszeit und Regie kommen aus den Nachweisen (Zuordnung über den eingetragenen Namen).</p>
     </section>
 
     <!-- MITARBEITER -->
@@ -464,11 +497,10 @@ function initFilters(){
   var now = new Date();
   $("fVon").value = iso(new Date(now.getFullYear(), now.getMonth()-1, 1));
   $("fBis").value = iso(now);
-  $("aMonat").value = now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
   ["fVon","fBis","fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
   var tt; $("fText").addEventListener("input", function(){ clearTimeout(tt); tt = setTimeout(loadList, 350); });
   $("reloadBtn").addEventListener("click", loadList);
-  ["aMonat","aNur"].forEach(function(id){ $(id).addEventListener("change", loadAuswertung); });
+  stundenInit();
 }
 var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,korrigiert_am,regiestunden(stunden),zeiten(stunden)";
 function loadList(){
@@ -1358,56 +1390,192 @@ function aktivInit(){
   setInterval(function(){ if(!document.hidden) aktivLaden(); }, 60000);
 }
 
-/* ---------- Monatsauswertung ---------- */
-var aRows = [];
+/* ---------- Stundenauswertung: Woche, Monat, Zeitraum; Eingabe von Werkstatt, Abwesenheiten, Fortzahlung, Zulage ---------- */
+var aRows = [], aStand = { modus:"monat", ref:new Date(), von:"", bis:"" }, aDaten = null;
+var MONATE = ["Jänner","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+var WT = ["So","Mo","Di","Mi","Do","Fr","Sa"];
+var ABW = { krankenstand:"Krankenstand", urlaub:"Urlaub", schule:"Schule", feiertag:"Feiertag" };
+function kw(d){ var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); var n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); var j = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - j) / 864e5 + 1) / 7); }
+function montag(d){ var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function aZeitraum(){
+  var r = aStand.ref;
+  if(aStand.modus === "woche"){ var m = montag(r), so = new Date(m); so.setDate(m.getDate() + 6);
+    return { von:iso(m), bis:iso(so), label:"KW " + kw(m) + " · " + fmtDate(iso(m)).slice(0, 6) + " – " + fmtDate(iso(so)) }; }
+  if(aStand.modus === "monat"){ var a = new Date(r.getFullYear(), r.getMonth(), 1), e = new Date(r.getFullYear(), r.getMonth() + 1, 0);
+    return { von:iso(a), bis:iso(e), label:MONATE[r.getMonth()] + " " + r.getFullYear() }; }
+  return { von:$("aVon").value, bis:$("aBis").value, label:"" };
+}
+function stundenInit(){
+  try{ var g = JSON.parse(localStorage.getItem("portal-stunden-ansicht") || "null"); if(g && g.modus) aStand.modus = g.modus; }catch(e){}
+  var now = new Date();
+  $("aVon").value = iso(new Date(now.getFullYear(), now.getMonth(), 1)); $("aBis").value = iso(now);
+  document.querySelectorAll("#aModus [data-modus]").forEach(function(b){ b.addEventListener("click", function(){
+    aStand.modus = b.getAttribute("data-modus");
+    try{ localStorage.setItem("portal-stunden-ansicht", JSON.stringify({ modus:aStand.modus })); }catch(e){}
+    loadAuswertung();
+  }); });
+  $("aPrev").addEventListener("click", function(){ schieben(-1); });
+  $("aNext").addEventListener("click", function(){ schieben(1); });
+  $("aHeute").addEventListener("click", function(){ aStand.ref = new Date(); loadAuswertung(); });
+  ["aVon","aBis","aNur"].forEach(function(id){ $(id).addEventListener("change", loadAuswertung); });
+  $("aMa").addEventListener("change", aZeigen);
+  $("aReload").addEventListener("click", loadAuswertung);
+}
+function schieben(n){
+  var r = aStand.ref;
+  aStand.ref = aStand.modus === "woche" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + 7 * n) : new Date(r.getFullYear(), r.getMonth() + n, 1);
+  loadAuswertung();
+}
+function nameKey(n){ return String(n || "").trim().toLowerCase(); }
 function loadAuswertung(){
-  var m = $("aMonat").value; if(!m) return;
-  var y = +m.slice(0,4), mo = +m.slice(5,7);
-  var von = m + "-01", bis = iso(new Date(y, mo, 0));
-  var q = sb.from("nachweise").select("id,datum,status,erstellt_von,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden)").gte("datum", von).lte("datum", bis);
+  var z = aZeitraum(), modus = aStand.modus;
+  document.querySelectorAll("#aModus [data-modus]").forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-modus") === modus ? "true" : "false"); });
+  $("aNavWrap").classList.toggle("hidden", modus === "zeitraum");
+  $("aVonWrap").classList.toggle("hidden", modus !== "zeitraum"); $("aBisWrap").classList.toggle("hidden", modus !== "zeitraum");
+  $("aLabel").textContent = z.label;
+  if(!z.von || !z.bis || z.bis < z.von){ toast("Bitte einen gültigen Zeitraum wählen.", true); return; }
+  aStand.von = z.von; aStand.bis = z.bis;
+  var titel = modus === "woche" ? "Wochenauswertung " + z.label : modus === "monat" ? "Monatsauswertung " + z.label : "Stundenauswertung " + fmtDate(z.von) + " – " + fmtDate(z.bis);
+  document.querySelector('section[data-pane="auswertung"] [data-print]').setAttribute("data-print", titel);
+  var q = sb.from("nachweise").select("id,datum,status,erstellt_von,auftraggeber,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden,beschreibung)").gte("datum", z.von).lte("datum", z.bis);
   if($("aNur").value === "freigegeben") q = q.eq("status", "freigegeben");
   var qa = sb.from("abwesenheiten").select("mitarbeiter_id,art,tag,menge,einheit,nachweise(datum,status)");
+  var qe = sb.from("stunden_eintraege").select("id,mitarbeiter_id,tag,art,menge,bemerkung").gte("tag", z.von).lte("tag", z.bis);
   $("aBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Lädt …" })])); $("aFoot").replaceChildren();
-  Promise.all([q, qa]).then(function(res){
+  Promise.all([q, qa, qe]).then(function(res){
     if(res[0].error || res[1].error){ toast((res[0].error || res[1].error).message, true); return; }
-    var map = {};
-    function row(name){ var k = (name || "").trim() || "(ohne Name)"; return map[k] || (map[k] = { name:k, zeit:0, regie:0, werk:0, krank:0, urlaub:0, schule:0, feiertag:0, fortz:0, zulage:0, nachweise:0 }); }
-    res[0].data.forEach(function(n){
-      var creator = profName(n.erstellt_von);
-      row(creator).nachweise++;
-      (n.zeiten||[]).forEach(function(z){ row(z.mitarbeiter_name || creator).zeit += Number(z.stunden) || 0; });
-      (n.regiestunden||[]).forEach(function(z){ row(z.mitarbeiter_name || creator).regie += Number(z.stunden) || 0; });
-      (n.werkstattstunden||[]).forEach(function(z){ row(z.mitarbeiter_name || creator).werk += Number(z.stunden) || 0; });
-    });
-    res[1].data.forEach(function(a){
-      if($("aNur").value === "freigegeben" && a.nachweise && a.nachweise.status !== "freigegeben") return;
-      var d = a.tag || (a.nachweise && a.nachweise.datum); if(!d || d < von || d > bis) return;
-      var r = row(profName(a.mitarbeiter_id)), menge = a.menge != null ? Number(a.menge) : 1;
-      if(a.art === "krankenstand") r.krank += a.tag ? 1 : menge;
-      else if(a.art === "urlaub") r.urlaub += a.tag ? 1 : menge;
-      else if(a.art === "schule") r.schule += a.tag ? 1 : menge;
-      else if(a.art === "feiertag") r.feiertag += menge;
-      else if(a.art === "fortzahlung") r.fortz += menge;
-      else if(a.art === "zulage") r.zulage += 1;
-    });
-    aRows = Object.keys(map).sort(function(a, b){ return a.localeCompare(b, "de"); }).map(function(k){ return map[k]; });
-    var body = $("aBody"); body.replaceChildren();
-    if(!aRows.length){ body.appendChild(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Keine Daten in diesem Monat." })])); return; }
-    var cols = ["zeit","regie","werk","krank","urlaub","schule","feiertag","fortz","zulage","nachweise"];
-    aRows.forEach(function(r){
-      body.appendChild(el("tr", null, [el("td", { text:r.name })].concat(cols.map(function(c, i){ return el("td", { cls:"r num", text: i < 3 || c === "fortz" ? fmtH(r[c]) : fmtN(r[c]) }); }))));
-    });
-    $("aFoot").appendChild(el("tr", null, [el("td", { text:"Summe" })].concat(cols.map(function(c, i){ var s = sum(aRows, function(r){ return r[c]; }); return el("td", { cls:"r num", text: i < 3 || c === "fortz" ? fmtH(s) : fmtN(s) }); }))));
+    var eintraege = res[2].error ? [] : (res[2].data || []);
+    if(res[2].error) toast("Einträge des Büros konnten nicht geladen werden – ist die Datenbank aktualisiert? (" + res[2].error.message + ")", true);
+    aDaten = { nachweise:res[0].data || [], abw:(res[1].data || []).filter(function(a){
+      if($("aNur").value === "freigegeben" && a.nachweise && a.nachweise.status !== "freigegeben") return false;
+      var d = a.tag || (a.nachweise && a.nachweise.datum); a._tag = d; return d && d >= z.von && d <= z.bis; }), eintraege:eintraege, fehlerEintraege:!!res[2].error };
+    aBerechnen(); aZeigen();
   });
 }
-$("xlsBtn").addEventListener("click", function(){
-  if(!aRows.length){ toast("Für diesen Monat gibt es keine Daten.", true); return; }
-  var head = ["Mitarbeiter","Arbeitszeit Std.","Regie Std.","Werkstatt Std.","Krankenstand Tage","Urlaub Tage","Schule Tage","Feiertag Tage","Fortzahlung Std.","Zulagen","Nachweise"];
-  var data = [head].concat(aRows.map(function(r){ return [r.name, r.zeit, r.regie, r.werk, r.krank, r.urlaub, r.schule, r.feiertag, r.fortz, r.zulage, r.nachweise]; }));
-  var ws = XLSX.utils.aoa_to_sheet(data); ws["!cols"] = head.map(function(h, i){ return { wch: i ? 14 : 26 }; });
-  var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Auswertung " + $("aMonat").value);
-  XLSX.writeFile(wb, "Monatsauswertung_" + $("aMonat").value + ".xlsx");
-});
+function aBerechnen(){
+  var map = {};
+  function row(name){ var k = nameKey(name) || "(ohne name)"; return map[k] || (map[k] = { name:(name || "").trim() || "(ohne Name)", zeit:0, regie:0, werk:0, krank:0, urlaub:0, schule:0, feiertag:0, fortz:0, zulage:0, nachweise:0 }); }
+  profiles.filter(function(p){ return p.aktiv !== false; }).forEach(function(p){ row(p.name); });
+  aDaten.nachweise.forEach(function(n){
+    var creator = profName(n.erstellt_von);
+    row(creator).nachweise++;
+    (n.zeiten||[]).forEach(function(x){ row(x.mitarbeiter_name || creator).zeit += Number(x.stunden) || 0; });
+    (n.regiestunden||[]).forEach(function(x){ row(x.mitarbeiter_name || creator).regie += Number(x.stunden) || 0; });
+    (n.werkstattstunden||[]).forEach(function(x){ row(x.mitarbeiter_name || creator).werk += Number(x.stunden) || 0; });
+  });
+  function abwZaehlen(r, art, menge){
+    if(art === "krankenstand") r.krank += menge; else if(art === "urlaub") r.urlaub += menge; else if(art === "schule") r.schule += menge;
+    else if(art === "feiertag") r.feiertag += menge; else if(art === "fortzahlung") r.fortz += menge; else if(art === "zulage") r.zulage += menge || 1;
+    else if(art === "werkstatt") r.werk += menge;
+  }
+  aDaten.abw.forEach(function(a){ var m = a.menge != null ? Number(a.menge) : 1; abwZaehlen(row(profName(a.mitarbeiter_id)), a.art, (a.tag && a.art !== "fortzahlung" && a.art !== "feiertag") ? 1 : m); });
+  aDaten.eintraege.forEach(function(e){ abwZaehlen(row(profName(e.mitarbeiter_id)), e.art, Number(e.menge) || 0); });
+  aRows = Object.keys(map).map(function(k){ return map[k]; })
+    .filter(function(r){ return r.nachweise || r.zeit || r.regie || r.werk || r.krank || r.urlaub || r.schule || r.feiertag || r.fortz || r.zulage || profiles.some(function(p){ return nameKey(p.name) === nameKey(r.name) && p.aktiv !== false; }); })
+    .sort(function(a, b){ return a.name.localeCompare(b.name, "de"); });
+  // Mitarbeiter-Auswahl
+  var sel = $("aMa"), vorher = sel.value;
+  sel.replaceChildren(el("option", { value:"", text:"Alle (Übersicht)" }));
+  aRows.forEach(function(r){ sel.appendChild(el("option", { value:nameKey(r.name), text:r.name })); });
+  sel.value = aRows.some(function(r){ return nameKey(r.name) === vorher; }) ? vorher : "";
+}
+function aZeigen(){
+  var ma = $("aMa").value;
+  $("aZusammen").classList.toggle("hidden", !!ma); $("aTage").classList.toggle("hidden", !ma);
+  $("aHinweis").textContent = ma ? "Werte in den Feldern werden sofort gespeichert. „aus Nachweis“ = in der App eingetragene Werte (nur lesbar)." :
+    "Übersicht: Zeile anklicken, um die Tage eines Mitarbeiters zu sehen und Werkstatt, Abwesenheiten, Fortzahlung und Zulagen einzutragen. Arbeitszeit und Regie kommen aus den Nachweisen (Zuordnung über den eingetragenen Namen).";
+  var t = document.querySelector('section[data-pane="auswertung"] [data-print]'), basis = t.getAttribute("data-print").replace(/ · .*$/, "");
+  if(ma){ var r = aRows.find(function(x){ return nameKey(x.name) === ma; }); t.setAttribute("data-print", basis + " · " + (r ? r.name : "")); tageZeigen(ma); }
+  else { t.setAttribute("data-print", basis); uebersichtZeigen(); }
+}
+function uebersichtZeigen(){
+  var body = $("aBody"); body.replaceChildren(); $("aFoot").replaceChildren();
+  if(!aRows.length){ body.appendChild(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Keine Daten in diesem Zeitraum." })])); return; }
+  var cols = ["zeit","regie","werk","krank","urlaub","schule","feiertag","fortz","zulage","nachweise"];
+  aRows.forEach(function(r){
+    body.appendChild(el("tr", { tabindex:"0", title:"Tage von " + r.name + " anzeigen und bearbeiten",
+      onclick:function(){ $("aMa").value = nameKey(r.name); aZeigen(); }, onkeydown:function(e){ if(e.key === "Enter"){ $("aMa").value = nameKey(r.name); aZeigen(); } } },
+      [el("td", { text:r.name })].concat(cols.map(function(c, i){ return el("td", { cls:"r num", text: i < 3 || c === "fortz" ? fmtH(r[c]) : fmtN(r[c]) }); }))));
+  });
+  $("aFoot").appendChild(el("tr", null, [el("td", { text:"Summe" })].concat(cols.map(function(c, i){ var s = sum(aRows, function(r){ return r[c]; }); return el("td", { cls:"r num", text: i < 3 || c === "fortz" ? fmtH(s) : fmtN(s) }); }))));
+}
+function tageZeigen(ma){
+  var prof = profiles.find(function(p){ return nameKey(p.name) === ma; }), pid = prof ? prof.id : null;
+  var body = $("aTagBody"), foot = $("aTagFoot"); body.replaceChildren(); foot.replaceChildren();
+  var tage = {}, d = new Date(aStand.von + "T12:00:00"), ende = new Date(aStand.bis + "T12:00:00"), heute = iso(new Date());
+  if((ende - d) / 864e5 > 370){ body.appendChild(el("tr", null, [el("td", { colspan:8, cls:"empty", text:"Zeitraum zu lang für die Tagesansicht (max. 1 Jahr)." })])); return; }
+  for(; d <= ende; d.setDate(d.getDate() + 1)){ tage[iso(d)] = { zeit:0, regie:0, nwWerk:0, nwWerkTxt:[], nwAbw:[], nwFortz:0, nwZulage:0, e:{} }; }
+  aDaten.nachweise.forEach(function(n){
+    var t = tage[n.datum]; if(!t) return; var creator = profName(n.erstellt_von);
+    (n.zeiten||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma) t.zeit += Number(x.stunden) || 0; });
+    (n.regiestunden||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma) t.regie += Number(x.stunden) || 0; });
+    (n.werkstattstunden||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma){ t.nwWerk += Number(x.stunden) || 0; if(x.beschreibung) t.nwWerkTxt.push(x.beschreibung); } });
+  });
+  aDaten.abw.forEach(function(a){ var t = tage[a._tag]; if(!t || nameKey(profName(a.mitarbeiter_id)) !== ma) return;
+    if(ABW[a.art]) t.nwAbw.push(ABW[a.art]); else if(a.art === "fortzahlung") t.nwFortz += Number(a.menge) || 0; else if(a.art === "zulage") t.nwZulage++; });
+  aDaten.eintraege.forEach(function(e){ var t = tage[e.tag]; if(t && e.mitarbeiter_id === pid) t.e[e.art] = e; });
+  var summe = { zeit:0, regie:0, werk:0, fortz:0, zulage:0, abw:{} };
+  Object.keys(tage).forEach(function(tag){
+    var t = tage[tag], dt = new Date(tag + "T12:00:00"), wd = dt.getDay();
+    var werkE = t.e.werkstatt, fortE = t.e.fortzahlung, zulE = t.e.zulage;
+    var abwArt = Object.keys(ABW).find(function(a){ return t.e[a]; }) || "";
+    summe.zeit += t.zeit; summe.regie += t.regie; summe.werk += t.nwWerk + (werkE ? Number(werkE.menge) : 0);
+    summe.fortz += t.nwFortz + (fortE ? Number(fortE.menge) : 0); summe.zulage += t.nwZulage + (zulE ? 1 : 0);
+    if(abwArt) summe.abw[abwArt] = (summe.abw[abwArt] || 0) + 1;
+    t.nwAbw.forEach(function(x){ var k = Object.keys(ABW).find(function(a){ return ABW[a] === x; }); summe.abw[k] = (summe.abw[k] || 0) + 1; });
+    var aus = function(txt){ return txt ? el("span", { cls:"aus-nw", text:"aus Nachweis: " + txt }) : null; };
+    var nwerk = el("input", { type:"number", min:"0", step:"0.25", value: werkE ? String(Number(werkE.menge)) : "", "aria-label":"Werkstatt Stunden " + fmtDate(tag) });
+    var nwtxt = el("input", { type:"text", value: werkE && werkE.bemerkung ? werkE.bemerkung : "", placeholder:"Tätigkeit", "aria-label":"Werkstatt Tätigkeit " + fmtDate(tag) });
+    var abw = el("select", { "aria-label":"Abwesenheit " + fmtDate(tag) }, [el("option", { value:"", text:"–" })].concat(Object.keys(ABW).map(function(a){ return el("option", { value:a, text:ABW[a] }); })));
+    abw.value = abwArt;
+    var fortz = el("input", { type:"number", min:"0", step:"0.25", value: fortE ? String(Number(fortE.menge)) : "", "aria-label":"Fortzahlung Stunden " + fmtDate(tag) });
+    var zul = el("input", { type:"checkbox", "aria-label":"Zulage " + fmtDate(tag) }); zul.checked = !!zulE;
+    if(!pid){ [nwerk, nwtxt, abw, fortz, zul].forEach(function(x){ x.disabled = true; }); }
+    var tdW = el("td", { cls:"r" }, [nwerk, aus(t.nwWerk ? fmtH(t.nwWerk) + " Std." : "")]);
+    var tdT = el("td", null, [nwtxt, aus(t.nwWerkTxt.join("; "))]);
+    var tdA = el("td", null, [abw, aus(t.nwAbw.join(", "))]);
+    var tdF = el("td", { cls:"r" }, [fortz, aus(t.nwFortz ? fmtH(t.nwFortz) + " Std." : "")]);
+    var tdZ = el("td", null, [zul, aus(t.nwZulage ? "ja" : "")]);
+    function ok(td){ td.classList.add("gespeichert"); setTimeout(function(){ td.classList.remove("gespeichert"); }, 900); }
+    function speichern(art, menge, bemerkung, td){
+      var p = menge > 0 ? sb.from("stunden_eintraege").upsert({ mitarbeiter_id:pid, tag:tag, art:art, menge:menge, bemerkung:bemerkung || null }, { onConflict:"mitarbeiter_id,tag,art" }).select().single()
+                        : sb.from("stunden_eintraege").delete().eq("mitarbeiter_id", pid).eq("tag", tag).eq("art", art);
+      return p.then(function(r){
+        if(r.error){ toast("Speichern fehlgeschlagen: " + r.error.message, true); return; }
+        aDaten.eintraege = aDaten.eintraege.filter(function(e){ return !(e.mitarbeiter_id === pid && e.tag === tag && e.art === art); });
+        if(menge > 0 && r.data) aDaten.eintraege.push(r.data);
+        ok(td); aBerechnen(); $("aMa").value = ma; tageSummen();
+      });
+    }
+    nwerk.addEventListener("change", function(){ speichern("werkstatt", parseFloat(nwerk.value.replace(",", ".")) || 0, nwtxt.value.trim(), tdW); });
+    nwtxt.addEventListener("change", function(){ var m = parseFloat(nwerk.value.replace(",", ".")) || 0; if(m > 0) speichern("werkstatt", m, nwtxt.value.trim(), tdT); else if(nwtxt.value.trim()) toast("Bitte zuerst die Werkstatt-Stunden eintragen.", true); });
+    abw.addEventListener("change", function(){
+      var neu = abw.value, kette = Promise.resolve();
+      Object.keys(ABW).forEach(function(a){ if(a !== neu && t.e[a]) kette = kette.then(function(){ delete t.e[a]; return speichern(a, 0, null, tdA); }); });
+      if(neu) kette = kette.then(function(){ return speichern(neu, 1, null, tdA).then(function(){ t.e[neu] = true; }); });
+    });
+    fortz.addEventListener("change", function(){ speichern("fortzahlung", parseFloat(fortz.value.replace(",", ".")) || 0, null, tdF); });
+    zul.addEventListener("change", function(){ speichern("zulage", zul.checked ? 1 : 0, null, tdZ); });
+    body.appendChild(el("tr", { cls:(wd === 0 || wd === 6 ? "we" : "") + (tag === heute ? " heute" : "") }, [
+      el("td", { cls:"num", text:WT[wd] + " " + fmtDate(tag) }),
+      el("td", { cls:"r num", text: t.zeit ? fmtH(t.zeit) : "" }),
+      el("td", { cls:"r num", text: t.regie ? fmtH(t.regie) : "" }),
+      tdW, tdT, tdA, tdF, tdZ
+    ]));
+  });
+  tageSummen();
+  if(!pid) toast("Dieser Name ist kein angelegter Mitarbeiter – Eintragen ist nur für angelegte Mitarbeiter möglich.", true);
+  if(aDaten.fehlerEintraege) toast("Eintragen ist erst nach dem Datenbank-Update möglich.", true);
+}
+function tageSummen(){
+  var ma = $("aMa").value, r = aRows.find(function(x){ return nameKey(x.name) === ma; }) || {};
+  var abw = [r.krank ? fmtN(r.krank) + " Krank" : "", r.urlaub ? fmtN(r.urlaub) + " Urlaub" : "", r.schule ? fmtN(r.schule) + " Schule" : "", r.feiertag ? fmtN(r.feiertag) + " Feiertag" : ""].filter(Boolean).join(", ");
+  $("aTagFoot").replaceChildren(el("tr", null, [
+    el("td", { text:"Summe" }), el("td", { cls:"r num", text:fmtH(r.zeit) }), el("td", { cls:"r num", text:fmtH(r.regie) }),
+    el("td", { cls:"r num", text:fmtH(r.werk) }), el("td"), el("td", { text: abw ? abw + " Tage" : "" }),
+    el("td", { cls:"r num", text:fmtH(r.fortz) }), el("td", { text: r.zulage ? fmtN(r.zulage) + "×" : "" })
+  ]));
+}
 
 /* ---------- Mitarbeiter ---------- */
 function reloadProfiles(){
@@ -1599,7 +1767,7 @@ function exportMenu(b){
   });
   menu.addEventListener("click", function(e){
     var x = e.target.closest("button[data-exp]"); if(!x) return; zu();
-    var a = x.getAttribute("data-exp");
+    var a = x.getAttribute("data-exp"); titel = b.getAttribute("data-print") || titel;
     if(a === "pdf") exportPdf(b, titel); else if(a === "csv") exportCsv(b, titel); else if(a === "xlsx") exportXlsx(b, titel); else exportDrucken(titel);
   });
   menu.addEventListener("keydown", function(e){ if(e.key === "Escape"){ zu(); b.focus(); } });

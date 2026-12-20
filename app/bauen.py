@@ -110,5 +110,23 @@ rep("""    var regieRows = REGIE_ROWS.map(function(role, i){
       startY:y, head:[["Mitarbeiter","Std.","Leistungsbeschreibung"]], body:regieRows,
       columnStyles:{ 0:{cellWidth:42, fontStyle:"bold"}, 1:{cellWidth:18, halign:"right"} }
     }));""")
+# --- Dezember 20 abends: „Sonstiges“ aus der App (Eingabe macht das Büro im Portal) – nicht mehr im PDF/Druck ---
+rep("""    caption("Werkstattstunden");
+    var pdfWs = wsRows();
+    if(!pdfWs.length) pdfWs = [["","","","",""]];
+    doc.autoTable(Object.assign({}, tableOpts, {
+      startY:y, head:[["Beginn","Ende","Name","Tätigkeit","Std."]], body:pdfWs,
+      columnStyles:{ 0:{cellWidth:16}, 1:{cellWidth:16}, 2:{cellWidth:34}, 4:{cellWidth:20, halign:"right"} }
+    }));
+    y = doc.lastAutoTable.finalY + 6;
+
+    caption("Sonstiges");
+    doc.autoTable(Object.assign({}, tableOpts, {
+      startY:y, head:[["Position","Anzahl","Details"]], body:sonstigesRows(),
+      columnStyles:{ 0:{cellWidth:38, fontStyle:"bold"}, 1:{cellWidth:24, halign:"right"} }
+    }));
+    y = doc.lastAutoTable.finalY + 4;
+""", "")
+rep('<div class="phone">', '<style>.ps-table:has(#psWsBody),.ps-table:has(#psSonstBody){display:none!important}</style>\n<div class="phone">')
 open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(s)
 print("index.html gebaut:", len(s), "Zeichen")

@@ -75,3 +75,25 @@
   .my-btn.rot{ border-color:#b42318; color:#b42318; }
   .my-leer{ padding:14px; color:var(--muted); text-align:center; }
   #mySub{ word-break:normal; }
+  .std-seg{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:4px 0 8px; }
+  .std-seg button{ border:1.5px solid var(--line); background:#fff; border-radius:10px; padding:9px; font:inherit; font-weight:600; color:var(--brand); }
+  .std-seg button.an{ background:var(--brand); border-color:var(--brand); color:#fff; }
+  .std-nav{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+  .std-nav button{ border:1.5px solid var(--line); background:#fff; border-radius:10px; width:44px; height:38px; font-size:1.3rem; color:var(--brand); }
+  .std-nav b{ flex:1; text-align:center; font-variant-numeric:tabular-nums; cursor:pointer; }
+  .std-kacheln{ display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:8px; }
+  .std-k{ border:1.5px solid var(--line); border-radius:10px; padding:6px 7px; display:flex; flex-direction:column; }
+  .std-k span{ font-size:.66rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:700; }
+  .std-k b{ font-size:.92rem; font-variant-numeric:tabular-nums; color:var(--brand); }
+  .std-tab{ border:1.5px solid var(--line); border-radius:12px; overflow:hidden; }
+  .std-z{ display:grid; grid-template-columns:1.25fr .6fr .6fr 1.5fr; gap:6px; padding:7px 10px; border-bottom:1px solid var(--line); font-size:.86rem; align-items:center; font-variant-numeric:tabular-nums; }
+  .std-z span:nth-child(2), .std-z span:nth-child(3){ text-align:right; }
+  .std-z span:nth-child(4){ font-size:.78rem; color:#6b4106; }
+  .std-z small{ display:block; font-size:.7rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:130px; }
+  .std-z.we{ background:#f6f7f9; }
+  .std-z.leer{ color:var(--muted); }
+  .std-z.heute span:first-child{ color:var(--brand); font-weight:700; }
+  .std-kopf{ font-size:.7rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:700; background:#f6f8fa; }
+  .std-fuss{ font-weight:700; border-bottom:0; background:#eef2f5; }
+  .std-info{ font-size:.78rem; color:var(--muted); margin:8px 2px 0; }
+  .std-kopf span{ color:var(--muted) !important; font-size:.7rem !important; }

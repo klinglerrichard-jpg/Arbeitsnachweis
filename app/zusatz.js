@@ -402,6 +402,99 @@
   }
   document.getElementById("resetBtn").addEventListener("click", function(){ setTimeout(meinenNamenEintragen, 0); });
 
+
+  /* ---------- „Sonstiges“ ersetzt durch „Stunden“: Wochen- und Monatsübersicht des angemeldeten Mitarbeiters ---------- */
+  var stdTab = document.querySelector('.tab[data-target="sonstiges"]'), stdScreen = document.querySelector('[data-screen="sonstiges"]');
+  if(stdTab && stdScreen){
+    stdTab.querySelector(".lbl").textContent = "Stunden";
+    var ic = stdTab.querySelector("svg"); if(ic) ic.innerHTML = '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>';
+    [].forEach.call(stdScreen.children, function(c){ c.hidden = true; c.style.display = "none"; });
+    var box = document.createElement("div"); box.id = "stdBox";
+    box.innerHTML =
+      '<div class="screen-title">Meine Stunden<span class="hint" id="stdHint">aus Nachweisen und Einträgen des Büros</span></div>' +
+      '<div class="std-seg"><button type="button" data-std="woche">Woche</button><button type="button" data-std="monat">Monat</button></div>' +
+      '<div class="std-nav"><button type="button" id="stdPrev" aria-label="Zurück">‹</button><b id="stdLabel"></b><button type="button" id="stdNext" aria-label="Weiter">›</button></div>' +
+      '<div class="std-kacheln" id="stdKacheln"></div>' +
+      '<div class="std-tab" id="stdListe"></div>' +
+      '<div class="std-info" id="stdInfo"></div>';
+    stdScreen.appendChild(box);
+  }
+  var stdStand = { modus:"woche", ref:new Date() };
+  try{ var gs = JSON.parse(lsGet("arbeitsnachweis-stunden-ansicht") || "null"); if(gs && gs.modus) stdStand.modus = gs.modus; }catch(e){}
+  var STD_WT = ["So","Mo","Di","Mi","Do","Fr","Sa"], STD_MON = ["Jänner","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+  var STD_ABW = { krankenstand:"Krankenstand", urlaub:"Urlaub", schule:"Schule", feiertag:"Feiertag" };
+  function isoD(d){ return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+  function stdKw(d){ var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); var n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); var j1 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - j1) / 864e5 + 1) / 7); }
+  function stdZeitraum(){
+    var r = stdStand.ref;
+    if(stdStand.modus === "woche"){ var m = new Date(r.getFullYear(), r.getMonth(), r.getDate() - ((r.getDay() + 6) % 7)), so = new Date(m.getFullYear(), m.getMonth(), m.getDate() + 6);
+      return { von:isoD(m), bis:isoD(so), label:"KW " + stdKw(m) + " · " + fmtD(isoD(m)).slice(0, 6) + " – " + fmtD(isoD(so)) }; }
+    var a = new Date(r.getFullYear(), r.getMonth(), 1), e = new Date(r.getFullYear(), r.getMonth() + 1, 0);
+    return { von:isoD(a), bis:isoD(e), label:STD_MON[r.getMonth()] + " " + r.getFullYear() };
+  }
+  function stdH(n){ return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("de-AT", { minimumFractionDigits:1, maximumFractionDigits:2 }); }
+  function stdLaden(){
+    if(!document.getElementById("stdBox")) return;
+    var z = stdZeitraum(), liste = document.getElementById("stdListe"), info = document.getElementById("stdInfo");
+    document.querySelectorAll("[data-std]").forEach(function(b){ b.classList.toggle("an", b.getAttribute("data-std") === stdStand.modus); });
+    document.getElementById("stdLabel").textContent = z.label;
+    liste.textContent = "Lädt …"; info.textContent = "";
+    var key = "arbeitsnachweis-stunden-" + z.von + "-" + z.bis;
+    function zeigen(rows, offline){
+      var tage = {}, d = new Date(z.von + "T12:00:00"), ende = new Date(z.bis + "T12:00:00"), heute = isoD(new Date());
+      for(; d <= ende; d.setDate(d.getDate() + 1)) tage[isoD(d)] = { arbeit:0, regie:0, werk:0, abw:[], fortz:0, zulage:0, kunden:[] };
+      var s = { arbeit:0, regie:0, werk:0, fortz:0, zulage:0, abw:{} };
+      rows.forEach(function(r){
+        var t = tage[r.tag]; if(!t) return; var m = Number(r.menge) || 0;
+        if(r.art === "arbeitszeit"){ t.arbeit += m; s.arbeit += m; if(r.info && t.kunden.indexOf(r.info) < 0) t.kunden.push(r.info); }
+        else if(r.art === "regie"){ t.regie += m; s.regie += m; }
+        else if(r.art === "werkstatt"){ t.werk += m; s.werk += m; }
+        else if(STD_ABW[r.art]){ if(t.abw.indexOf(STD_ABW[r.art]) < 0){ t.abw.push(STD_ABW[r.art]); s.abw[r.art] = (s.abw[r.art] || 0) + 1; } }
+        else if(r.art === "fortzahlung"){ t.fortz += m; s.fortz += m; }
+        else if(r.art === "zulage"){ t.zulage += 1; s.zulage += 1; }
+      });
+      var k = document.getElementById("stdKacheln");
+      k.innerHTML = "";
+      [["Arbeitszeit", stdH(s.arbeit) + " Std."], ["Regie", stdH(s.regie) + " Std."], ["Werkstatt", stdH(s.werk) + " Std."],
+       ["Abwesend", Object.keys(s.abw).reduce(function(a, x){ return a + s.abw[x]; }, 0) + " Tage"]].forEach(function(x){
+        var e = document.createElement("div"); e.className = "std-k"; e.innerHTML = "<span></span><b></b>"; e.firstChild.textContent = x[0]; e.lastChild.textContent = x[1]; k.appendChild(e);
+      });
+      liste.textContent = "";
+      var kopf = document.createElement("div"); kopf.className = "std-z std-kopf"; kopf.innerHTML = "<span>Tag</span><span>Arbeit</span><span>Regie</span><span>Sonstiges</span>"; liste.appendChild(kopf);
+      Object.keys(tage).forEach(function(tag){
+        var t = tage[tag], wd = new Date(tag + "T12:00:00").getDay();
+        var leer = !t.arbeit && !t.regie && !t.werk && !t.abw.length && !t.fortz && !t.zulage;
+        if(stdStand.modus === "monat" && leer && (wd === 0 || wd === 6)) return;
+        var z1 = document.createElement("div"); z1.className = "std-z" + (wd === 0 || wd === 6 ? " we" : "") + (tag === heute ? " heute" : "") + (leer ? " leer" : "");
+        var sonst = [t.werk ? "Werkstatt " + stdH(t.werk) : "", t.abw.join(", "), t.fortz ? "Fortz. " + stdH(t.fortz) : "", t.zulage ? "Zulage" : ""].filter(Boolean).join(" · ");
+        var c = [STD_WT[wd] + " " + fmtD(tag).slice(0, 6), t.arbeit ? stdH(t.arbeit) : "–", t.regie ? stdH(t.regie) : "–", sonst];
+        c.forEach(function(x, i){ var sp = document.createElement("span"); sp.textContent = x; if(i === 0 && t.kunden.length){ var kd = document.createElement("small"); kd.textContent = t.kunden.join(", "); sp.appendChild(kd); } z1.appendChild(sp); });
+        liste.appendChild(z1);
+      });
+      var fuss = document.createElement("div"); fuss.className = "std-z std-fuss";
+      ["Summe", stdH(s.arbeit), stdH(s.regie), [s.werk ? "Werkstatt " + stdH(s.werk) : "", Object.keys(s.abw).map(function(a){ return s.abw[a] + "× " + STD_ABW[a]; }).join(", "), s.fortz ? "Fortz. " + stdH(s.fortz) : "", s.zulage ? s.zulage + "× Zulage" : ""].filter(Boolean).join(" · ")]
+        .forEach(function(x){ var sp = document.createElement("span"); sp.textContent = x; fuss.appendChild(sp); });
+      liste.appendChild(fuss);
+      info.textContent = offline ? "Kein Netz – zuletzt geladener Stand." : "Werkstatt, Urlaub, Krankenstand usw. trägt das Büro ein. Fehlt etwas, bitte im Büro melden.";
+    }
+    if(!sbc || !account.user){ liste.textContent = "Bitte anmelden."; return; }
+    sbc.rpc("meine_stunden", { p_von:z.von, p_bis:z.bis }).then(function(r){
+      if(r.error){
+        var alt = null; try{ alt = JSON.parse(lsGet(key) || "null"); }catch(e){}
+        if(alt) zeigen(alt, true); else { liste.textContent = /meine_stunden|function/i.test(r.error.message) ? "Die Übersicht wird vom Büro gerade eingerichtet." : "Übersicht nicht erreichbar – kein Netz?"; }
+        return;
+      }
+      lsSet(key, JSON.stringify(r.data || [])); zeigen(r.data || [], false);
+    }, function(){ var alt = null; try{ alt = JSON.parse(lsGet(key) || "null"); }catch(e){} if(alt) zeigen(alt, true); else liste.textContent = "Übersicht nicht erreichbar – kein Netz?"; });
+  }
+  if(stdTab){
+    stdTab.addEventListener("click", function(){ stdLaden(); });
+    document.querySelectorAll("[data-std]").forEach(function(b){ b.addEventListener("click", function(){ stdStand.modus = b.getAttribute("data-std"); lsSet("arbeitsnachweis-stunden-ansicht", JSON.stringify({ modus:stdStand.modus })); stdLaden(); }); });
+    document.getElementById("stdPrev").addEventListener("click", function(){ var r = stdStand.ref; stdStand.ref = stdStand.modus === "woche" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() - 7) : new Date(r.getFullYear(), r.getMonth() - 1, 1); stdLaden(); });
+    document.getElementById("stdNext").addEventListener("click", function(){ var r = stdStand.ref; stdStand.ref = stdStand.modus === "woche" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + 7) : new Date(r.getFullYear(), r.getMonth() + 1, 1); stdLaden(); });
+    document.getElementById("stdLabel").addEventListener("click", function(){ stdStand.ref = new Date(); stdLaden(); });
+  }
+
   /* ---------- Meine Nachweise ---------- */
   var STATUS = { eingereicht:"Im Büro", korrektur:"Zur Korrektur", freigegeben:"Freigegeben" };
   function eintrag(titel, datum, status, statusText, extra){
