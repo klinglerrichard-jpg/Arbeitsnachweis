@@ -173,8 +173,9 @@
     var hatStunden = d.zeiten.some(function(z){ return (Number(z.stunden) || 0) > 0 || (z.beginn && z.ende); })
                   || d.regie.some(function(r){ return (Number(r.stunden) || 0) > 0; })
                   || d.werkstatt.some(function(w){ return (Number(w.stunden) || 0) > 0 || (w.beginn && w.ende); });
-    if(!hatStunden){
-      ergebnis("Nicht gesendet: Im Nachweis sind keine Stunden eingetragen. Bitte unter „Zeiten“, „Regie“ oder bei den Werkstattstunden mindestens einen Eintrag machen.", "err");
+    var hatInhalt = !!d.auftraggeber && (photos.length > 0 || !!val("leistung").trim() || !!val("beschreibung").trim());
+    if(!hatStunden && !hatInhalt){
+      ergebnis("Nicht gesendet: Im Nachweis ist nichts eingetragen. Bitte Stunden eintragen (Zeiten, Regie oder Werkstatt) – oder einen Auftraggeber und dazu ein Foto oder eine Leistungsbeschreibung.", "err");
       return;
     }
     var heute = new Date(), heuteIso = heute.getFullYear() + "-" + String(heute.getMonth()+1).padStart(2,"0") + "-" + String(heute.getDate()).padStart(2,"0");
@@ -605,6 +606,7 @@
     zeilen.forEach(function(x){ list.appendChild(x.el); });
   }
   document.getElementById("mySuche").addEventListener("input", meineZeigen);
+  document.getElementById("mySub").textContent = "Die letzten 100 Nachweise · gesendete bis 9:00 Uhr am Folgetag änderbar und löschbar";
   function meineZeile(o){
     // o: { datum, titel, nr, status, statusText, pdf (fn), extra: [] }
     var z = document.createElement("div"); z.className = "my-z";
@@ -634,6 +636,32 @@
       toast("Nachweis geladen – bitte die Zeiten korrigieren und erneut senden", false);
     });
   }
+  function nachLoeschen(clientId){
+    // ist genau dieser Nachweis gerade im Formular oder zwischengespeichert, auch dort entfernen
+    var p = parkLoeschen("korr:" + clientId);
+    if(lsGet(CLIENT_KEY) === clientId){ formularZuruecksetzen(); }
+    return p;
+  }
+  function loeschKnopf(fn, frage){
+    var b = document.createElement("button"); b.type = "button"; b.className = "my-btn loeschen"; b.textContent = "Löschen";
+    var t;
+    b.addEventListener("click", function(){
+      if(b.getAttribute("data-armed") !== "1"){
+        b.setAttribute("data-armed", "1"); b.textContent = frage || "Wirklich löschen? Nochmals tippen";
+        clearTimeout(t); t = setTimeout(function(){ b.removeAttribute("data-armed"); b.textContent = "Löschen"; }, 4000); return;
+      }
+      clearTimeout(t); b.disabled = true; b.textContent = "Wird gelöscht …";
+      Promise.resolve().then(fn).then(function(){
+        toast("Nachweis gelöscht");
+        var z = b.closest(".my-z"); meineDaten = meineDaten.filter(function(x){ return x.el !== z; }); meineZeigen();
+        korrekturZahl();
+      }, function(e){
+        b.disabled = false; b.removeAttribute("data-armed"); b.textContent = "Löschen";
+        toast((e && e.message && !/fetch|network/i.test(e.message)) ? e.message : "Löschen nicht möglich – kein Netz?", true);
+      });
+    });
+    return b;
+  }
   function kleinKnopf(text, art, fn){
     var b = document.createElement("button"); b.type = "button"; b.className = "my-btn " + (art || ""); b.textContent = text;
     b.addEventListener("click", fn);  // ein angefangenes Formular wird dabei automatisch zwischengespeichert
@@ -652,6 +680,7 @@
             var bm = document.createElement("div"); bm.className = "bem"; bm.textContent = o.abgelehnt.replace(/^.*?Doppelbuchung/, "Doppelbuchung"); ex.push(bm);
             ex.push(kleinKnopf("Zeiten korrigieren", "rot", function(){ abgelehntLaden(o); }));
           }
+          ex.push(loeschKnopf(function(){ return obDel(o.client_id).then(function(){ zeigeAusgang(); return nachLoeschen(o.client_id); }); }, o.abgelehnt ? "" : "Noch nicht gesendet – wirklich löschen? Nochmals tippen"));
           meineDaten.push({ such:[p.auftraggeber, p.auftragsnummer, fmtD(p.datum), o.abgelehnt ? "abgelehnt" : "wartet"].join(" ").toLowerCase(),
             el: meineZeile({ datum:p.datum, titel:p.auftraggeber, nr:p.auftragsnummer, status:o.abgelehnt ? "korrektur" : "wartet", statusText:o.abgelehnt ? "Abgelehnt" : "Wartet auf Netz",
                              pdf: o.pdf ? oeffnenKnopf(function(){ return Promise.resolve(o.pdf); }, p.datum) : null, extra:ex }) });
@@ -664,6 +693,15 @@
             extra.push(kleinKnopf("Korrigieren", "rot", function(){ korrekturLaden(n, "korrektur"); }));
           } else if(nachtragMoeglich(n)){
             extra.push(kleinKnopf("Ändern – bis " + fmtBis(bearbeitbarBis(n)), "", function(){ korrekturLaden(n, "nachtrag"); }));
+          }
+          if(n.status === "korrektur" || nachtragMoeglich(n)){
+            extra.push(loeschKnopf(function(){
+              return sbc.from("nachweise").delete().eq("id", n.id).select("id").then(function(r){
+                if(r.error) throw r.error;
+                if(!r.data || !r.data.length) throw new Error("Löschen nicht möglich – die Frist ist abgelaufen oder das Büro hat den Nachweis schon bearbeitet.");
+                return nachLoeschen(n.client_id);
+              });
+            }));
           }
           var pdf = n.pdf_pfad ? oeffnenKnopf(function(){
             return sbc.storage.from("nachweise").download(n.pdf_pfad).then(function(x){ if(x.error || !x.data) throw x.error || new Error("leer"); return x.data; });

@@ -101,3 +101,6 @@
   #maName{ width:100%; }
   .std-seg button.an{ background:#d3e5fb !important; border-color:#6aa3e6 !important; color:#0d3b72 !important; }
   .ws-titel{ margin-top:22px; }
+  .my-ex{ flex-direction:row !important; flex-wrap:wrap; }
+  .my-ex .bem{ flex-basis:100%; }
+  .my-btn.loeschen{ border-color:#d0d5da; color:#8a1c14; }
