@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
-// Mitarbeiter anlegen und Passwort zurücksetzen. Nur für aktive Admins.
+// Mitarbeiter anlegen, Passwort zurücksetzen, E-Mail ändern. Nur für aktive Admins.
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -59,6 +59,21 @@ Deno.serve(async (req: Request) => {
     const { error } = await admin.auth.admin.updateUserById(id, { password: passwort });
     if (error) return antwort(400, { fehler: error.message });
     await protokoll(id, "PASSWORT_ZURUECKGESETZT", null);
+    return antwort(200, { ok: true });
+  }
+
+  if (aktion === "email") {
+    const id = String(body.id || "");
+    const email = String(body.email || "").trim().toLowerCase();
+    if (!id || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return antwort(400, { fehler: "Bitte eine gültige E-Mail-Adresse eingeben" });
+    const { error } = await admin.auth.admin.updateUserById(id, { email, email_confirm: true });
+    if (error) {
+      const msg = /already|registered|exists/i.test(error.message) ? "Diese E-Mail wird schon von einem anderen Konto verwendet" : error.message;
+      return antwort(400, { fehler: msg });
+    }
+    const { error: e3 } = await admin.from("profiles").update({ email }).eq("id", id);
+    if (e3) return antwort(500, { fehler: e3.message });
+    await protokoll(id, "EMAIL_GEAENDERT", { email });
     return antwort(200, { ok: true });
   }
 
