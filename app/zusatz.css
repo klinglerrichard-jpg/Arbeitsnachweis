@@ -52,3 +52,7 @@
   .upd-status.neu{ color:#8a5408; font-weight:600; }
   input.gesperrt{ background:#eef1f4 !important; color:#3a4a57 !important; border-style:dashed !important; cursor:not-allowed; }
   .sa-angefangen{ font-size:.84rem; font-weight:600; color:#8a5408; background:#fff4e0; border-radius:8px; padding:6px 9px; }
+  .weiter-ma{ margin-top:10px; width:100%; }
+  .ma-std{ font-family:"IBM Plex Mono", monospace; font-weight:600; padding:11px 12px; border:1.5px dashed var(--line); border-radius:10px; background:#f6f8fa; }
+  .zeit-weg{ color:#b42318 !important; margin-top:6px; }
+  .oeffnen-btn{ margin-top:4px; }
