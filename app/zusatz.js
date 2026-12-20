@@ -188,11 +188,20 @@
       parkLoeschen(parkSchluessel());
       if(r.doppel){ ergebnis("Nicht gesendet: " + r.fehler.replace(/^.*?Doppelbuchung/, "Doppelbuchung") + " Danach PDF neu erstellen und erneut senden.", "err"); lsSet(SENT_KEY, null); neuBtn.hidden = true; return; }
       if(r.abgelehnt){ ergebnis("Nicht übernommen: " + r.fehler, "err"); lsSet(KORR_KEY, null); zeigeKorrektur(); return; }
-      if(r.offen === 0){ ergebnis("Gesendet. Der Nachweis ist jetzt im Büro.", ""); lsSet(KORR_KEY, null); zeigeKorrektur(); korrekturZahl(); toast("Nachweis ans Büro gesendet"); }
-      else if(!navigator.onLine || /fetch|network|Failed|Load failed/i.test(r.fehler || "")){ ergebnis("Kein Netz. Der Nachweis ist gespeichert und wird automatisch gesendet, sobald wieder Empfang da ist.", "wait"); }
+      if(r.offen === 0){ ergebnis("Gesendet. Der Nachweis ist jetzt im Büro. Das Formular wird geleert …", ""); lsSet(KORR_KEY, null); zeigeKorrektur(); korrekturZahl(); nachSendenLeeren("Nachweis ans Büro gesendet – Formular ist leer für den nächsten"); }
+      else if(!navigator.onLine || /fetch|network|Failed|Load failed/i.test(r.fehler || "")){ ergebnis("Kein Netz. Der Nachweis ist gespeichert und wird automatisch gesendet, sobald wieder Empfang da ist. Das Formular wird geleert …", "wait"); nachSendenLeeren("Nachweis gespeichert – wird bei Empfang automatisch gesendet"); }
       else { ergebnis("Senden hat nicht geklappt: " + r.fehler + " – der Nachweis bleibt gespeichert und wird später erneut versucht.", "err"); }
     });
   });
+  // Nach erfolgreichem Senden (oder sicher im Ausgang gespeichert) automatisch ein leeres Formular
+  function nachSendenLeeren(meldung){
+    setTimeout(function(){
+      document.getElementById("pdfSheetClose").click();
+      formularZuruecksetzen();
+      showScreen("auftrag");
+      toast(meldung);
+    }, 1600);
+  }
   neuBtn.addEventListener("click", function(){
     document.getElementById("pdfSheetClose").click();
     formularZuruecksetzen();
