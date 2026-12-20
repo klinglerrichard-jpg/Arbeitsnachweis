@@ -5,10 +5,9 @@ name: Play-Store-Version bauen
 # als Release "play-v6.N" ab (nicht als "latest", damit der APK-Link gleich bleibt).
 # Das .aab wird in der Play Console unter "Interner Test" hochgeladen.
 
+# Vorerst nur von Hand starten (Actions > Play-Store-Version bauen > Run workflow),
+# solange die Firma bei der APK-Version bleibt.
 on:
-  push:
-    branches: [main]
-    paths: ['app/index.html', 'android-play/**', '.github/workflows/play.yml']
   workflow_dispatch:
 
 permissions:
