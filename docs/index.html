@@ -11,16 +11,20 @@
 /* Layout: feste Kopfleiste mit Reitern, darunter eine Arbeitsfläche je Reiter */
 :root{
   --navy:#0d2c3e; --brand:#154889; --brand-soft:#e7eef7;
-  --bg:#f4f6f8; --surface:#ffffff; --line:#d9e0e7; --ink:#14212b; --muted:#5f7482;
+  --zeile:#f3f6f8; --bg:#f4f6f8; --surface:#ffffff; --line:#d9e0e7; --ink:#14212b; --muted:#5f7482;
   --ok:#1d7a46; --ok-soft:#e3f3e9; --warn:#a3620a; --warn-soft:#fdf1dc; --bad:#b3261e; --bad-soft:#fbe7e5;
   --f-display:"Archivo Narrow", "Arial Narrow", Arial, sans-serif;
   --f-body:"Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
 }
+/* Dunkel: automatisch nach Systemeinstellung, oder fest über den Schalter oben (data-theme) */
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#0f171d; --surface:#162129; --line:#2a3944; --ink:#e6edf2; --muted:#93a6b3;
-    --brand-soft:#1c2f45; --ok-soft:#163222; --warn-soft:#3a2a10; --bad-soft:#3b1a18; color-scheme:dark; }
+  :root:not([data-theme="hell"]){ --bg:#0f171d; --surface:#162129; --line:#2f404c; --ink:#e6edf2; --muted:#9fb1bd;
+    --brand:#4a8ad8; --brand-soft:#1c2f45; --ok-soft:#163222; --warn-soft:#3a2a10; --bad-soft:#3b1a18; --zeile:#1b2831; color-scheme:dark; }
 }
+:root[data-theme="dunkel"]{ --bg:#0f171d; --surface:#162129; --line:#2f404c; --ink:#e6edf2; --muted:#9fb1bd;
+  --brand:#4a8ad8; --brand-soft:#1c2f45; --ok-soft:#163222; --warn-soft:#3a2a10; --bad-soft:#3b1a18; --zeile:#1b2831; color-scheme:dark; }
+:root[data-theme="hell"]{ color-scheme:light; }
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font:15px/1.5 var(--f-body);background:var(--bg);color:var(--ink)}
@@ -187,7 +191,7 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
 .exp-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:40;min-width:220px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:4px;display:flex;flex-direction:column}
 .exp-menu button{all:unset;cursor:pointer;padding:9px 12px;border-radius:6px;font-weight:600;font-size:.9rem;display:flex;justify-content:space-between;gap:14px}
 .exp-menu button small{color:var(--muted);font-weight:500}
-.exp-menu button:hover,.exp-menu button:focus-visible{background:var(--bg,#eef2f5)}
+.exp-menu button:hover,.exp-menu button:focus-visible{background:var(--brand-soft)}
 .exp-menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 .a-filters{align-items:flex-end}
 .a-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -198,9 +202,12 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
 #aTagTable input[type=number]{width:78px;text-align:right}
 #aTagTable input[type=text]{width:100%;min-width:140px}
 #aTagTable td{vertical-align:middle;padding:5px 10px}
-#aTagTable tr.we td{background:#f6f7f9}
+#aTagTable tr.we td{background:var(--zeile)}
+#aTagTable tr.we td:first-child{color:var(--muted)}
 #aTagTable tr.heute td:first-child{font-weight:700;color:var(--brand)}
-#aTagTable input,#aTagTable select{font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:#fff}
+#aTagTable input,#aTagTable select{font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+#aTagTable input::placeholder{color:var(--muted);opacity:.7}
+#aTagTable input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
 #aTagTable .aus-nw{display:block;font-size:.72rem;color:var(--muted)}
 #aTagTable td.gespeichert{box-shadow:inset 0 0 0 2px #2e7d32}
 .a-hinweis{color:var(--muted);font-size:.85rem}
@@ -238,7 +245,7 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
   <header class="top">
     <div class="top-in">
       <div class="brand"><img src="klingler-logo.jpg" alt=""><b>Arbeitsnachweis</b></div>
-      <div class="who"><span id="meName"></span><span class="rolle" id="meRolle"></span><button class="linkbtn" id="logoutBtn">Abmelden</button></div>
+      <div class="who"><span id="meName"></span><span class="rolle" id="meRolle"></span><button class="linkbtn" id="themeBtn" title="Hell / Dunkel umschalten"></button><button class="linkbtn" id="logoutBtn">Abmelden</button></div>
       <nav class="tabs" role="tablist">
         <button class="tab" role="tab" data-view="nachweise">Nachweise</button>
         <button class="tab" role="tab" data-view="service" data-min="verwaltung">Serviceaufträge</button>
@@ -1774,6 +1781,20 @@ function exportMenu(b){
   document.addEventListener("click", function(e){ if(!wrap.contains(e.target)) zu(); });
 }
 
+
+/* ---------- Farbschema: Automatisch / Hell / Dunkel ---------- */
+(function(){
+  var MODI = ["auto", "hell", "dunkel"], NAMEN = { auto:"◐ Automatisch", hell:"☀ Hell", dunkel:"☾ Dunkel" };
+  function setzen(m){ if(m === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", m); var b = document.getElementById("themeBtn"); if(b) b.textContent = NAMEN[m]; }
+  var m = "auto"; try{ m = localStorage.getItem("portal-farbschema") || "auto"; }catch(e){}
+  if(MODI.indexOf(m) < 0) m = "auto";
+  setzen(m);
+  document.getElementById("themeBtn").addEventListener("click", function(){
+    m = MODI[(MODI.indexOf(m) + 1) % MODI.length]; setzen(m);
+    try{ localStorage.setItem("portal-farbschema", m); }catch(e){}
+    toast("Farbschema: " + NAMEN[m].slice(2));
+  });
+})();
 start();
 })();
 </script>
