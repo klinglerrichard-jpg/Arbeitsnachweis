@@ -123,7 +123,8 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
 .erp-row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .erp-row .sp{flex:1}
 .erp-ordner{font-size:.85rem;color:var(--muted)}
-.stat.click{cursor:pointer}
+.stat.click{cursor:pointer;transition:border-color .15s,background .15s}
+.stat.click:hover{border-color:var(--brand)}
 .stat.click[aria-pressed="true"]{outline:2px solid var(--brand)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -247,7 +248,7 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
             <label class="f">Von<input type="date" id="fVon"></label>
             <label class="f">Bis<input type="date" id="fBis"></label>
             <label class="f" id="fMaWrap">Monteur<select id="fMa"><option value="">Alle</option></select></label>
-            <label class="f">Status<select id="fStatus"><option value="">Alle</option><option value="eingereicht">Offen</option><option value="korrigiert">Korrigiert zurück</option><option value="korrektur">Zur Korrektur</option><option value="freigegeben">Freigegeben</option></select></label>
+            <label class="f">Status<select id="fStatus"><option value="">Alle</option><option value="eingereicht">Offen</option><option value="korrigiert">Korrigiert zurück</option><option value="korrektur">Zur Korrektur</option><option value="freigegeben">Freigegeben</option><option value="regie">Mit Regiestunden</option></select></label>
             <label class="f">Suche<input type="search" id="fText" placeholder="Kunde, Baustelle, Auftrag"></label>
           </div>
           <div class="tw"><table>
@@ -469,22 +470,37 @@ function loadList(){
   if($("fVon").value) q = q.gte("datum", $("fVon").value);
   if($("fBis").value) q = q.lte("datum", $("fBis").value);
   if($("fMa").value) q = q.eq("erstellt_von", $("fMa").value);
-  if($("fStatus").value === "korrigiert") q = q.eq("status", "eingereicht").not("korrigiert_am", "is", null);
-  else if($("fStatus").value) q = q.eq("status", $("fStatus").value);
   var t = $("fText").value.trim().replace(/[,()%]/g, " ").trim();
   if(t) q = q.or("auftraggeber.ilike.%"+t+"%,baustelle.ilike.%"+t+"%,auftragsnummer.ilike.%"+t+"%");
   var body = $("listBody");
   body.replaceChildren(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Lädt …" })]));
   q.then(function(r){
     if(r.error){ toast("Nachweise konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
-    var rows = r.data || [];
+    var alle = r.data || [];
+    function regieH(x){ return sum(x.regiestunden, function(y){ return y.stunden; }); }
+    var passt = {
+      "": function(){ return true; },
+      eingereicht: function(x){ return x.status === "eingereicht"; },
+      korrektur: function(x){ return x.status === "korrektur"; },
+      korrigiert: function(x){ return x.status === "eingereicht" && !!x.korrigiert_am; },
+      freigegeben: function(x){ return x.status === "freigegeben"; },
+      regie: function(x){ return regieH(x) > 0; }
+    };
+    var f = $("fStatus").value; if(!passt[f]) f = "";
     var st = $("listStats"); st.replaceChildren();
-    [["Nachweise", rows.length], ["Offen", rows.filter(function(x){return x.status==="eingereicht";}).length],
-     ["Zur Korrektur", rows.filter(function(x){return x.status==="korrektur";}).length],
-     ["Korrigiert zurück", rows.filter(function(x){return x.status==="eingereicht" && x.korrigiert_am;}).length],
-     ["Regiestunden", fmtH(sum(rows, function(x){ return sum(x.regiestunden, function(y){ return y.stunden; }); }))]]
-      .forEach(function(s){ st.appendChild(el("div", { cls:"stat" }, [el("div",{cls:"k",text:s[0]}), el("div",{cls:"v num",text:String(s[1])})])); });
-    listRows = rows; renderList();
+    [["Nachweise", "", alle.length],
+     ["Offen", "eingereicht", alle.filter(passt.eingereicht).length],
+     ["Zur Korrektur", "korrektur", alle.filter(passt.korrektur).length],
+     ["Korrigiert zurück", "korrigiert", alle.filter(passt.korrigiert).length],
+     ["Regiestunden", "regie", fmtH(sum(alle, regieH))]]
+      .forEach(function(s){
+        st.appendChild(el("div", { cls:"stat click", role:"button", tabindex:"0", title: s[1] ? "Nur diese anzeigen – nochmal klicken zeigt alle" : "Alle anzeigen",
+          "aria-pressed": f === s[1] ? "true" : "false",
+          onclick:function(){ $("fStatus").value = (f === s[1] ? "" : s[1]); loadList(); },
+          onkeydown:function(e){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); this.click(); } } },
+          [el("div",{cls:"k",text:s[0]}), el("div",{cls:"v num",text:String(s[2])})]));
+      });
+    listRows = alle.filter(passt[f]); renderList();
   });
   aktivLaden();
 }
