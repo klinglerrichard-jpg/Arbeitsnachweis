@@ -35,16 +35,16 @@
     ZEIT_ROWS.forEach(function(pos, i){
       var b = val("z"+i+"beginn"), e = val("z"+i+"ende"), n = val("z"+i+"name").trim();
       if(!b && !e && !n) return;
-      d.zeiten.push({ position:"Mitarbeiter", name:n, beginn:b, ende:e, pause:val("z"+i+"pause"), stunden: Math.round(calcZeitRow(i) * 100) / 100, beschreibung: val("z"+i+"desc").trim() });
+      d.zeiten.push({ position:"Mitarbeiter", name:n, beginn:b, ende:e, pause:val("z"+i+"pause"), stunden: Math.round(calcZeitRow(i) * 100) / 100 });
     });
-    var weitere = [];
-    ZEIT_ROWS.forEach(function(_, i){ var t = val("z"+i+"desc").trim(); if(i > 0 && t) weitere.push("Leistung " + (val("z"+i+"name").trim() || "Mitarbeiter") + ": " + t); });
-    if(weitere.length) d.leistung = [d.leistung].concat(weitere).filter(Boolean).join("\n\n");
     REGIE_ROWS.forEach(function(pos, i){
       var s = parseFloat(val("r"+i+"std")) || 0, n = val("r"+i+"name").trim();
       if(!s && !n) return;
-      d.regie.push({ position:pos, name:n, stunden:s });
+      d.regie.push({ position:"Mitarbeiter", name:n, stunden:s, beschreibung: val("r"+i+"desc").trim() });
     });
+    var weitere = [];
+    REGIE_ROWS.forEach(function(_, i){ var t = val("r"+i+"desc").trim(); if(i > 0 && t) weitere.push("Leistung Regie " + (val("r"+i+"name").trim() || "Mitarbeiter") + ": " + t); });
+    if(weitere.length) d.leistung = [d.leistung].concat(weitere).filter(Boolean).join("\n\n");
     for(var i = 0; i < wsCount; i++){
       if(!wsExists(i) || !wsFilled(i)) continue;
       d.werkstatt.push({ name:val("w"+i+"name").trim(), beginn:val("w"+i+"beginn"), ende:val("w"+i+"ende"), stunden: Math.round(calcWsRow(i) * 100) / 100, beschreibung:val("w"+i+"desc").trim() });
@@ -240,43 +240,11 @@
   }
 
 
-  /* ---------- Arbeitszeiten je Mitarbeiter: erste Zeile = angemeldeter Benutzer, weitere über „Weitere Mitarbeiter“ ---------- */
-  function zeitGefuellt(i){ return !!(val("z"+i+"name").trim() || val("z"+i+"beginn") || val("z"+i+"ende") || val("z"+i+"pause") || val("z"+i+"desc").trim()); }
+  /* ---------- Arbeitszeiten und Regie je Mitarbeiter: erste Zeile = angemeldeter Benutzer, weitere über „Weitere Mitarbeiter“ ---------- */
+  function zeitGefuellt(i){ return !!(val("z"+i+"name").trim() || val("z"+i+"beginn") || val("z"+i+"ende") || val("z"+i+"pause")); }
+  function regieGefuellt(i){ return !!(val("r"+i+"name").trim() || val("r"+i+"std") || val("r"+i+"desc").trim()); }
   var maDl = document.createElement("datalist"); maDl.id = "maNamen"; document.body.appendChild(maDl);
-  var zeitKarten = ZEIT_ROWS.map(function(_, i){
-    var card = document.getElementById("z"+i+"total").closest(".card");
-    document.getElementById("z"+i+"name").setAttribute("list", "maNamen");
-    if(i > 0){
-      var body = card.querySelector(".card-body");
-      var lb = document.createElement("label"); lb.className = "field";
-      lb.innerHTML = '<span class="cap">Leistungsbeschreibung</span><textarea id="z'+i+'desc" rows="3" placeholder="Was hat dieser Mitarbeiter gemacht?"></textarea>';
-      body.appendChild(lb);
-      var weg = document.createElement("button"); weg.type = "button"; weg.className = "link-btn zeit-weg"; weg.textContent = "Mitarbeiter entfernen";
-      weg.addEventListener("click", function(){
-        if(weg.getAttribute("data-armed") !== "1"){ weg.setAttribute("data-armed", "1"); weg.textContent = "Wirklich entfernen? Nochmals tippen"; return; }
-        weg.removeAttribute("data-armed"); weg.textContent = "Mitarbeiter entfernen";
-        ["beginn","ende","pause","name","desc"].forEach(function(k){ document.getElementById("z"+i+k).value = ""; });
-        recalcAll(); saveDraft();
-      });
-      body.appendChild(weg);
-      lb.querySelector("textarea").addEventListener("input", function(){ saveDraft(); });
-    }
-    return card;
-  });
-  function zeitKopf(i){
-    var card = zeitKarten[i]; if(!card) return;
-    var n = val("z"+i+"name").trim(), b = val("z"+i+"beginn"), e = val("z"+i+"ende");
-    card.querySelector(".role").textContent = n || (i === 0 ? "Mein Name" : "Mitarbeiter");
-    document.getElementById("z"+i+"preview").textContent = b && e ? b + " – " + e : (b ? "ab " + b : "Antippen zum Ausfüllen");
-    card.hidden = i > 0 && !zeitGefuellt(i);
-  }
-  var calcZeitRowBasis = calcZeitRow;
-  calcZeitRow = function(i){ var h = calcZeitRowBasis(i); zeitKopf(i); return h; };
   function meinName(){ return (account && account.profile && account.profile.name) || ""; }
-  function meinenNamenEintragen(){
-    var f = document.getElementById("z0name");
-    if(f && !f.value.trim() && meinName()){ f.value = meinName(); recalcAll(); }
-  }
   function namenLaden(){
     var namen = {};
     if(meinName()) namen[meinName()] = 1;
@@ -292,26 +260,73 @@
       zeigen();
     });
   }
-  document.getElementById("resetBtn").addEventListener("click", function(){ setTimeout(meinenNamenEintragen, 0); });
-  // Knopf „Weitere Mitarbeiter“ unter der Liste
-  var weiterBtn = document.createElement("button"); weiterBtn.type = "button"; weiterBtn.className = "secondary-btn weiter-ma"; weiterBtn.textContent = "+ Weitere Mitarbeiter";
-  document.getElementById("zeitList").insertAdjacentElement("afterend", weiterBtn);
-  // Fenster für einen weiteren Mitarbeiter
+
+  /* Gemeinsamer Aufbau für beide Listen.
+     cfg: p = Kürzel der Felder (z / r), rows, listId, gefuellt(i), felder (ohne name), mitDesc, vorschau(i), titel */
+  function personenListe(cfg){
+    var karten = cfg.rows.map(function(_, i){
+      var card = document.getElementById(cfg.p+i+"total").closest(".card");
+      document.getElementById(cfg.p+i+"name").setAttribute("list", "maNamen");
+      if(i > 0){
+        var body = card.querySelector(".card-body");
+        if(cfg.mitDesc){
+          var lb = document.createElement("label"); lb.className = "field";
+          lb.innerHTML = '<span class="cap">Leistungsbeschreibung</span><textarea id="'+cfg.p+i+'desc" rows="3" placeholder="Was hat dieser Mitarbeiter gemacht?"></textarea>';
+          body.appendChild(lb);
+          lb.querySelector("textarea").addEventListener("input", function(){ recalcAll(); saveDraft(); });
+        }
+        var weg = document.createElement("button"); weg.type = "button"; weg.className = "link-btn zeit-weg"; weg.textContent = "Mitarbeiter entfernen";
+        weg.addEventListener("click", function(){
+          if(weg.getAttribute("data-armed") !== "1"){ weg.setAttribute("data-armed", "1"); weg.textContent = "Wirklich entfernen? Nochmals tippen"; return; }
+          weg.removeAttribute("data-armed"); weg.textContent = "Mitarbeiter entfernen";
+          cfg.felder.concat(["name"], cfg.mitDesc ? ["desc"] : []).forEach(function(k){ document.getElementById(cfg.p+i+k).value = ""; });
+          recalcAll(); saveDraft();
+        });
+        body.appendChild(weg);
+      }
+      return card;
+    });
+    function kopf(i){
+      var card = karten[i]; if(!card) return;
+      var n = val(cfg.p+i+"name").trim();
+      card.querySelector(".role").textContent = n || (i === 0 ? "Mein Name" : "Mitarbeiter");
+      document.getElementById(cfg.p+i+"preview").textContent = cfg.vorschau(i);
+      card.hidden = i > 0 && !cfg.gefuellt(i);
+    }
+    var btn = document.createElement("button"); btn.type = "button"; btn.className = "secondary-btn weiter-ma"; btn.textContent = "+ Weitere Mitarbeiter";
+    document.getElementById(cfg.listId).insertAdjacentElement("afterend", btn);
+    btn.addEventListener("click", function(){
+      var frei = -1; for(var i = 1; i < cfg.rows.length; i++){ if(!cfg.gefuellt(i)){ frei = i; break; } }
+      if(frei < 0){ toast("Mehr als " + (cfg.rows.length - 1) + " weitere Mitarbeiter sind nicht möglich", true); return; }
+      maOeffnen(cfg, frei);
+    });
+    return kopf;
+  }
+  function zeitVorschau(i){ var b = val("z"+i+"beginn"), e = val("z"+i+"ende"); return b && e ? b + " – " + e : (b ? "ab " + b : "Antippen zum Ausfüllen"); }
+  function regieVorschau(i){ var t = val("r"+i+"desc").trim(); return t ? (t.length > 40 ? t.slice(0, 40) + " …" : t) : (val("r"+i+"std") ? "Regie" : "Antippen zum Ausfüllen"); }
+
+  // Fenster für einen weiteren Mitarbeiter (für Zeiten und Regie)
   var maSheet = document.createElement("div"); maSheet.className = "sheet-backdrop"; maSheet.id = "maSheet"; maSheet.hidden = true;
   maSheet.innerHTML =
     '<div class="sheet" role="dialog" aria-labelledby="maTitle">' +
       '<div class="sheet-title" id="maTitle">Weiterer Mitarbeiter</div>' +
-      '<div class="sheet-sub">Zeiten sind von der ersten Zeile übernommen – bei Bedarf ändern.</div>' +
+      '<div class="sheet-sub" id="maSub"></div>' +
       '<label class="field"><span class="cap">Name</span><input type="text" id="maName" list="maNamen" placeholder="Name wählen oder eintippen" autocomplete="off"></label>' +
-      '<div class="grid2"><label class="field"><span class="cap">Beginn</span><input type="time" id="maBeginn"></label><label class="field"><span class="cap">Ende</span><input type="time" id="maEnde"></label></div>' +
-      '<div class="grid2"><label class="field"><span class="cap">Pause (Min.)</span><input type="number" min="0" step="5" placeholder="0" id="maPause"></label>' +
-        '<div class="field"><span class="cap">Stunden</span><div class="ma-std" id="maStd">0,0 Std.</div></div></div>' +
-      '<label class="field"><span class="cap">Leistungsbeschreibung</span><textarea id="maDesc" rows="3" placeholder="Was hat dieser Mitarbeiter gemacht?"></textarea></label>' +
+      '<div id="maZeit">' +
+        '<div class="grid2"><label class="field"><span class="cap">Beginn</span><input type="time" id="maBeginn"></label><label class="field"><span class="cap">Ende</span><input type="time" id="maEnde"></label></div>' +
+        '<div class="grid2"><label class="field"><span class="cap">Pause (Min.)</span><input type="number" min="0" step="5" placeholder="0" id="maPause"></label>' +
+          '<div class="field"><span class="cap">Stunden</span><div class="ma-std" id="maStd">0,0 Std.</div></div></div>' +
+      '</div>' +
+      '<div id="maRegie">' +
+        '<label class="field"><span class="cap">Stunden</span><input type="number" min="0" step="0.25" placeholder="0" id="maRStd"></label>' +
+        '<label class="field"><span class="cap">Leistungsbeschreibung</span><textarea id="maDesc" rows="3" placeholder="Was hat dieser Mitarbeiter in Regie gemacht?"></textarea></label>' +
+      '</div>' +
       '<div class="send-result err" id="maFehler" hidden></div>' +
       '<button type="button" class="primary-btn" id="maOk">Übernehmen</button>' +
       '<button type="button" class="ghost-btn" id="maAbbr">Abbrechen</button>' +
     '</div>';
   document.body.appendChild(maSheet);
+  var maCfg = null, maZeile = -1;
   function maStunden(){
     var b = val("maBeginn"), e = val("maEnde"), p = parseFloat(val("maPause")) || 0, h = 0;
     if(b && e){ var d = toMinutes(e) - toMinutes(b); if(d < 0) d += 1440; h = Math.max(0, (d - p) / 60); }
@@ -319,36 +334,55 @@
   }
   ["maBeginn","maEnde","maPause"].forEach(function(id){ document.getElementById(id).addEventListener("input", maStunden); });
   document.getElementById("maName").addEventListener("input", function(){ document.getElementById("maFehler").hidden = true; });
-  weiterBtn.addEventListener("click", function(){
-    var frei = -1; for(var i = 1; i < ZEIT_ROWS.length; i++){ if(!zeitGefuellt(i)){ frei = i; break; } }
-    if(frei < 0){ toast("Mehr als " + (ZEIT_ROWS.length - 1) + " weitere Mitarbeiter sind nicht möglich", true); return; }
-    maSheet.setAttribute("data-zeile", String(frei));
+  function maOeffnen(cfg, zeile){
+    maCfg = cfg; maZeile = zeile;
+    var regie = cfg.p === "r";
+    document.getElementById("maTitle").textContent = regie ? "Weiterer Mitarbeiter – Regie" : "Weiterer Mitarbeiter";
+    document.getElementById("maSub").textContent = regie ? "Stunden sind von der ersten Zeile übernommen – bei Bedarf ändern." : "Zeiten sind von der ersten Zeile übernommen – bei Bedarf ändern.";
+    document.getElementById("maZeit").hidden = regie; document.getElementById("maRegie").hidden = !regie;
     document.getElementById("maName").value = "";
     document.getElementById("maBeginn").value = val("z0beginn");
     document.getElementById("maEnde").value = val("z0ende");
     document.getElementById("maPause").value = val("z0pause");
+    document.getElementById("maRStd").value = val("r0std");
     document.getElementById("maDesc").value = "";
     document.getElementById("maFehler").hidden = true;
     maStunden(); namenLaden();
     maSheet.hidden = false;
     setTimeout(function(){ document.getElementById("maName").focus(); }, 50);
-  });
+  }
   document.getElementById("maAbbr").addEventListener("click", function(){ maSheet.hidden = true; });
   document.getElementById("maOk").addEventListener("click", function(){
-    var name = val("maName").trim(), fe = document.getElementById("maFehler");
+    var name = val("maName").trim(), fe = document.getElementById("maFehler"), p = maCfg.p, i = maZeile;
     if(!name){ fe.textContent = "Bitte einen Namen wählen oder eintippen."; fe.hidden = false; return; }
-    var doppelt = ZEIT_ROWS.some(function(_, i){ return val("z"+i+"name").trim().toLowerCase() === name.toLowerCase(); });
+    var doppelt = maCfg.rows.some(function(_, k){ return val(p+k+"name").trim().toLowerCase() === name.toLowerCase(); });
     if(doppelt){ fe.textContent = name + " ist schon eingetragen."; fe.hidden = false; return; }
-    var i = parseInt(maSheet.getAttribute("data-zeile"), 10);
-    document.getElementById("z"+i+"name").value = name;
-    document.getElementById("z"+i+"beginn").value = val("maBeginn");
-    document.getElementById("z"+i+"ende").value = val("maEnde");
-    document.getElementById("z"+i+"pause").value = val("maPause");
-    document.getElementById("z"+i+"desc").value = val("maDesc").trim();
+    document.getElementById(p+i+"name").value = name;
+    if(p === "z"){
+      document.getElementById("z"+i+"beginn").value = val("maBeginn");
+      document.getElementById("z"+i+"ende").value = val("maEnde");
+      document.getElementById("z"+i+"pause").value = val("maPause");
+    } else {
+      document.getElementById("r"+i+"std").value = val("maRStd");
+      document.getElementById("r"+i+"desc").value = val("maDesc").trim();
+    }
     maSheet.hidden = true;
     recalcAll(); saveDraft();
     toast(name + " übernommen");
   });
+
+  var zeitKopf = personenListe({ p:"z", rows:ZEIT_ROWS, listId:"zeitList", gefuellt:zeitGefuellt, felder:["beginn","ende","pause"], mitDesc:false, vorschau:zeitVorschau });
+  var regieKopf = personenListe({ p:"r", rows:REGIE_ROWS, listId:"regieList", gefuellt:regieGefuellt, felder:["std"], mitDesc:true, vorschau:regieVorschau });
+  var calcZeitRowBasis = calcZeitRow;
+  calcZeitRow = function(i){ var h = calcZeitRowBasis(i); zeitKopf(i); return h; };
+  var calcRegieRowBasis = calcRegieRow;
+  calcRegieRow = function(i){ var h = calcRegieRowBasis(i); regieKopf(i); return h; };
+  function meinenNamenEintragen(){
+    var n = meinName(), neu = false;
+    ["z0name", "r0name"].forEach(function(id){ var f = document.getElementById(id); if(f && !f.value.trim() && n){ f.value = n; neu = true; } });
+    if(neu) recalcAll();
+  }
+  document.getElementById("resetBtn").addEventListener("click", function(){ setTimeout(meinenNamenEintragen, 0); });
 
   /* ---------- Meine Nachweise ---------- */
   var STATUS = { eingereicht:"Im Büro", korrektur:"Zur Korrektur", freigegeben:"Freigegeben" };
