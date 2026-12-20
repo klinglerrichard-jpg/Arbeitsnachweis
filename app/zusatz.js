@@ -165,7 +165,7 @@
       return ausgangSenden();
     }).then(function(r){
       sendBtn.disabled = false; neuBtn.hidden = false;
-      if(r.offen === 0){ ergebnis("Gesendet. Der Nachweis ist jetzt im Büro.", ""); lsSet(KORR_KEY, null); zeigeKorrektur(); toast("Nachweis ans Büro gesendet"); }
+      if(r.offen === 0){ ergebnis("Gesendet. Der Nachweis ist jetzt im Büro.", ""); lsSet(KORR_KEY, null); zeigeKorrektur(); korrekturZahl(); toast("Nachweis ans Büro gesendet"); }
       else if(!navigator.onLine || /fetch|network|Failed|Load failed/i.test(r.fehler || "")){ ergebnis("Kein Netz. Der Nachweis ist gespeichert und wird automatisch gesendet, sobald wieder Empfang da ist.", "wait"); }
       else { ergebnis("Senden hat nicht geklappt: " + r.fehler + " – der Nachweis bleibt gespeichert und wird später erneut versucht.", "err"); }
     });
@@ -237,7 +237,7 @@
         if(!list.children.length){ list.textContent = "Noch keine Nachweise gesendet."; }
       });
   });
-  document.getElementById("myClose").addEventListener("click", function(){ document.getElementById("mySheet").hidden = true; });
+  document.getElementById("myClose").addEventListener("click", function(){ document.getElementById("mySheet").hidden = true; korrekturZahl(); });
 
 
   /* ---------- Meine Aufträge (Serviceaufträge vom Büro) ---------- */
@@ -299,6 +299,18 @@
   });
   document.getElementById("saClose").addEventListener("click", function(){ document.getElementById("saSheet").hidden = true; });
 
+
+  /* Roter Zähler bei „Meine Nachweise“, wenn das Büro etwas zur Korrektur zurückgeschickt hat */
+  function korrekturZahl(){
+    if(!sbc || !account.user) return;
+    sbc.from("nachweise").select("id", { count:"exact", head:true }).eq("erstellt_von", account.user.id).eq("status", "korrektur").then(function(r){
+      if(r.error) return;
+      var b = document.getElementById("myListBtn");
+      b.textContent = "Meine Nachweise";
+      if(r.count){ var z = document.createElement("span"); z.className = "zahl rot"; z.textContent = String(r.count); z.setAttribute("aria-label", r.count + " zur Korrektur"); b.appendChild(z); }
+    });
+  }
+
   /* ---------- Konto ---------- */
   document.getElementById("acctBtn").addEventListener("click", function(){
     document.getElementById("acctInfo").textContent = (account.profile && account.profile.name ? account.profile.name + " · " : "") + (account.user ? account.user.email : "");
@@ -350,7 +362,7 @@
       document.getElementById("acctWho").textContent = account.profile && account.profile.name ? account.profile.name : user.email;
       document.getElementById("acctBar").hidden = false;
       zeigeAnmeldung(false);
-      zeigeAusgang(); ausgangSenden(); auftragsZahl();
+      zeigeAusgang(); ausgangSenden(); auftragsZahl(); korrekturZahl();
     });
   }
   document.getElementById("authScreen").addEventListener("submit", function(ev){
@@ -376,7 +388,7 @@
       if(s && s.user) angemeldet(s.user); else zeigeAnmeldung(true);
     }, function(){ zeigeAnmeldung(true); });
     window.addEventListener("online", function(){ ausgangSenden(); });
-    document.addEventListener("visibilitychange", function(){ if(!document.hidden) ausgangSenden(); });
-    setInterval(function(){ ausgangSenden(); }, 90000);
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden){ ausgangSenden(); korrekturZahl(); auftragsZahl(); } });
+    setInterval(function(){ ausgangSenden(); korrekturZahl(); }, 90000);
   })();
 

@@ -44,3 +44,4 @@
   .sa-links button{ background:var(--surface); border:1.5px solid var(--line-strong); border-radius:999px; padding:5px 11px; font:inherit; font-size:.82rem; font-weight:600; color:var(--brand); cursor:pointer; }
   .sa-text{ font-size:.86rem; color:var(--text); white-space:pre-wrap; }
   .acct-bar .zahl{ background:#f0a43a; color:#2b1a00; border-radius:999px; padding:0 6px; margin-left:4px; font-size:.72rem; }
+  .acct-bar .zahl.rot{ background:#d93025; color:#fff; font-weight:700; }
