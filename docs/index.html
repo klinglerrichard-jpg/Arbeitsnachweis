@@ -183,6 +183,12 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
 .confirm{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
 
 .print-head{display:none}
+.exp{position:relative;display:inline-block}
+.exp-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:40;min-width:220px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:4px;display:flex;flex-direction:column}
+.exp-menu button{all:unset;cursor:pointer;padding:9px 12px;border-radius:6px;font-weight:600;font-size:.9rem;display:flex;justify-content:space-between;gap:14px}
+.exp-menu button small{color:var(--muted);font-weight:500}
+.exp-menu button:hover,.exp-menu button:focus-visible{background:var(--bg,#eef2f5)}
+.exp-menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff;color:#000;font-size:10pt}
@@ -450,7 +456,7 @@ function show(view){
 }
 document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click", function(){ show(t.getAttribute("data-view")); }); });
 document.querySelectorAll("[data-print]").forEach(function(b){
-  b.addEventListener("click", function(){ $("printTitle").textContent = b.getAttribute("data-print") + " · gedruckt am " + fmtDate(iso(new Date())); window.print(); });
+  exportMenu(b);
 });
 
 /* ---------- Nachweise ---------- */
@@ -1468,6 +1474,135 @@ $("pwForm").addEventListener("submit", function(ev){
     $("pwForm").reset(); toast("Passwort geändert");
   });
 });
+
+/* ---------- Exportieren: PDF, CSV, Excel, Drucken – aus der sichtbaren Tabelle der Seite ---------- */
+function zellText(td){
+  var f = td.querySelector("select"); if(f) return f.options[f.selectedIndex] ? f.options[f.selectedIndex].text : "";
+  f = td.querySelector("input:not([type=checkbox]):not([type=password]):not([type=file])"); if(f) return f.value;
+  f = td.querySelector("input[type=checkbox]"); if(f) return f.checked ? "ja" : "nein";
+  var c = td.cloneNode(true); c.querySelectorAll("button").forEach(function(x){ x.remove(); });
+  return c.textContent.replace(/[▲▼]/g, "").replace(/\s+/g, " ").trim();
+}
+function tabelleLesen(btn){
+  var pane = btn.closest("section"), tb = null;
+  pane.querySelectorAll("table").forEach(function(t){ if(!tb && t.offsetParent !== null && t.tHead) tb = t; });
+  if(!tb) return null;
+  var kopf = [].map.call(tb.tHead.rows[tb.tHead.rows.length - 1].cells, zellText);
+  var nutz = kopf.map(function(h){ return h !== "" && !/^(passwort|aktion)/i.test(h); });
+  function zeile(tr){ return [].filter.call(tr.cells, function(c, i){ return nutz[i] !== false; }).map(zellText); }
+  var rows = []; [].forEach.call(tb.tBodies, function(b){ [].forEach.call(b.rows, function(tr){ if(tr.cells.length > 1) rows.push(zeile(tr)); }); });
+  var fuss = tb.tFoot ? [].map.call(tb.tFoot.rows, zeile) : [];
+  return { kopf: kopf.filter(function(h, i){ return nutz[i]; }), rows: rows, fuss: fuss };
+}
+function exportName(titel, ext){
+  var t = titel.replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/Ä/g,"Ae").replace(/Ö/g,"Oe").replace(/Ü/g,"Ue").replace(/ß/g,"ss");
+  return t.replace(/[^\w-]+/g, "_") + "_" + iso(new Date()) + "." + ext;
+}
+function exportFilterText(btn){
+  var pane = btn.closest("section"), teile = [];
+  pane.querySelectorAll(".filters label.f, .filters label").forEach(function(l){
+    var f = l.querySelector("select,input"); if(!f || !f.value) return;
+    var txt = f.tagName === "SELECT" ? f.options[f.selectedIndex].text : (f.type === "date" ? fmtDate(f.value) : f.value);
+    if(f.tagName === "SELECT" && f.value === "") return;
+    teile.push(l.childNodes[0].textContent.trim() + ": " + txt);
+  });
+  return teile.join("   |   ");
+}
+function herunterladen(blob, name){
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function exportCsv(btn, titel){
+  var t = tabelleLesen(btn); if(!t){ toast("Keine Tabelle zum Exportieren.", true); return; }
+  var q = function(v){ v = String(v == null ? "" : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var txt = [t.kopf].concat(t.rows, t.fuss).map(function(r){ return r.map(q).join(";"); }).join("\r\n");
+  herunterladen(new Blob(["\ufeff" + txt], { type:"text/csv;charset=utf-8" }), exportName(titel, "csv"));
+  toast(t.rows.length + " Zeilen als CSV exportiert");
+}
+function exportXlsx(btn, titel){
+  var t = tabelleLesen(btn); if(!t){ toast("Keine Tabelle zum Exportieren.", true); return; }
+  var zahl = function(v){ return /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/.test(v) ? Number(v.replace(/\./g, "").replace(",", ".")) : v; };
+  var data = [t.kopf].concat(t.rows.map(function(r){ return r.map(zahl); }), t.fuss.map(function(r){ return r.map(zahl); }));
+  var ws = XLSX.utils.aoa_to_sheet(data);
+  ws["!cols"] = t.kopf.map(function(h, i){ var m = h.length; t.rows.forEach(function(r){ m = Math.max(m, String(r[i] || "").length); }); return { wch: Math.min(48, m + 2) }; });
+  var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, titel.slice(0, 31));
+  XLSX.writeFile(wb, exportName(titel, "xlsx"));
+  toast(t.rows.length + " Zeilen als Excel exportiert");
+}
+var pdfLib = null;
+function ladeScript(src){ return new Promise(function(ok, nein){ var x = document.createElement("script"); x.src = src; x.onload = ok; x.onerror = function(){ nein(new Error("Laden fehlgeschlagen: " + src)); }; document.head.appendChild(x); }); }
+function pdfBereit(){
+  if(!pdfLib) pdfLib = ladeScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js")
+    .then(function(){ return ladeScript("https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"); })
+    .then(function(){ return fetch("klingler-logo.jpg").then(function(r){ return r.ok ? r.blob() : null; }).then(function(b){
+      if(!b) return null;
+      return new Promise(function(ok){ var fr = new FileReader(); fr.onload = function(){ var img = new Image(); img.onload = function(){ ok({ data: fr.result, w: img.width, h: img.height }); }; img.onerror = function(){ ok(null); }; img.src = fr.result; }; fr.readAsDataURL(b); });
+    }).catch(function(){ return null; }); });
+  pdfLib.catch(function(){ pdfLib = null; });
+  return pdfLib;
+}
+function exportPdf(btn, titel){
+  var t = tabelleLesen(btn); if(!t){ toast("Keine Tabelle zum Exportieren.", true); return; }
+  toast("PDF wird erstellt …");
+  pdfBereit().then(function(logo){
+    var pt = function(v){ return String(v == null ? "" : v).replace(/\s*·\s*/g, " | ").replace(/[–—]/g, "-").replace(/[„“”]/g, '"'); };
+    t = { kopf: t.kopf.map(pt), rows: t.rows.map(function(r){ return r.map(pt); }), fuss: t.fuss.map(function(r){ return r.map(pt); }) };
+    var doc = new window.jspdf.jsPDF({ orientation: t.kopf.length > 5 ? "landscape" : "portrait", unit:"mm", format:"a4" });
+    var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), filt = exportFilterText(btn);
+    var rechts = t.kopf.map(function(h, i){ return t.rows.length && t.rows.every(function(r){ return r[i] === "" || /^[-\d.,]+$/.test(r[i]); }) && !/datum|nr|nummer|termin/i.test(h); });
+    var cs = {}; rechts.forEach(function(r, i){ if(r) cs[i] = { halign:"right" }; });
+    doc.autoTable({
+      head:[t.kopf], body:t.rows, foot: t.fuss.length ? t.fuss : undefined, showFoot:"lastPage",
+      startY: filt ? 30 : 26, margin:{ top:26, left:12, right:12, bottom:14 },
+      styles:{ font:"helvetica", fontSize:9, cellPadding:1.8, lineColor:[210,218,224], lineWidth:.1 },
+      headStyles:{ fillColor:[13,44,62], textColor:255, fontStyle:"bold" },
+      footStyles:{ fillColor:[238,242,245], textColor:20, fontStyle:"bold" },
+      alternateRowStyles:{ fillColor:[247,249,250] }, columnStyles: cs,
+      didParseCell:function(d){ if((d.section === "head" || d.section === "foot") && rechts[d.column.index]) d.cell.styles.halign = "right"; },
+      didDrawPage:function(d){
+        if(logo){ var lh = 11, lw = lh * logo.w / logo.h; doc.addImage(logo.data, "JPEG", 12, 8, lw, lh); }
+        doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(13,44,62); doc.text(titel, W - 12, 13, { align:"right" });
+        doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(90);
+        doc.text("Klingler Installationen GmbH  |  erstellt am " + fmtDate(iso(new Date())) + (me && me.name ? " von " + me.name : ""), W - 12, 18.5, { align:"right" });
+        doc.setDrawColor(13,44,62); doc.setLineWidth(.5); doc.line(12, 22, W - 12, 22);
+        if(filt && d.pageNumber === 1){ doc.setFontSize(8.5); doc.setTextColor(60); doc.text(filt, 12, 27); }
+        doc.setFontSize(8); doc.setTextColor(120); doc.text("Seite " + d.pageNumber, W - 12, H - 7, { align:"right" });
+        doc.text(t.rows.length + " Einträge", 12, H - 7);
+      }
+    });
+    doc.save(exportName(titel, "pdf"));
+    toast("PDF heruntergeladen");
+  }, function(){ toast("PDF-Erstellung konnte nicht geladen werden – bitte Internetverbindung prüfen.", true); });
+}
+function exportDrucken(titel){ $("printTitle").textContent = titel + " · gedruckt am " + fmtDate(iso(new Date())); window.print(); }
+function exportMenu(b){
+  var titel = b.getAttribute("data-print");
+  var wrap = el("div", { cls:"exp no-print" });
+  b.parentNode.insertBefore(wrap, b); wrap.appendChild(b);
+  b.textContent = "Exportieren ▾"; b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
+  var menu = el("div", { cls:"exp-menu hidden", role:"menu" }, [
+    el("button", { role:"menuitem", "data-exp":"pdf" }, ["PDF", el("small", { text:"Datei herunterladen" })]),
+    el("button", { role:"menuitem", "data-exp":"csv" }, ["CSV", el("small", { text:"für ERP / Excel" })]),
+    el("button", { role:"menuitem", "data-exp":"xlsx" }, ["Excel", el("small", { text:".xlsx" })]),
+    el("hr"),
+    el("button", { role:"menuitem", "data-exp":"druck" }, ["Drucken", el("small", { text:"sofort" })])
+  ]);
+  wrap.appendChild(menu);
+  function zu(){ menu.classList.add("hidden"); b.setAttribute("aria-expanded", "false"); }
+  b.addEventListener("click", function(e){
+    e.stopPropagation(); var auf = menu.classList.contains("hidden");
+    document.querySelectorAll(".exp-menu").forEach(function(m){ m.classList.add("hidden"); });
+    menu.classList.toggle("hidden", !auf); b.setAttribute("aria-expanded", auf ? "true" : "false");
+    if(auf){ menu.querySelector("button").focus(); pdfBereit(); }
+  });
+  menu.addEventListener("click", function(e){
+    var x = e.target.closest("button[data-exp]"); if(!x) return; zu();
+    var a = x.getAttribute("data-exp");
+    if(a === "pdf") exportPdf(b, titel); else if(a === "csv") exportCsv(b, titel); else if(a === "xlsx") exportXlsx(b, titel); else exportDrucken(titel);
+  });
+  menu.addEventListener("keydown", function(e){ if(e.key === "Escape"){ zu(); b.focus(); } });
+  document.addEventListener("click", function(e){ if(!wrap.contains(e.target)) zu(); });
+}
 
 start();
 })();
