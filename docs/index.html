@@ -11,7 +11,7 @@
 /* Layout: feste Kopfleiste mit Reitern, darunter eine Arbeitsfläche je Reiter */
 :root{
   --navy:#0d2c3e; --brand:#154889; --brand-soft:#e7eef7;
-  --zeile:#f3f6f8; --bg:#f4f6f8; --surface:#ffffff; --line:#d9e0e7; --ink:#14212b; --muted:#5f7482;
+  --sel:#d3e5fb; --sel-line:#6aa3e6; --sel-ink:#0d3b72; --zeile:#f3f6f8; --bg:#f4f6f8; --surface:#ffffff; --line:#d9e0e7; --ink:#14212b; --muted:#5f7482;
   --ok:#1d7a46; --ok-soft:#e3f3e9; --warn:#a3620a; --warn-soft:#fdf1dc; --bad:#b3261e; --bad-soft:#fbe7e5;
   --f-display:"Archivo Narrow", "Arial Narrow", Arial, sans-serif;
   --f-body:"Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -20,10 +20,10 @@
 /* Dunkel: automatisch nach Systemeinstellung, oder fest über den Schalter oben (data-theme) */
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="hell"]){ --bg:#0f171d; --surface:#162129; --line:#2f404c; --ink:#e6edf2; --muted:#9fb1bd;
-    --brand:#4a8ad8; --brand-soft:#1c2f45; --ok-soft:#163222; --warn-soft:#3a2a10; --bad-soft:#3b1a18; --zeile:#1b2831; color-scheme:dark; }
+    --brand:#4a8ad8; --brand-soft:#1c2f45; --ok-soft:#163222; --warn-soft:#3a2a10; --bad-soft:#3b1a18; --zeile:#1b2831; --sel:#1f3d5e; --sel-line:#4a8ad8; --sel-ink:#d7e8ff; color-scheme:dark; }
 }
 :root[data-theme="dunkel"]{ --bg:#0f171d; --surface:#162129; --line:#2f404c; --ink:#e6edf2; --muted:#9fb1bd;
-  --brand:#4a8ad8; --brand-soft:#1c2f45; --ok-soft:#163222; --warn-soft:#3a2a10; --bad-soft:#3b1a18; --zeile:#1b2831; color-scheme:dark; }
+  --brand:#4a8ad8; --brand-soft:#1c2f45; --ok-soft:#163222; --warn-soft:#3a2a10; --bad-soft:#3b1a18; --zeile:#1b2831; --sel:#1f3d5e; --sel-line:#4a8ad8; --sel-ink:#d7e8ff; color-scheme:dark; }
 :root[data-theme="hell"]{ color-scheme:light; }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -74,6 +74,10 @@ label.f input,label.f select,label.f textarea{text-transform:none;letter-spacing
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
 .stat .k{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
 .stat .v{font-family:var(--f-display);font-size:1.7rem;font-weight:700;color:var(--brand)}
+/* kompaktere Kennzahl-Kacheln */
+.stats .stat{padding:6px 12px}
+.stats .stat .k{font-size:.64rem}
+.stats .stat .v{font-size:1.2rem;line-height:1.25}
 
 /* Tabellen */
 .tw{overflow-x:auto}
@@ -129,9 +133,15 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
 .erp-ordner{font-size:.85rem;color:var(--muted)}
 .stat.click{cursor:pointer;transition:border-color .15s,background .15s}
 .stat.click:hover{border-color:var(--brand)}
-.stat.click[aria-pressed="true"]{outline:2px solid var(--brand)}
+.stat.click[aria-pressed="true"]{background:var(--sel);border-color:var(--sel-line);box-shadow:0 0 0 1px var(--sel-line)}
+.stat.click[aria-pressed="true"] .k{color:var(--sel-ink)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
-.seg button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.seg button[aria-pressed="true"]{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
+/* Ausgewählte Felder generell hellblau: gesetzte Filter, gewählte Einträge, Häkchen */
+.filters select.gewaehlt,.filters input.gewaehlt{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
+#aTagTable select.gewaehlt,#aTagTable input.gewaehlt{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
+#aTagTable td:has(input[type=checkbox]:checked){background:var(--sel)}
+tr.ausgewaehlt td{background:var(--sel)}
 .sa-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .sa-form .wide{grid-column:1/-1}
 .photo-del{position:relative}
@@ -1834,6 +1844,21 @@ function exportMenu(b){
     try{ localStorage.setItem("portal-farbschema", m); }catch(e){}
     toast("Farbschema: " + NAMEN[m].slice(2));
   });
+})();
+
+/* ---------- Ausgewählte Felder hellblau hinterlegen ---------- */
+(function(){
+  function standard(f){
+    if(f.tagName === "SELECT") return f.selectedIndex <= 0 || f.value === "" || (f.id === "aNur" && f.value === "alle");
+    if(f.type === "date" || f.type === "month") return true;   // Datumsfelder haben immer einen Wert
+    return !String(f.value || "").trim();
+  }
+  function markieren(f){ if(f && f.matches && f.matches("select, input:not([type=checkbox]):not([type=button])")) f.classList.toggle("gewaehlt", !standard(f)); }
+  function alle(){ document.querySelectorAll(".filters select, .filters input, #aTagTable select, #aTagTable input").forEach(markieren); }
+  document.addEventListener("input", function(e){ markieren(e.target); }, true);
+  document.addEventListener("change", function(e){ markieren(e.target); }, true);
+  new MutationObserver(function(){ clearTimeout(alle._t); alle._t = setTimeout(alle, 50); }).observe(document.body, { childList:true, subtree:true });
+  alle();
 })();
 start();
 })();
