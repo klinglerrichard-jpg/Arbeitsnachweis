@@ -23,7 +23,7 @@
     <button type="button" id="saBannerCancel">Zuordnung aufheben</button>
   </div>
   <div class="korr-banner" id="korrBanner" hidden>
-    <b>Korrektur für das Büro</b>
+    <b id="korrTitel">Korrektur für das Büro</b>
     <span id="korrText"></span><br>
     <button type="button" id="korrCancel">Korrektur abbrechen und neues Formular</button>
   </div>
@@ -42,8 +42,9 @@
   <div class="sheet-backdrop" id="mySheet" hidden>
     <div class="sheet" role="dialog" aria-labelledby="myTitle">
       <div class="sheet-title" id="myTitle">Meine Nachweise</div>
-      <div class="sheet-sub" id="mySub">Die letzten 50 Nachweise</div>
-      <div class="my-list" id="myList"></div>
+      <div class="sheet-sub" id="mySub">Die letzten 100 Nachweise · gesendete bis 9:00 Uhr am Folgetag änderbar</div>
+      <input type="search" id="mySuche" class="my-suche" placeholder="Suchen: Kunde, Auftrag, Datum …" autocomplete="off">
+      <div class="my-tab" id="myList"></div>
       <button type="button" class="ghost-btn" id="myClose">Schließen</button>
     </div>
   </div>

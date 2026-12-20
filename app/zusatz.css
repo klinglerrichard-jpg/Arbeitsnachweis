@@ -56,3 +56,22 @@
   .ma-std{ font-family:"IBM Plex Mono", monospace; font-weight:600; padding:11px 12px; border:1.5px dashed var(--line); border-radius:10px; background:#f6f8fa; }
   .zeit-weg{ color:#b42318 !important; margin-top:6px; }
   .oeffnen-btn{ margin-top:4px; }
+  .my-suche{ width:100%; padding:10px 12px; border:1.5px solid var(--line); border-radius:10px; font:inherit; font-size:.95rem; background:#fff; }
+  .my-tab{ display:flex; flex-direction:column; max-height:62vh; overflow:auto; margin:4px 0 10px; border:1.5px solid var(--line); border-radius:12px; }
+  .my-z{ display:grid; grid-template-columns:62px 1fr auto 44px; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line); font-size:.88rem; }
+  .my-z:last-child{ border-bottom:0; }
+  .my-z:nth-child(even){ background:#f8fafb; }
+  .my-d{ font-variant-numeric:tabular-nums; color:var(--muted); font-size:.82rem; }
+  .my-t{ min-width:0; display:flex; flex-direction:column; }
+  .my-tt{ font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .my-nr{ font-size:.74rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .my-z .st{ font-size:.72rem; padding:2px 7px; white-space:nowrap; }
+  .my-pdf{ border:1.5px solid var(--line); background:#fff; border-radius:8px; font-size:.72rem; font-weight:700; padding:5px 0; width:44px; color:var(--brand); cursor:pointer; }
+  .my-pdf:disabled{ opacity:.5; }
+  .my-pdf-leer{ width:44px; }
+  .my-ex{ grid-column:2 / -1; display:flex; flex-direction:column; gap:5px; }
+  .my-ex .bem{ font-size:.8rem; padding:5px 8px; }
+  .my-btn{ align-self:flex-start; border:1.5px solid var(--brand); color:var(--brand); background:#fff; border-radius:8px; padding:5px 10px; font-size:.8rem; font-weight:600; cursor:pointer; }
+  .my-btn.rot{ border-color:#b42318; color:#b42318; }
+  .my-leer{ padding:14px; color:var(--muted); text-align:center; }
+  #mySub{ word-break:normal; }

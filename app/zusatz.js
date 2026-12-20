@@ -30,6 +30,7 @@
       leistung: [val("leistung").trim(), val("beschreibung").trim() ? "Leistungsbeschreibung Regie: " + val("beschreibung").trim() : ""].filter(Boolean).join("\n\n"),
       unterschrift_name: val("sigName").trim(),
       zeiten: [], regie: [], werkstatt: [], abwesenheiten: [], fotos: [], daten: null, serviceauftrag_id: null };
+    try{ var kk = JSON.parse(lsGet(KORR_KEY) || "null"); if(kk && kk.art === "nachtrag") d.nachtrag = true; }catch(e){}
     var sa = aktSa();
     if(sa){ d.serviceauftrag_id = sa.id; if(sa.kunde) d.auftraggeber = sa.kunde; if(sa.nummer) d.auftragsnummer = sa.nummer; }
     ZEIT_ROWS.forEach(function(pos, i){
@@ -103,33 +104,42 @@
   function ausgangSenden(){
     if(sendetGerade || !sbc || !account.user) return Promise.resolve({ gesendet:0, offen:0 });
     sendetGerade = true;
-    var uid = account.user.id, gesendet = 0, offen = 0, fehler = "";
+    var uid = account.user.id, gesendet = 0, offen = 0, abgelehnt = 0, fehler = "";
     return obAll().then(function(list){
       var kette = Promise.resolve();
       list.forEach(function(item){
         kette = kette.then(function(){
           if(item.uid && item.uid !== uid){ offen++; return; }
           return einenSenden(uid, item).then(function(){ gesendet++; return obDel(item.client_id); },
-            function(err){ offen++; fehler = (err && err.message) || String(err); });
+            function(err){
+              var m = (err && err.message) || String(err);
+              if(/Änderungszeit abgelaufen|kann nur von der Verwaltung/.test(m)){ abgelehnt++; fehler = m; return obDel(item.client_id); }
+              offen++; fehler = m;
+            });
         });
       });
       return kette;
     }).then(function(){
       sendetGerade = false; zeigeAusgang();
-      return { gesendet:gesendet, offen:offen, fehler:fehler };
+      if(abgelehnt) toast("Änderung nicht übernommen: Die Zeit zum Ändern ist abgelaufen – bitte das Büro kontaktieren.", true);
+      return { gesendet:gesendet, offen:offen, abgelehnt:abgelehnt, fehler:fehler };
     }, function(err){ sendetGerade = false; zeigeAusgang(); return { gesendet:gesendet, offen:offen, fehler:String(err) }; });
   }
   function hochladen(pfad, blob, typ){
     return sbc.storage.from("nachweise").upload(pfad, blob, { contentType:typ, upsert:true }).then(function(r){ if(r.error) throw r.error; return pfad; });
   }
   function einenSenden(uid, item){
-    var basis = uid + "/" + item.client_id + "/", p = item.payload, schritte = Promise.resolve();
+    var p = item.payload, basis = uid + "/" + item.client_id + "/" + (p.nachtrag ? "v" + (item.version || Date.now()) + "/" : ""), schritte = Promise.resolve();
     if(item.pdf){ schritte = schritte.then(function(){ return hochladen(basis + "nachweis.pdf", item.pdf, "application/pdf"); }).then(function(x){ p.pdf_pfad = x; }); }
     p.fotos = [];
     (item.fotos || []).forEach(function(blob, i){
       schritte = schritte.then(function(){ return hochladen(basis + "foto_" + (i + 1) + ".jpg", blob, blob.type || "image/jpeg"); }).then(function(x){ p.fotos.push(x); });
     });
-    return schritte.then(function(){ return sbc.rpc("nachweis_einreichen", { p:p }); }).then(function(r){ if(r.error) throw r.error; return r.data; });
+    return schritte.then(function(){ return sbc.rpc("nachweis_einreichen", { p:p }); }).then(function(r){
+      if(r.error) throw r.error;
+      if(p.nachtrag && r.data && r.data.bereits_vorhanden) throw new Error("Änderungszeit abgelaufen oder Änderung im Büro noch nicht freigeschaltet – bitte das Büro kontaktieren.");
+      return r.data;
+    });
   }
 
   /* ---------- „An Büro senden“ im PDF-Fenster ---------- */
@@ -163,7 +173,7 @@
       return;
     }
     sendBtn.disabled = true; ergebnis("Wird gesendet …", "wait");
-    var item = { client_id:d.client_id, uid:account.user.id, erstellt:new Date().toISOString(), payload:d, pdf:pdfState.blob,
+    var item = { client_id:d.client_id, uid:account.user.id, erstellt:new Date().toISOString(), version:Date.now(), payload:d, pdf:pdfState.blob,
                  fotos: (lsGet(KORR_KEY) && !photos.length) ? [] : photos.map(function(ph){ return dataUrlZuBlob(ph.data); }) };
     obPut(item).then(function(){
       lsSet(SENT_KEY, d.client_id);
@@ -171,6 +181,7 @@
     }).then(function(r){
       sendBtn.disabled = false; neuBtn.hidden = false;
       parkLoeschen(parkSchluessel());
+      if(r.abgelehnt){ ergebnis("Nicht übernommen: " + r.fehler, "err"); lsSet(KORR_KEY, null); zeigeKorrektur(); return; }
       if(r.offen === 0){ ergebnis("Gesendet. Der Nachweis ist jetzt im Büro.", ""); lsSet(KORR_KEY, null); zeigeKorrektur(); korrekturZahl(); toast("Nachweis ans Büro gesendet"); }
       else if(!navigator.onLine || /fetch|network|Failed|Load failed/i.test(r.fehler || "")){ ergebnis("Kein Netz. Der Nachweis ist gespeichert und wird automatisch gesendet, sobald wieder Empfang da ist.", "wait"); }
       else { ergebnis("Senden hat nicht geklappt: " + r.fehler + " – der Nachweis bleibt gespeichert und wird später erneut versucht.", "err"); }
@@ -193,10 +204,17 @@
   function zeigeKorrektur(){
     var k = null; try{ k = JSON.parse(lsGet(KORR_KEY) || "null"); }catch(e){}
     document.getElementById("korrBanner").hidden = !k;
-    if(k) document.getElementById("korrText").textContent = "Nachweis vom " + fmtD(k.datum) + ": " + (k.bemerkung || "bitte prüfen") + " – nach dem Ändern PDF erstellen und erneut „An Büro senden“.";
+    if(!k) return;
+    var nach = k.art === "nachtrag";
+    document.getElementById("korrTitel").textContent = nach ? "Gesendeten Nachweis ändern" : "Korrektur für das Büro";
+    document.getElementById("korrText").textContent = nach
+      ? "Nachweis vom " + fmtD(k.datum) + " – änderbar bis " + fmtBis(k.bis) + ". Nach dem Ändern PDF erstellen und erneut „An Büro senden“."
+      : "Nachweis vom " + fmtD(k.datum) + ": " + (k.bemerkung || "bitte prüfen") + " – nach dem Ändern PDF erstellen und erneut „An Büro senden“.";
+    document.getElementById("korrCancel").textContent = nach ? "Änderung abbrechen und neues Formular" : "Korrektur abbrechen und neues Formular";
   }
   document.getElementById("korrCancel").addEventListener("click", function(){ formularZuruecksetzen(); });
-  function korrekturLaden(n){
+  function korrekturLaden(n, art){
+    n.art = art || "korrektur";
     var key = "korr:" + n.client_id;
     if(parkSchluessel() === key){ document.getElementById("mySheet").hidden = true; showScreen("auftrag"); toast("Diese Korrektur ist bereits offen"); return; }
     parken().then(function(){ return parkDo("readonly", function(st){ return st.get(key); }).catch(function(){ return null; }); }).then(function(snap){
@@ -209,11 +227,11 @@
     if(n.daten){ lsSet(STORAGE_KEY, JSON.stringify(n.daten)); restoreDraft(); }
     Object.keys(CAL_KEYS).forEach(renderCal); recalcAll();
     lsSet(CLIENT_KEY, n.client_id); lsSet(SENT_KEY, null);
-    lsSet(KORR_KEY, JSON.stringify({ datum:n.datum, bemerkung:n.bemerkung_verwaltung || "" }));
+    lsSet(KORR_KEY, JSON.stringify(n.art === "nachtrag" ? { art:"nachtrag", datum:n.datum, bis:bearbeitbarBis(n).toISOString() } : { art:"korrektur", datum:n.datum, bemerkung:n.bemerkung_verwaltung || "" }));
     if(n.serviceauftrag_id) lsSet(SA_KEY, JSON.stringify({ id:n.serviceauftrag_id, nummer:n.auftragsnummer || "", kunde:n.auftraggeber || "", adresse:"" }));
     zeigeKorrektur(); zeigeAuftrag(); showScreen("auftrag");
     document.getElementById("mySheet").hidden = true;
-    toast("Nachweis zum Korrigieren geladen");
+    toast(n.art === "nachtrag" ? "Nachweis zum Ändern geladen" : "Nachweis zum Korrigieren geladen");
     fotosZurueckholen(n.id);
   }
   /* Fotos eines Nachweises vom Server zurück ins Formular holen (bei Korrektur) */
@@ -396,37 +414,71 @@
     (extra || []).forEach(function(x){ it.appendChild(x); });
     return it;
   }
+  function bearbeitbarBis(n){ var d = new Date(n.created_at); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 9, 0, 0); }
+  function fmtBis(iso){ var d = new Date(iso); return d.toLocaleDateString("de-AT", { weekday:"short", day:"2-digit", month:"2-digit" }) + " 9:00 Uhr"; }
+  function nachtragMoeglich(n){ return n.status === "eingereicht" && !n.bearbeitet_am && n.created_at && Date.now() < bearbeitbarBis(n).getTime(); }
+  var meineDaten = [];
+  function meineZeigen(){
+    var list = document.getElementById("myList"), q = (document.getElementById("mySuche").value || "").trim().toLowerCase();
+    list.textContent = "";
+    var zeilen = meineDaten.filter(function(x){ return !q || x.such.indexOf(q) >= 0; });
+    if(!zeilen.length){ var e = document.createElement("div"); e.className = "my-leer"; e.textContent = meineDaten.length ? "Nichts gefunden." : "Noch keine Nachweise gesendet."; list.appendChild(e); return; }
+    zeilen.forEach(function(x){ list.appendChild(x.el); });
+  }
+  document.getElementById("mySuche").addEventListener("input", meineZeigen);
+  function meineZeile(o){
+    // o: { datum, titel, nr, status, statusText, pdf (fn), extra: [] }
+    var z = document.createElement("div"); z.className = "my-z";
+    var d = document.createElement("span"); d.className = "my-d"; d.textContent = fmtD(o.datum).slice(0, 6) + String(o.datum || "").slice(2, 4);
+    var t = document.createElement("span"); t.className = "my-t";
+    var tt = document.createElement("span"); tt.className = "my-tt"; tt.textContent = o.titel || "(ohne Auftraggeber)"; t.appendChild(tt);
+    if(o.nr){ var nr = document.createElement("span"); nr.className = "my-nr"; nr.textContent = o.nr; t.appendChild(nr); }
+    var s = document.createElement("span"); s.className = "st " + o.status; s.textContent = o.statusText;
+    z.appendChild(d); z.appendChild(t); z.appendChild(s);
+    if(o.pdf) z.appendChild(o.pdf); else { var leer = document.createElement("span"); leer.className = "my-pdf-leer"; z.appendChild(leer); }
+    if(o.extra && o.extra.length){ var ex = document.createElement("div"); ex.className = "my-ex"; o.extra.forEach(function(x){ ex.appendChild(x); }); z.appendChild(ex); }
+    return z;
+  }
+  function kleinKnopf(text, art, fn){
+    var b = document.createElement("button"); b.type = "button"; b.className = "my-btn " + (art || ""); b.textContent = text;
+    b.addEventListener("click", fn);  // ein angefangenes Formular wird dabei automatisch zwischengespeichert
+    return b;
+  }
   document.getElementById("myListBtn").addEventListener("click", function(){
     var list = document.getElementById("myList"); list.textContent = "Lädt …";
+    document.getElementById("mySuche").value = "";
     document.getElementById("mySheet").hidden = false;
-    Promise.all([obAll(), sbc.from("nachweise").select("id,client_id,datum,auftraggeber,auftragsnummer,serviceauftrag_id,status,bemerkung_verwaltung,daten,pdf_pfad").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).limit(50)])
+    Promise.all([obAll(), sbc.from("nachweise").select("id,client_id,datum,auftraggeber,auftragsnummer,serviceauftrag_id,status,bemerkung_verwaltung,daten,pdf_pfad,created_at,bearbeitet_am").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(100)])
       .then(function(res){
-        list.textContent = "";
-        res[0].forEach(function(o){ list.appendChild(eintrag(o.payload.auftraggeber, o.payload.datum, "wartet", "Wartet auf Netz", o.pdf ? [oeffnenKnopf(function(){ return Promise.resolve(o.pdf); }, o.payload.datum)] : [])); });
-        if(res[1].error){ var e = document.createElement("div"); e.className = "send-result err"; e.textContent = "Liste nicht erreichbar – kein Netz?"; list.appendChild(e); return; }
+        meineDaten = [];
+        res[0].forEach(function(o){
+          var p = o.payload;
+          meineDaten.push({ such:[p.auftraggeber, p.auftragsnummer, fmtD(p.datum)].join(" ").toLowerCase(),
+            el: meineZeile({ datum:p.datum, titel:p.auftraggeber, nr:p.auftragsnummer, status:"wartet", statusText:"Wartet auf Netz",
+                             pdf: o.pdf ? oeffnenKnopf(function(){ return Promise.resolve(o.pdf); }, p.datum) : null }) });
+        });
+        if(res[1].error){ list.textContent = ""; var e = document.createElement("div"); e.className = "send-result err"; e.textContent = "Liste nicht erreichbar – kein Netz?"; list.appendChild(e); return; }
         (res[1].data || []).forEach(function(n){
           var extra = [];
-          if(n.pdf_pfad) extra.push(oeffnenKnopf(function(){
-            return sbc.storage.from("nachweise").download(n.pdf_pfad).then(function(x){ if(x.error || !x.data) throw x.error || new Error("leer"); return x.data; });
-          }, n.datum));
           if(n.status === "korrektur"){
             if(n.bemerkung_verwaltung){ var b = document.createElement("div"); b.className = "bem"; b.textContent = "Büro: " + n.bemerkung_verwaltung; extra.push(b); }
-            var k = document.createElement("button"); k.type = "button"; k.className = "secondary-btn"; k.textContent = "Zum Korrigieren laden";
-            k.addEventListener("click", function(){
-              if(k.getAttribute("data-armed") !== "1"){ k.setAttribute("data-armed","1"); k.textContent = "Aktuelles Formular wird ersetzt – nochmals tippen"; return; }
-              korrekturLaden(n);
-            });
-            extra.push(k);
+            extra.push(kleinKnopf("Korrigieren", "rot", function(){ korrekturLaden(n, "korrektur"); }));
+          } else if(nachtragMoeglich(n)){
+            extra.push(kleinKnopf("Ändern – bis " + fmtBis(bearbeitbarBis(n)), "", function(){ korrekturLaden(n, "nachtrag"); }));
           }
-          list.appendChild(eintrag(n.auftraggeber, n.datum, n.status, STATUS[n.status] || n.status, extra));
+          var pdf = n.pdf_pfad ? oeffnenKnopf(function(){
+            return sbc.storage.from("nachweise").download(n.pdf_pfad).then(function(x){ if(x.error || !x.data) throw x.error || new Error("leer"); return x.data; });
+          }, n.datum) : null;
+          meineDaten.push({ such:[n.auftraggeber, n.auftragsnummer, fmtD(n.datum), STATUS[n.status]].join(" ").toLowerCase(),
+            el: meineZeile({ datum:n.datum, titel:n.auftraggeber, nr:n.auftragsnummer, status:n.status, statusText:STATUS[n.status] || n.status, pdf:pdf, extra:extra }) });
         });
-        if(!list.children.length){ list.textContent = "Noch keine Nachweise gesendet."; }
+        meineZeigen();
       });
   });
   function oeffnenKnopf(holen, datum){
-    var b = document.createElement("button"); b.type = "button"; b.className = "secondary-btn oeffnen-btn"; b.textContent = "Öffnen (PDF)";
+    var b = document.createElement("button"); b.type = "button"; b.className = "my-pdf"; b.textContent = "PDF"; b.title = "PDF öffnen"; b.setAttribute("aria-label", "PDF öffnen");
     b.addEventListener("click", function(){
-      b.disabled = true; b.textContent = "Lädt …";
+      b.disabled = true; b.textContent = "…";
       holen().then(function(blob){
         var name = "Arbeitsnachweis_" + String(datum || "").slice(0, 10) + ".pdf";
         if(AND && AND.handlePdf){
@@ -440,8 +492,8 @@
         var url = URL.createObjectURL(blob.type === "application/pdf" ? blob : new Blob([blob], { type:"application/pdf" }));
         var w = window.open(url, "_blank"); if(!w){ var a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
         setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
-      }).then(function(){ b.disabled = false; b.textContent = "Öffnen (PDF)"; }, function(){
-        b.disabled = false; b.textContent = "Öffnen (PDF)"; toast("PDF konnte nicht geöffnet werden – kein Netz?", true);
+      }).then(function(){ b.disabled = false; b.textContent = "PDF"; }, function(){
+        b.disabled = false; b.textContent = "PDF"; toast("PDF konnte nicht geöffnet werden – kein Netz?", true);
       });
     });
     return b;

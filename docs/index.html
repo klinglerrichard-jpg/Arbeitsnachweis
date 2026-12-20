@@ -542,6 +542,7 @@ function renderDetail(){
   var p = el("div", { cls:"panel pad" });
   w.append(head, p);
   if(n.korrigiert_am) p.appendChild(el("div", { cls:"note korr" }, [el("b", { text:"Korrigiert eingereicht: " }), new Date(n.korrigiert_am).toLocaleString("de-AT") + (n.bemerkung_verwaltung ? " · Ihre Rückmeldung war: „" + n.bemerkung_verwaltung + "“" : "")]));
+  if(n.nachgetragen_am) p.appendChild(el("div", { cls:"note korr" }, [el("b", { text:"Vom Monteur nachträglich geändert: " }), new Date(n.nachgetragen_am).toLocaleString("de-AT") + " – Unterschiede siehe „Was wurde geändert“"]));
   if(n.bearbeitet_am) p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" }, [el("b", { text:"Vom Büro bearbeitet: " }), new Date(n.bearbeitet_am).toLocaleString("de-AT") + " von " + profName(n.bearbeitet_von)]));
   if(n.status === "korrektur" && n.bemerkung_verwaltung) p.appendChild(el("div", { cls:"note" }, [el("b", { text:"Rückmeldung an den Monteur: " }), n.bemerkung_verwaltung]));
   var kv = [["Serviceauftrag", n.serviceauftraege ? n.serviceauftraege.nummer + " · " + n.serviceauftraege.kunde : "–"], ["Monteur", profName(n.erstellt_von)], ["Auftraggeber", n.auftraggeber], ["Baustelle", n.baustelle], ["Auftragsnummer", n.auftragsnummer],
@@ -1208,7 +1209,7 @@ function fassungenAnzeigen(p, n, fassungen){
   if(!fassungen || !fassungen.length) return;
   var box = el("div", { cls:"sec diff-box" });
   var sel = el("select", { "aria-label":"Fassung zum Vergleichen" }, fassungen.map(function(f, i){
-    return el("option", { value:String(i), text:"Stand vor " + (f.anlass === "buero" ? "der Bearbeitung durch das Büro" : "der Korrektur durch den Monteur") + " (" + new Date(f.erstellt_am).toLocaleString("de-AT") + ")" });
+    return el("option", { value:String(i), text:"Stand vor " + (f.anlass === "buero" ? "der Bearbeitung durch das Büro" : f.anlass === "nachtrag" ? "der Änderung durch den Monteur" : "der Korrektur durch den Monteur") + " (" + new Date(f.erstellt_am).toLocaleString("de-AT") + ")" });
   }));
   var tabelle = el("div");
   function zeigen(){
@@ -1305,13 +1306,14 @@ function aktivGesehen(){ try{ return localStorage.getItem(aktivKey()) || ""; }ca
 function aktivLaden(){
   if(!can("verwaltung")) return;
   var seit = new Date(Date.now() - 30 * 864e5).toISOString();
-  sb.from("nachweise").select("id,datum,auftraggeber,erstellt_von,status,created_at,korrigiert_am")
-    .or("created_at.gte." + seit + ",korrigiert_am.gte." + seit).order("created_at", { ascending:false }).limit(300).then(function(r){
+  sb.from("nachweise").select("id,datum,auftraggeber,erstellt_von,status,created_at,korrigiert_am,nachgetragen_am")
+    .or("created_at.gte." + seit + ",korrigiert_am.gte." + seit + ",nachgetragen_am.gte." + seit).order("created_at", { ascending:false }).limit(300).then(function(r){
     if(r.error) return;
     var ev = [];
     (r.data || []).forEach(function(n){
       if(n.korrigiert_am && n.korrigiert_am >= seit) ev.push({ art:"korrigiert", zeit:n.korrigiert_am, n:n });
       if(n.created_at >= seit) ev.push({ art:"neu", zeit:n.created_at, n:n });
+      if(n.nachgetragen_am && n.nachgetragen_am >= seit) ev.push({ art:"geaendert", zeit:n.nachgetragen_am, n:n });
     });
     aktivEvents = ev.sort(function(a, b){ return a.zeit < b.zeit ? 1 : -1; }).slice(0, 60);
     aktivBadge();
@@ -1321,20 +1323,20 @@ function aktivLaden(){
 function aktivBadge(){
   var g = aktivGesehen();
   var offen = aktivEvents.filter(function(e){ return e.art === "korrigiert" && e.n.status === "eingereicht" && e.zeit > g; }).length;
-  var neu = aktivEvents.filter(function(e){ return e.art === "neu" && e.zeit > g; }).length;
+  var neu = aktivEvents.filter(function(e){ return (e.art === "neu" || e.art === "geaendert") && e.zeit > g; }).length;
   var b = $("aktivBtn"); b.replaceChildren("Aktivitäten");
   if(offen) b.appendChild(el("span", { cls:"badge rot", text:String(offen), title:offen + " korrigiert zurückgekommen" }));
-  if(neu) b.appendChild(el("span", { cls:"badge", text:String(neu), title:neu + " neu eingereicht" }));
+  if(neu) b.appendChild(el("span", { cls:"badge", text:String(neu), title:neu + " neu eingereicht oder vom Monteur geändert" }));
 }
 function aktivRender(){
   var g = aktivGesehen(), list = $("aktivList"); list.replaceChildren();
   if(!aktivEvents.length){ list.appendChild(el("div", { cls:"empty", text:"In den letzten 30 Tagen keine Aktivitäten." })); return; }
   aktivEvents.forEach(function(e){
     var n = e.n, wer = profName(n.erstellt_von);
-    var text = e.art === "korrigiert" ? wer + " hat den Nachweis korrigiert zurückgeschickt" : wer + " hat einen Nachweis eingereicht";
+    var text = e.art === "korrigiert" ? wer + " hat den Nachweis korrigiert zurückgeschickt" : e.art === "geaendert" ? wer + " hat den Nachweis nachträglich geändert" : wer + " hat einen Nachweis eingereicht";
     list.appendChild(el("div", { cls:"aktiv-item" + (e.zeit > g ? " ungelesen" : "") + (e.art === "korrigiert" ? " korr" : ""), tabindex:"0",
       onclick:function(){ $("aktivPanel").classList.add("hidden"); openDetail(n.id); }, onkeydown:function(ev){ if(ev.key === "Enter"){ $("aktivPanel").classList.add("hidden"); openDetail(n.id); } } }, [
-      el("span", { cls:"aktiv-icon", text: e.art === "korrigiert" ? "↺" : "＋", "aria-hidden":"true" }),
+      el("span", { cls:"aktiv-icon", text: e.art === "korrigiert" ? "↺" : e.art === "geaendert" ? "✎" : "＋", "aria-hidden":"true" }),
       el("div", { cls:"aktiv-txt" }, [el("b", { text:text }), el("span", { text:"Nachweis vom " + fmtDate(n.datum) + (n.auftraggeber ? " · " + n.auftraggeber : "") })]),
       el("span", { cls:"aktiv-zeit num", text:new Date(e.zeit).toLocaleString("de-AT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) }),
       el("span", null, [npill(n)])
