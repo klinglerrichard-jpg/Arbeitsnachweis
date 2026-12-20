@@ -86,6 +86,30 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .pill.eingereicht{background:var(--warn-soft);color:var(--warn)}
 .pill.korrektur{background:var(--bad-soft);color:var(--bad)}
 .pill.freigegeben{background:var(--ok-soft);color:var(--ok)}
+th.sortierbar{cursor:pointer;user-select:none}
+th.sortierbar:hover{color:var(--brand)}
+th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
+.aktiv-btn{position:relative;gap:6px}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--brand);color:#fff;font-size:.72rem;font-weight:700}
+.badge.rot{background:var(--bad)}
+.aktiv-panel{margin-bottom:14px}
+.aktiv-kopf{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.aktiv-kopf .sp{flex:1}
+.aktiv-list{display:flex;flex-direction:column;gap:4px;max-height:420px;overflow:auto}
+.aktiv-item{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 10px;border-radius:6px;border:1px solid var(--line);cursor:pointer}
+.aktiv-item:hover{background:var(--brand-soft)}
+.aktiv-item.ungelesen{border-left:4px solid var(--brand)}
+.aktiv-item.korr.ungelesen{border-left-color:var(--bad)}
+.aktiv-icon{font-size:1.1rem;color:var(--muted);text-align:center}
+.aktiv-item.korr .aktiv-icon{color:var(--bad)}
+.aktiv-txt{display:flex;flex-direction:column;min-width:0}
+.aktiv-txt span{color:var(--muted);font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aktiv-zeit{color:var(--muted);font-size:.85rem;white-space:nowrap}
+@media (max-width:560px){ .aktiv-item{grid-template-columns:24px minmax(0,1fr)} .aktiv-zeit,.aktiv-item>span:last-child{grid-column:2} }
+.pill.korrigiert{background:var(--brand-soft);color:var(--brand);border:1px solid var(--brand)}
+.diff-alt{color:var(--bad);text-decoration:line-through;text-decoration-thickness:1px}
+.diff-neu{color:var(--ok);font-weight:600}
+.note.korr{border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)}
 .pill.inaktiv{background:var(--bad-soft);color:var(--bad)}
 .pill.aktiv{background:var(--ok-soft);color:var(--ok)}
 .pill.offen{background:var(--warn-soft);color:var(--warn)}
@@ -204,9 +228,15 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
     <!-- NACHWEISE -->
     <section data-pane="nachweise">
       <div id="listWrap">
-        <div class="head"><h1>Arbeitsnachweise</h1><span class="sp"></span>
+        <div class="head"><h1>Arbeitsnachweise</h1>
+          <button class="btn aktiv-btn no-print" id="aktivBtn" aria-controls="aktivPanel">Aktivitäten</button>
+          <span class="sp"></span>
           <button class="btn" id="reloadBtn">Aktualisieren</button>
           <button class="btn print" data-print="Arbeitsnachweise">Drucken</button>
+        </div>
+        <div class="panel pad no-print hidden aktiv-panel" id="aktivPanel" role="region" aria-label="Aktivitäten">
+          <div class="aktiv-kopf"><h3>Aktivitäten der letzten 30 Tage</h3><span class="sp"></span><button class="btn" id="aktivClose">Schließen</button></div>
+          <div id="aktivList" class="aktiv-list"></div>
         </div>
         <div class="stats" id="listStats"></div>
         <div class="panel">
@@ -214,11 +244,11 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
             <label class="f">Von<input type="date" id="fVon"></label>
             <label class="f">Bis<input type="date" id="fBis"></label>
             <label class="f" id="fMaWrap">Monteur<select id="fMa"><option value="">Alle</option></select></label>
-            <label class="f">Status<select id="fStatus"><option value="">Alle</option><option value="eingereicht">Offen</option><option value="korrektur">Zur Korrektur</option><option value="freigegeben">Freigegeben</option></select></label>
+            <label class="f">Status<select id="fStatus"><option value="">Alle</option><option value="eingereicht">Offen</option><option value="korrigiert">Korrigiert zurück</option><option value="korrektur">Zur Korrektur</option><option value="freigegeben">Freigegeben</option></select></label>
             <label class="f">Suche<input type="search" id="fText" placeholder="Kunde, Baustelle, Auftrag"></label>
           </div>
           <div class="tw"><table>
-            <thead><tr><th>Datum</th><th>Monteur</th><th>Auftraggeber</th><th>Baustelle / Auftrag</th><th class="r">Regiestd.</th><th class="r">Arbeitszeit</th><th>Status</th></tr></thead>
+            <thead id="listHead"><tr><th data-sort="datum">Datum</th><th data-sort="monteur">Monteur</th><th data-sort="auftraggeber">Auftraggeber</th><th data-sort="baustelle">Baustelle / Auftrag</th><th class="r" data-sort="regie">Regiestd.</th><th class="r" data-sort="zeit">Arbeitszeit</th><th data-sort="status">Status</th></tr></thead>
             <tbody id="listBody"></tbody>
           </table></div>
         </div>
@@ -253,7 +283,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
             <label class="f">Suche<input type="search" id="saFText" placeholder="Kunde, Adresse, Nummer"></label>
           </div>
           <div class="tw"><table>
-            <thead><tr><th>Nummer</th><th>Termin</th><th>Kunde</th><th>Adresse</th><th>Monteur</th><th class="r">Nachweise</th><th>Status</th></tr></thead>
+            <thead id="saHead"><tr><th data-sort="nummer">Nummer</th><th data-sort="termin">Termin</th><th data-sort="kunde">Kunde</th><th data-sort="adresse">Adresse</th><th data-sort="monteur">Monteur</th><th class="r" data-sort="nachweise">Nachweise</th><th data-sort="status">Status</th></tr></thead>
             <tbody id="saBody"></tbody>
           </table></div>
         </div>
@@ -396,6 +426,7 @@ function start(){
       var sel = $("fMa"); sel.length = 1;
       profiles.forEach(function(p){ sel.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
       initFilters();
+      sortKoepfe("listHead", "list", renderList); sortKoepfe("saHead", "sa", renderSaRows); aktivInit();
       show(location.hash.replace("#","") || "nachweise");
     });
   });
@@ -429,13 +460,14 @@ function initFilters(){
   $("reloadBtn").addEventListener("click", loadList);
   ["aMonat","aNur"].forEach(function(id){ $(id).addEventListener("change", loadAuswertung); });
 }
-var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,regiestunden(stunden),zeiten(stunden)";
+var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,korrigiert_am,regiestunden(stunden),zeiten(stunden)";
 function loadList(){
   var q = sb.from("nachweise").select(SELECT_LIST).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(500);
   if($("fVon").value) q = q.gte("datum", $("fVon").value);
   if($("fBis").value) q = q.lte("datum", $("fBis").value);
   if($("fMa").value) q = q.eq("erstellt_von", $("fMa").value);
-  if($("fStatus").value) q = q.eq("status", $("fStatus").value);
+  if($("fStatus").value === "korrigiert") q = q.eq("status", "eingereicht").not("korrigiert_am", "is", null);
+  else if($("fStatus").value) q = q.eq("status", $("fStatus").value);
   var t = $("fText").value.trim().replace(/[,()%]/g, " ").trim();
   if(t) q = q.or("auftraggeber.ilike.%"+t+"%,baustelle.ilike.%"+t+"%,auftragsnummer.ilike.%"+t+"%");
   var body = $("listBody");
@@ -446,30 +478,22 @@ function loadList(){
     var st = $("listStats"); st.replaceChildren();
     [["Nachweise", rows.length], ["Offen", rows.filter(function(x){return x.status==="eingereicht";}).length],
      ["Zur Korrektur", rows.filter(function(x){return x.status==="korrektur";}).length],
+     ["Korrigiert zurück", rows.filter(function(x){return x.status==="eingereicht" && x.korrigiert_am;}).length],
      ["Regiestunden", fmtH(sum(rows, function(x){ return sum(x.regiestunden, function(y){ return y.stunden; }); }))]]
       .forEach(function(s){ st.appendChild(el("div", { cls:"stat" }, [el("div",{cls:"k",text:s[0]}), el("div",{cls:"v num",text:String(s[1])})])); });
-    body.replaceChildren();
-    if(!rows.length){ body.appendChild(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Keine Nachweise für diese Auswahl." })])); return; }
-    rows.forEach(function(n){
-      var tr = el("tr", { cls:"click", tabindex:"0", onclick:function(){ openDetail(n.id); }, onkeydown:function(e){ if(e.key === "Enter") openDetail(n.id); } }, [
-        el("td", { cls:"num", text: fmtDate(n.datum) }),
-        el("td", { text: profName(n.erstellt_von) }),
-        el("td", { text: n.auftraggeber || "" }),
-        el("td", { text: [n.baustelle, n.auftragsnummer].filter(Boolean).join(" · ") }),
-        el("td", { cls:"r num", text: fmtH(sum(n.regiestunden, function(y){ return y.stunden; })) }),
-        el("td", { cls:"r num", text: fmtH(sum(n.zeiten, function(y){ return y.stunden; })) }),
-        el("td", null, [pill(n.status)])
-      ]);
-      body.appendChild(tr);
-    });
+    listRows = rows; renderList();
   });
+  aktivLaden();
 }
 
 function closeDetail(){ $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
 function openDetail(id){
   sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*), serviceauftraege(id,nummer,kunde)").eq("id", id).single().then(function(r){
     if(r.error){ toast(r.error.message, true); return; }
-    current = r.data; renderDetail(); window.scrollTo(0, 0);
+    current = r.data;
+    sb.from("nachweis_fassungen").select("id,anlass,inhalt,erstellt_am,erstellt_von").eq("nachweis_id", id).order("erstellt_am", { ascending:false }).then(function(f){
+      current._fassungen = f.error ? [] : (f.data || []); renderDetail(); window.scrollTo(0, 0);
+    });
   });
 }
 function smallTable(head, rows, numericCols){
@@ -485,19 +509,21 @@ function renderDetail(){
   $("listWrap").classList.add("hidden"); w.classList.remove("hidden"); w.replaceChildren();
   var head = el("div", { cls:"head" }, [
     el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeDetail(); } }),
-    el("h1", { text:"Arbeitsnachweis vom " + fmtDate(n.datum) }), pill(n.status), el("span", { cls:"sp" }),
+    el("h1", { text:"Arbeitsnachweis vom " + fmtDate(n.datum) }), npill(n), el("span", { cls:"sp" }),
     can("verwaltung") ? el("button", { cls:"btn primary no-print", text:"Bearbeiten", onclick:function(){ renderEdit(); } }) : null,
     n.pdf_pfad ? el("button", { cls:"btn", text: n.bearbeitet_am ? "PDF (Stand beim Einreichen)" : "PDF öffnen", onclick:function(){ openFile(n.pdf_pfad); } }) : null,
     el("button", { cls:"btn print", text:"Drucken", onclick:function(){ $("printTitle").textContent = "Arbeitsnachweis · gedruckt am " + fmtDate(iso(new Date())); window.print(); } })
   ]);
   var p = el("div", { cls:"panel pad" });
   w.append(head, p);
+  if(n.korrigiert_am) p.appendChild(el("div", { cls:"note korr" }, [el("b", { text:"Korrigiert eingereicht: " }), new Date(n.korrigiert_am).toLocaleString("de-AT") + (n.bemerkung_verwaltung ? " · Ihre Rückmeldung war: „" + n.bemerkung_verwaltung + "“" : "")]));
   if(n.bearbeitet_am) p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" }, [el("b", { text:"Vom Büro bearbeitet: " }), new Date(n.bearbeitet_am).toLocaleString("de-AT") + " von " + profName(n.bearbeitet_von)]));
   if(n.status === "korrektur" && n.bemerkung_verwaltung) p.appendChild(el("div", { cls:"note" }, [el("b", { text:"Rückmeldung an den Monteur: " }), n.bemerkung_verwaltung]));
   var kv = [["Serviceauftrag", n.serviceauftraege ? n.serviceauftraege.nummer + " · " + n.serviceauftraege.kunde : "–"], ["Monteur", profName(n.erstellt_von)], ["Auftraggeber", n.auftraggeber], ["Baustelle", n.baustelle], ["Auftragsnummer", n.auftragsnummer],
             ["Unterschrift Kunde", n.unterschrift_name], ["Eingereicht am", n.created_at ? new Date(n.created_at).toLocaleString("de-AT") : ""],
             ["Freigegeben", n.freigegeben_am ? profName(n.freigegeben_von) + ", " + new Date(n.freigegeben_am).toLocaleString("de-AT") : "–"]];
   p.appendChild(el("div", { cls:"detail-grid" }, kv.map(function(x){ return el("div", { cls:"kv" }, [el("div",{cls:"k",text:x[0]}), el("div",{cls:"v",text:x[1] || "–"})]); })));
+  fassungenAnzeigen(p, n, n._fassungen);
   if(n.leistung) p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Leistungsbeschreibung"}), el("div",{cls:"leistung",text:n.leistung})]));
   p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Arbeitszeiten"}),
     smallTable(["Position","Name","Beginn","Ende","Pause Min.","Stunden"], (n.zeiten||[]).map(function(z){ return [z.position, z.mitarbeiter_name, t5(z.beginn), t5(z.ende), z.pause_min || "", fmtH(z.stunden)]; }), [4,5])]));
@@ -601,16 +627,7 @@ function loadService(){
         onclick:function(){ $("saFStatus").value = ($("saFStatus").value === k ? "" : k); loadService(); } },
         [el("div",{cls:"k",text:SA_STATUS[k]}), el("div",{cls:"v num",text:String(n)})]));
     });
-    var rows = r.data || [];
-    body.replaceChildren();
-    if(!rows.length){ body.appendChild(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Keine Serviceaufträge für diese Auswahl." })])); return; }
-    rows.forEach(function(a){
-      body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openService(a.id); }, onkeydown:function(e){ if(e.key === "Enter") openService(a.id); } }, [
-        el("td", { cls:"num", text:a.nummer }), el("td", { cls:"num", text:fmtTermin(a.termin) }), el("td", { text:a.kunde }),
-        el("td", { text:a.adresse || "" }), el("td", { text: a.monteur_id ? profName(a.monteur_id) : "–" }),
-        el("td", { cls:"r num", text:String((a.nachweise || []).length) }), el("td", null, [saPill(a.status)])
-      ]));
-    });
+    saRows = r.data || []; renderSaRows();
   });
 }
 function openService(id){
@@ -1119,6 +1136,196 @@ function renderEdit(){
   });
   p.appendChild(el("div", { cls:"actions" }, [save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ renderDetail(); } })]));
   window.scrollTo(0, 0);
+}
+
+/* ---------- Korrekturen nachvollziehen: Fassungen vergleichen ---------- */
+function npill(n){
+  if(n.status === "eingereicht" && n.korrigiert_am) return el("span", { cls:"pill korrigiert", text:"Korrigiert" });
+  return pill(n.status);
+}
+function standJetzt(n){
+  return {
+    kopf:{ datum:n.datum, auftraggeber:n.auftraggeber, baustelle:n.baustelle, auftragsnummer:n.auftragsnummer, leistung:n.leistung, unterschrift_name:n.unterschrift_name, erstellt_von:n.erstellt_von },
+    zeiten:(n.zeiten || []).map(function(z){ return { position:z.position, name:z.mitarbeiter_name, beginn:t5(z.beginn), ende:t5(z.ende), pause:z.pause_min, stunden:z.stunden }; }),
+    regie:(n.regiestunden || []).map(function(z){ return { position:z.position, name:z.mitarbeiter_name, stunden:z.stunden }; }),
+    werkstatt:(n.werkstattstunden || []).map(function(z){ return { name:z.mitarbeiter_name, beginn:t5(z.beginn), ende:t5(z.ende), stunden:z.stunden, beschreibung:z.beschreibung }; }),
+    abwesenheiten:(n.abwesenheiten || []).map(function(a){ return { art:a.art, tag:a.tag, menge:a.menge, einheit:a.einheit }; }),
+    fotos:(n.fotos || []).length
+  };
+}
+var ZEILE = {
+  zeiten:function(z){ return (z.position || "") + " " + (z.name || "") + ": " + (t5(z.beginn) || "–") + "–" + (t5(z.ende) || "–") + ", Pause " + (Number(z.pause) || 0) + " Min., " + fmtH(z.stunden) + " Std."; },
+  regie:function(z){ return (z.position || "") + " " + (z.name || "") + ": " + fmtH(z.stunden) + " Std."; },
+  werkstatt:function(z){ return (z.name || "") + ": " + (t5(z.beginn) || "–") + "–" + (t5(z.ende) || "–") + ", " + fmtH(z.stunden) + " Std., " + (z.beschreibung || ""); },
+  abwesenheiten:function(a){ return (ARTNAME[a.art] || a.art) + (a.tag ? " " + fmtDate(a.tag) : "") + (a.menge != null ? " · " + fmtN(a.menge) + " " + ({tag:"Tag(e)",std:"Std.",stk:"Stk."}[a.einheit] || "") : ""); }
+};
+var KOPFNAME = { datum:"Datum", auftraggeber:"Auftraggeber", baustelle:"Baustelle", auftragsnummer:"Auftragsnummer", leistung:"Leistungsbeschreibung", unterschrift_name:"Unterschrift Kunde", erstellt_von:"Monteur" };
+var BEREICH = { zeiten:"Arbeitszeit", regie:"Regiestunden", werkstatt:"Werkstatt", abwesenheiten:"Sonstiges" };
+function unterschiede(alt, neu){
+  var out = [];
+  Object.keys(KOPFNAME).forEach(function(k){
+    var a = (alt.kopf || {})[k], b = (neu.kopf || {})[k];
+    if(k === "erstellt_von"){ a = a ? profName(a) : ""; b = b ? profName(b) : ""; }
+    if(k === "datum"){ a = fmtDate(a); b = fmtDate(b); }
+    if((a || "") !== (b || "")) out.push([KOPFNAME[k], a || "–", b || "–"]);
+  });
+  Object.keys(BEREICH).forEach(function(k){
+    var fa = (alt[k] || []).map(ZEILE[k]), fb = (neu[k] || []).map(ZEILE[k]);
+    var weg = fa.slice(), dazu = [];
+    fb.forEach(function(x){ var i = weg.indexOf(x); if(i >= 0) weg.splice(i, 1); else dazu.push(x); });
+    var n = Math.max(weg.length, dazu.length);
+    for(var i = 0; i < n; i++) out.push([BEREICH[k], weg[i] || "", dazu[i] || ""]);
+  });
+  if((alt.fotos || 0) !== (neu.fotos || 0)) out.push(["Fotos", String(alt.fotos || 0), String(neu.fotos || 0)]);
+  return out;
+}
+function fassungenAnzeigen(p, n, fassungen){
+  if(!fassungen || !fassungen.length) return;
+  var box = el("div", { cls:"sec diff-box" });
+  var sel = el("select", { "aria-label":"Fassung zum Vergleichen" }, fassungen.map(function(f, i){
+    return el("option", { value:String(i), text:"Stand vor " + (f.anlass === "buero" ? "der Bearbeitung durch das Büro" : "der Korrektur durch den Monteur") + " (" + new Date(f.erstellt_am).toLocaleString("de-AT") + ")" });
+  }));
+  var tabelle = el("div");
+  function zeigen(){
+    var f = fassungen[+sel.value], d = unterschiede(f.inhalt || {}, standJetzt(n));
+    tabelle.replaceChildren(d.length ? el("div", { cls:"tw" }, [el("table", null, [
+      el("thead", null, [el("tr", null, [el("th", { text:"Bereich" }), el("th", { text:"Vorher" }), el("th", { text:"Jetzt" })])]),
+      el("tbody", null, d.map(function(r){ return el("tr", null, [el("td", { text:r[0] }), el("td", { cls:"diff-alt", text:r[1] }), el("td", { cls:"diff-neu", text:r[2] })]); }))
+    ])]) : el("div", { cls:"empty", style:"text-align:left;padding:6px 0", text:"Keine inhaltlichen Änderungen gegenüber diesem Stand." }));
+  }
+  sel.addEventListener("change", zeigen);
+  box.append(el("h3", { text:"Was wurde geändert" }), el("div", { cls:"no-print", style:"margin-bottom:8px" }, [sel]), tabelle);
+  p.appendChild(box); zeigen();
+}
+
+/* ---------- Sortieren per Klick auf die Spaltenköpfe ---------- */
+var SORT = { list:{ key:"datum", dir:-1 }, sa:{ key:"termin", dir:1 } };
+try{ var gespeichert = JSON.parse(localStorage.getItem("portal-sortierung") || "null"); if(gespeichert && gespeichert.list && gespeichert.sa) SORT = gespeichert; }catch(e){}
+var STATUS_RANG = { korrektur:0, korrigiert:1, eingereicht:2, freigegeben:3, offen:0, in_bearbeitung:1, fertig_rechnung:2, hinfaellig:3 };
+function sortieren(rows, getter, s){
+  var g = getter[s.key]; if(!g) return rows;
+  return rows.slice().sort(function(a, b){
+    var x = g(a), y = g(b), lx = (x === null || x === undefined || x === ""), ly = (y === null || y === undefined || y === "");
+    if(lx && ly) return 0; if(lx) return 1; if(ly) return -1;
+    var c = (typeof x === "number" && typeof y === "number") ? x - y : String(x).localeCompare(String(y), "de", { numeric:true, sensitivity:"base" });
+    return c * s.dir;
+  });
+}
+function sortKoepfe(theadId, name, neuZeichnen){
+  var ths = document.querySelectorAll("#" + theadId + " th[data-sort]");
+  function markieren(){
+    ths.forEach(function(th){
+      var aktiv = th.getAttribute("data-sort") === SORT[name].key;
+      th.setAttribute("aria-sort", aktiv ? (SORT[name].dir > 0 ? "ascending" : "descending") : "none");
+      th.querySelector(".pfeil").textContent = aktiv ? (SORT[name].dir > 0 ? " ▲" : " ▼") : "";
+    });
+  }
+  ths.forEach(function(th){
+    th.classList.add("sortierbar"); th.tabIndex = 0; th.title = "Zum Sortieren klicken";
+    th.appendChild(el("span", { cls:"pfeil", "aria-hidden":"true" }));
+    function klick(){
+      var k = th.getAttribute("data-sort");
+      if(SORT[name].key === k) SORT[name].dir *= -1; else { SORT[name].key = k; SORT[name].dir = (k === "datum" || k === "termin" || k === "regie" || k === "zeit" || k === "nachweise") ? -1 : 1; }
+      try{ localStorage.setItem("portal-sortierung", JSON.stringify(SORT)); }catch(e){}
+      markieren(); neuZeichnen();
+    }
+    th.addEventListener("click", klick);
+    th.addEventListener("keydown", function(e){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); klick(); } });
+  });
+  markieren();
+}
+var LIST_GET = {
+  datum:function(n){ return n.datum; }, monteur:function(n){ return profName(n.erstellt_von); }, auftraggeber:function(n){ return n.auftraggeber; },
+  baustelle:function(n){ return [n.baustelle, n.auftragsnummer].filter(Boolean).join(" · "); },
+  regie:function(n){ return sum(n.regiestunden, function(y){ return y.stunden; }); }, zeit:function(n){ return sum(n.zeiten, function(y){ return y.stunden; }); },
+  status:function(n){ return STATUS_RANG[(n.status === "eingereicht" && n.korrigiert_am) ? "korrigiert" : n.status]; }
+};
+var SA_GET = {
+  nummer:function(a){ return a.nummer; }, termin:function(a){ return a.termin; }, kunde:function(a){ return a.kunde; }, adresse:function(a){ return a.adresse; },
+  monteur:function(a){ return a.monteur_id ? profName(a.monteur_id) : ""; }, nachweise:function(a){ return (a.nachweise || []).length; },
+  status:function(a){ return STATUS_RANG[a.status]; }
+};
+var listRows = [], saRows = [];
+function renderList(){
+  var body = $("listBody"); body.replaceChildren();
+  if(!listRows.length){ body.appendChild(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Keine Nachweise für diese Auswahl." })])); return; }
+  sortieren(listRows, LIST_GET, SORT.list).forEach(function(n){
+    body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openDetail(n.id); }, onkeydown:function(e){ if(e.key === "Enter") openDetail(n.id); } }, [
+      el("td", { cls:"num", text: fmtDate(n.datum) }),
+      el("td", { text: profName(n.erstellt_von) }),
+      el("td", { text: n.auftraggeber || "" }),
+      el("td", { text: [n.baustelle, n.auftragsnummer].filter(Boolean).join(" · ") }),
+      el("td", { cls:"r num", text: fmtH(sum(n.regiestunden, function(y){ return y.stunden; })) }),
+      el("td", { cls:"r num", text: fmtH(sum(n.zeiten, function(y){ return y.stunden; })) }),
+      el("td", null, [npill(n)])
+    ]));
+  });
+}
+function renderSaRows(){
+  var body = $("saBody"); body.replaceChildren();
+  if(!saRows.length){ body.appendChild(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Keine Serviceaufträge für diese Auswahl." })])); return; }
+  sortieren(saRows, SA_GET, SORT.sa).forEach(function(a){
+    body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openService(a.id); }, onkeydown:function(e){ if(e.key === "Enter") openService(a.id); } }, [
+      el("td", { cls:"num", text:a.nummer }), el("td", { cls:"num", text:fmtTermin(a.termin) }), el("td", { text:a.kunde }),
+      el("td", { text:a.adresse || "" }), el("td", { text: a.monteur_id ? profName(a.monteur_id) : "–" }),
+      el("td", { cls:"r num", text:String((a.nachweise || []).length) }), el("td", null, [saPill(a.status)])
+    ]));
+  });
+}
+
+/* ---------- Aktivitäten: neu eingereichte und korrigiert zurückgekommene Nachweise ---------- */
+var aktivEvents = [];
+function aktivKey(){ return "portal-aktivitaeten-gesehen-" + (me ? me.id : ""); }
+function aktivGesehen(){ try{ return localStorage.getItem(aktivKey()) || ""; }catch(e){ return ""; } }
+function aktivLaden(){
+  if(!can("verwaltung")) return;
+  var seit = new Date(Date.now() - 30 * 864e5).toISOString();
+  sb.from("nachweise").select("id,datum,auftraggeber,erstellt_von,status,created_at,korrigiert_am")
+    .or("created_at.gte." + seit + ",korrigiert_am.gte." + seit).order("created_at", { ascending:false }).limit(300).then(function(r){
+    if(r.error) return;
+    var ev = [];
+    (r.data || []).forEach(function(n){
+      if(n.korrigiert_am && n.korrigiert_am >= seit) ev.push({ art:"korrigiert", zeit:n.korrigiert_am, n:n });
+      if(n.created_at >= seit) ev.push({ art:"neu", zeit:n.created_at, n:n });
+    });
+    aktivEvents = ev.sort(function(a, b){ return a.zeit < b.zeit ? 1 : -1; }).slice(0, 60);
+    aktivBadge();
+    if(!$("aktivPanel").classList.contains("hidden")) aktivRender();
+  });
+}
+function aktivBadge(){
+  var g = aktivGesehen();
+  var offen = aktivEvents.filter(function(e){ return e.art === "korrigiert" && e.n.status === "eingereicht" && e.zeit > g; }).length;
+  var neu = aktivEvents.filter(function(e){ return e.art === "neu" && e.zeit > g; }).length;
+  var b = $("aktivBtn"); b.replaceChildren("Aktivitäten");
+  if(offen) b.appendChild(el("span", { cls:"badge rot", text:String(offen), title:offen + " korrigiert zurückgekommen" }));
+  if(neu) b.appendChild(el("span", { cls:"badge", text:String(neu), title:neu + " neu eingereicht" }));
+}
+function aktivRender(){
+  var g = aktivGesehen(), list = $("aktivList"); list.replaceChildren();
+  if(!aktivEvents.length){ list.appendChild(el("div", { cls:"empty", text:"In den letzten 30 Tagen keine Aktivitäten." })); return; }
+  aktivEvents.forEach(function(e){
+    var n = e.n, wer = profName(n.erstellt_von);
+    var text = e.art === "korrigiert" ? wer + " hat den Nachweis korrigiert zurückgeschickt" : wer + " hat einen Nachweis eingereicht";
+    list.appendChild(el("div", { cls:"aktiv-item" + (e.zeit > g ? " ungelesen" : "") + (e.art === "korrigiert" ? " korr" : ""), tabindex:"0",
+      onclick:function(){ $("aktivPanel").classList.add("hidden"); openDetail(n.id); }, onkeydown:function(ev){ if(ev.key === "Enter"){ $("aktivPanel").classList.add("hidden"); openDetail(n.id); } } }, [
+      el("span", { cls:"aktiv-icon", text: e.art === "korrigiert" ? "↺" : "＋", "aria-hidden":"true" }),
+      el("div", { cls:"aktiv-txt" }, [el("b", { text:text }), el("span", { text:"Nachweis vom " + fmtDate(n.datum) + (n.auftraggeber ? " · " + n.auftraggeber : "") })]),
+      el("span", { cls:"aktiv-zeit num", text:new Date(e.zeit).toLocaleString("de-AT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) }),
+      el("span", null, [npill(n)])
+    ]));
+  });
+}
+function aktivInit(){
+  if(!can("verwaltung")){ $("aktivBtn").classList.add("hidden"); return; }
+  $("aktivBtn").addEventListener("click", function(){
+    var p = $("aktivPanel"), auf = p.classList.contains("hidden");
+    p.classList.toggle("hidden", !auf);
+    if(auf){ aktivRender(); try{ localStorage.setItem(aktivKey(), new Date().toISOString()); }catch(e){} aktivBadge(); }
+  });
+  $("aktivClose").addEventListener("click", function(){ $("aktivPanel").classList.add("hidden"); });
+  aktivLaden();
+  setInterval(function(){ if(!document.hidden) aktivLaden(); }, 60000);
 }
 
 /* ---------- Monatsauswertung ---------- */
