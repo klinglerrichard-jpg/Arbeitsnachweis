@@ -50,3 +50,5 @@
   .upd-box #updVersion{ font-weight:700; font-variant-numeric:tabular-nums; }
   .upd-status{ font-size:.86rem; color:var(--muted); }
   .upd-status.neu{ color:#8a5408; font-weight:600; }
+  input.gesperrt{ background:#eef1f4 !important; color:#3a4a57 !important; border-style:dashed !important; cursor:not-allowed; }
+  .sa-angefangen{ font-size:.84rem; font-weight:600; color:#8a5408; background:#fff4e0; border-radius:8px; padding:6px 9px; }

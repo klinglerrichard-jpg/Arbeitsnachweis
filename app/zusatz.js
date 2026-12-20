@@ -18,6 +18,7 @@
   }
   function clientId(){ var c = lsGet(CLIENT_KEY); if(!c){ c = neueId(); lsSet(CLIENT_KEY, c); } return c; }
   function formularNeu(){ lsSet(CLIENT_KEY, null); lsSet(SENT_KEY, null); lsSet(KORR_KEY, null); lsSet(SA_KEY, null); zeigeKorrektur(); zeigeAuftrag(); }
+  function aktSa(){ try{ return JSON.parse(lsGet(SA_KEY) || "null"); }catch(e){ return null; } }
   function fmtD(d){ if(!d) return ""; var p = String(d).slice(0,10).split("-"); return p[2] + "." + p[1] + "." + p[0]; }
 
   /* ---------- Daten aus dem Formular für die Datenbank ---------- */
@@ -29,7 +30,8 @@
       leistung: [val("leistung").trim(), val("beschreibung").trim() ? "Leistungsbeschreibung Regie: " + val("beschreibung").trim() : ""].filter(Boolean).join("\n\n"),
       unterschrift_name: val("sigName").trim(),
       zeiten: [], regie: [], werkstatt: [], abwesenheiten: [], fotos: [], daten: null, serviceauftrag_id: null };
-    try{ var sa = JSON.parse(lsGet(SA_KEY) || "null"); if(sa) d.serviceauftrag_id = sa.id; }catch(e){}
+    var sa = aktSa();
+    if(sa){ d.serviceauftrag_id = sa.id; if(sa.kunde) d.auftraggeber = sa.kunde; if(sa.nummer) d.auftragsnummer = sa.nummer; }
     ZEIT_ROWS.forEach(function(pos, i){
       var b = val("z"+i+"beginn"), e = val("z"+i+"ende"), n = val("z"+i+"name").trim();
       if(!b && !e && !n) return;
@@ -165,6 +167,7 @@
       return ausgangSenden();
     }).then(function(r){
       sendBtn.disabled = false; neuBtn.hidden = false;
+      parkLoeschen(parkSchluessel());
       if(r.offen === 0){ ergebnis("Gesendet. Der Nachweis ist jetzt im Büro.", ""); lsSet(KORR_KEY, null); zeigeKorrektur(); korrekturZahl(); toast("Nachweis ans Büro gesendet"); }
       else if(!navigator.onLine || /fetch|network|Failed|Load failed/i.test(r.fehler || "")){ ergebnis("Kein Netz. Der Nachweis ist gespeichert und wird automatisch gesendet, sobald wieder Empfang da ist.", "wait"); }
       else { ergebnis("Senden hat nicht geklappt: " + r.fehler + " – der Nachweis bleibt gespeichert und wird später erneut versucht.", "err"); }
@@ -191,12 +194,21 @@
   }
   document.getElementById("korrCancel").addEventListener("click", function(){ formularZuruecksetzen(); });
   function korrekturLaden(n){
+    var key = "korr:" + n.client_id;
+    if(parkSchluessel() === key){ document.getElementById("mySheet").hidden = true; showScreen("auftrag"); toast("Diese Korrektur ist bereits offen"); return; }
+    parken().then(function(){ return parkDo("readonly", function(st){ return st.get(key); }).catch(function(){ return null; }); }).then(function(snap){
+      if(snap){ wiederherstellen(snap); parkLoeschen(key); showScreen("auftrag"); document.getElementById("mySheet").hidden = true; toast("Angefangene Korrektur geladen"); return; }
+      korrekturNeuLaden(n);
+    });
+  }
+  function korrekturNeuLaden(n){
     formularZuruecksetzen();
     if(n.daten){ lsSet(STORAGE_KEY, JSON.stringify(n.daten)); restoreDraft(); }
     Object.keys(CAL_KEYS).forEach(renderCal); recalcAll();
     lsSet(CLIENT_KEY, n.client_id); lsSet(SENT_KEY, null);
     lsSet(KORR_KEY, JSON.stringify({ datum:n.datum, bemerkung:n.bemerkung_verwaltung || "" }));
-    zeigeKorrektur(); showScreen("auftrag");
+    if(n.serviceauftrag_id) lsSet(SA_KEY, JSON.stringify({ id:n.serviceauftrag_id, nummer:n.auftragsnummer || "", kunde:n.auftraggeber || "", adresse:"" }));
+    zeigeKorrektur(); zeigeAuftrag(); showScreen("auftrag");
     document.getElementById("mySheet").hidden = true;
     toast("Nachweis zum Korrigieren geladen");
     fotosZurueckholen(n.id);
@@ -239,7 +251,7 @@
   document.getElementById("myListBtn").addEventListener("click", function(){
     var list = document.getElementById("myList"); list.textContent = "Lädt …";
     document.getElementById("mySheet").hidden = false;
-    Promise.all([obAll(), sbc.from("nachweise").select("id,client_id,datum,auftraggeber,status,bemerkung_verwaltung,daten").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).limit(50)])
+    Promise.all([obAll(), sbc.from("nachweise").select("id,client_id,datum,auftraggeber,auftragsnummer,serviceauftrag_id,status,bemerkung_verwaltung,daten").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).limit(50)])
       .then(function(res){
         list.textContent = "";
         res[0].forEach(function(o){ list.appendChild(eintrag(o.payload.auftraggeber, o.payload.datum, "wartet", "Wartet auf Netz")); });
@@ -268,8 +280,14 @@
   function aussenOeffnen(url){ try{ if(AND && AND.openUrl){ AND.openUrl(url); return; } }catch(e){} window.open(url, "_blank"); }
   function fmtTerminApp(t){ if(!t) return ""; var d = new Date(t); return d.toLocaleDateString("de-AT") + ", " + d.toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }) + " Uhr"; }
   function zeigeAuftrag(){
-    var a = null; try{ a = JSON.parse(lsGet(SA_KEY) || "null"); }catch(e){}
+    var a = aktSa();
     document.getElementById("saBanner").hidden = !a;
+    ["auftraggeber", "auftragsnr"].forEach(function(id){
+      var f = document.getElementById(id); if(!f) return;
+      f.readOnly = !!a; f.classList.toggle("gesperrt", !!a);
+      f.title = a ? "Vom Serviceauftrag vorgegeben – nur im Büro änderbar" : "";
+      if(a){ var soll = id === "auftraggeber" ? a.kunde : a.nummer; if(soll && f.value !== soll){ f.value = soll; } }
+    });
     if(a){ document.getElementById("saBannerTitel").textContent = "Serviceauftrag " + a.nummer; document.getElementById("saBannerText").textContent = a.kunde + (a.adresse ? ", " + a.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
   }
   document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); zeigeAuftrag(); toast("Zuordnung aufgehoben"); });
@@ -281,18 +299,92 @@
       if(!r.error && r.count){ var z = document.createElement("span"); z.className = "zahl"; z.textContent = String(r.count); b.appendChild(z); }
     });
   }
-  function auftragUebernehmen(a){
+  /* Angefangene Nachweise je Auftrag zwischenspeichern, damit beim Wechseln nichts verloren geht */
+  var PARK_DB = "arbeitsnachweis-entwuerfe";
+  function parkDo(mode, fn){
+    return new Promise(function(ok, nein){
+      if(!window.indexedDB){ nein(new Error("kein IndexedDB")); return; }
+      var rq = indexedDB.open(PARK_DB, 1);
+      rq.onupgradeneeded = function(){ rq.result.createObjectStore("entwurf"); };
+      rq.onerror = function(){ nein(rq.error); };
+      rq.onsuccess = function(){
+        var db = rq.result, tx = db.transaction("entwurf", mode), out, r = fn(tx.objectStore("entwurf"));
+        if(r) r.onsuccess = function(){ out = r.result; };
+        tx.oncomplete = function(){ db.close(); ok(out); };
+        tx.onerror = tx.onabort = function(){ db.close(); nein(tx.error); };
+      };
+    });
+  }
+  function parkSchluessel(){ if(lsGet(KORR_KEY) && lsGet(CLIENT_KEY)) return "korr:" + lsGet(CLIENT_KEY); var a = aktSa(); return a ? "sa:" + a.id : "frei"; }
+  function formularHatInhalt(){
+    if(photos.length) return true;
+    var leer = true;
+    document.querySelectorAll('.screens input[type=text], .screens textarea, .screens input[type=time], .screens input[type=number]').forEach(function(f){ if(f.id !== "datum" && f.value && f.value.trim()) leer = false; });
+    return !leer || Object.keys(CAL_KEYS).some(function(k){ return (calSel[k] || []).length; });
+  }
+  function parken(){
+    // bereits gesendete Nachweise und leere Formulare nicht parken
+    if(lsGet(SENT_KEY) && lsGet(SENT_KEY) === lsGet(CLIENT_KEY)) return Promise.resolve(false);
+    if(!formularHatInhalt()) return Promise.resolve(false);
+    saveDraft();
+    var snap = { sa: aktSa(), draft: lsGet(STORAGE_KEY), photos: photos.slice(), client: lsGet(CLIENT_KEY), korr: lsGet(KORR_KEY),
+                 titel: val("auftraggeber") || "", gespeichert: Date.now() };
+    return parkDo("readwrite", function(st){ return st.put(snap, parkSchluessel()); }).then(function(){ return true; }, function(){ return false; });
+  }
+  function geparkt(){
+    var out = {};
+    return parkDo("readonly", function(st){
+      var c = st.openCursor();
+      c.onsuccess = function(){ var x = c.result; if(x){ out[x.key] = x.value; x.continue(); } };
+      return null;
+    }).then(function(){ return out; }, function(){ return {}; });
+  }
+  function parkLoeschen(key){ return parkDo("readwrite", function(st){ return st.delete(key); }).catch(function(){}); }
+  function wiederherstellen(snap){
     formularZuruecksetzen();
-    var set = function(id, v){ var e = document.getElementById(id); if(e && v){ e.value = v; e.dispatchEvent(new Event("input", { bubbles:true })); } };
-    set("auftraggeber", a.kunde); set("adresse", a.adresse); set("auftragsnr", a.nummer);
-    lsSet(SA_KEY, JSON.stringify({ id:a.id, nummer:a.nummer, kunde:a.kunde, adresse:a.adresse || "" }));
-    saveDraft(); zeigeAuftrag(); showScreen("auftrag");
-    document.getElementById("saSheet").hidden = true;
-    toast("Auftrag " + a.nummer + " übernommen");
+    if(snap.draft){ lsSet(STORAGE_KEY, snap.draft); restoreDraft(); }
+    photos = (snap.photos || []).slice(); renderPhotos(); savePhotos();
+    Object.keys(CAL_KEYS).forEach(renderCal); recalcAll();
+    lsSet(CLIENT_KEY, snap.client); lsSet(SENT_KEY, null); lsSet(KORR_KEY, snap.korr);
+    lsSet(SA_KEY, snap.sa ? JSON.stringify(snap.sa) : null);
+    zeigeKorrektur(); zeigeAuftrag(); saveDraft();
+  }
+  function wechseln(key, neuAnlegen){
+    var vorher = parkSchluessel();
+    return parken().then(function(geparktOk){
+      return parkDo("readonly", function(st){ return st.get(key); }).catch(function(){ return null; }).then(function(snap){
+        if(snap){ wiederherstellen(snap); parkLoeschen(key); }
+        else neuAnlegen();
+        showScreen("auftrag");
+        document.getElementById("saSheet").hidden = true;
+        return { weiter: !!snap, geparkt: geparktOk && vorher !== key };
+      });
+    });
+  }
+  function auftragUebernehmen(a){
+    var key = "sa:" + a.id;
+    if(parkSchluessel() === key){ document.getElementById("saSheet").hidden = true; showScreen("auftrag"); toast("Auftrag " + a.nummer + " ist bereits offen"); return; }
+    wechseln(key, function(){
+      formularZuruecksetzen();
+      var set = function(id, v){ var e = document.getElementById(id); if(e && v){ e.value = v; e.dispatchEvent(new Event("input", { bubbles:true })); } };
+      set("auftraggeber", a.kunde); set("adresse", a.adresse); set("auftragsnr", a.nummer);
+      lsSet(SA_KEY, JSON.stringify({ id:a.id, nummer:a.nummer, kunde:a.kunde, adresse:a.adresse || "" }));
+      saveDraft(); zeigeAuftrag();
+    }).then(function(r){
+      toast((r.weiter ? "Auftrag " + a.nummer + " – angefangener Nachweis geladen" : "Auftrag " + a.nummer + " übernommen") + (r.geparkt ? " · voriger Nachweis zwischengespeichert" : ""));
+    });
+  }
+  function freiOeffnen(){
+    wechseln("frei", function(){ formularZuruecksetzen(); }).then(function(r){
+      toast((r.weiter ? "Freier Nachweis geladen" : "Neuer Nachweis") + (r.geparkt ? " · voriger Nachweis zwischengespeichert" : ""));
+    });
   }
   document.getElementById("saBtn").addEventListener("click", function(){
     var list = document.getElementById("saList"); list.textContent = "Lädt …";
     document.getElementById("saSheet").hidden = false;
+    var offenKey = parkSchluessel();
+    geparkt().then(function(park){
+    var freiSnap = park["frei"];
     sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,telefon,auftragstext,termin,status").eq("monteur_id", account.user.id).in("status", ["offen","in_bearbeitung"]).order("termin", { ascending:true, nullsFirst:false }).then(function(r){
       list.textContent = "";
       if(r.error){ var e = document.createElement("div"); e.className = "send-result err"; e.textContent = "Aufträge nicht erreichbar – kein Netz?"; list.appendChild(e); return; }
@@ -308,16 +400,31 @@
           sbc.from("serviceauftraege").update({ status:"in_bearbeitung" }).eq("id", a.id).then(function(x){ if(x.error){ toast("Nicht möglich: " + x.error.message, true); return; } toast("Auftrag in Bearbeitung"); document.getElementById("saBtn").click(); });
         }); links.appendChild(bb); }
         extra.push(links);
-        var nb = document.createElement("button"); nb.type = "button"; nb.className = "secondary-btn"; nb.textContent = "Arbeitsnachweis dazu schreiben";
-        nb.addEventListener("click", function(){
-          if(nb.getAttribute("data-armed") !== "1"){ nb.setAttribute("data-armed", "1"); nb.textContent = "Aktuelles Formular wird ersetzt – nochmals tippen"; return; }
-          auftragUebernehmen(a);
-        });
+        var key = "sa:" + a.id, istOffen = offenKey === key, istAngefangen = !!park[key];
+        if(istOffen || istAngefangen){
+          var hinweis = document.createElement("div"); hinweis.className = "sa-angefangen";
+          hinweis.textContent = istOffen ? "✎ Gerade im Formular geöffnet" : "✎ Angefangener Nachweis gespeichert (" + new Date(park[key].gespeichert).toLocaleString("de-AT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) + ")";
+          extra.push(hinweis);
+        }
+        var nb = document.createElement("button"); nb.type = "button"; nb.className = istAngefangen || istOffen ? "primary-btn" : "secondary-btn";
+        nb.textContent = istOffen ? "Zum Formular" : istAngefangen ? "Weiterschreiben" : "Arbeitsnachweis dazu schreiben";
+        nb.addEventListener("click", function(){ auftragUebernehmen(a); });
         extra.push(nb);
         list.appendChild(eintrag(a.nummer + " · " + a.kunde, null, a.status, SA_ST[a.status] || a.status, extra));
       });
       if(!list.children.length) list.textContent = "Keine offenen Aufträge.";
+      if(offenKey !== "frei" || freiSnap){
+        var fb = document.createElement("div"); fb.className = "my-item";
+        var ft = document.createElement("div"); ft.className = "row";
+        var ftt = document.createElement("span"); ftt.className = "t"; ftt.textContent = "Nachweis ohne Serviceauftrag"; ft.appendChild(ftt); fb.appendChild(ft);
+        if(freiSnap){ var fh = document.createElement("div"); fh.className = "sa-angefangen"; fh.textContent = "✎ Angefangen: " + (freiSnap.titel || "(ohne Auftraggeber)"); fb.appendChild(fh); }
+        var fbtn = document.createElement("button"); fbtn.type = "button"; fbtn.className = "secondary-btn";
+        fbtn.textContent = freiSnap ? "Weiterschreiben" : "Neuen freien Nachweis beginnen";
+        fbtn.addEventListener("click", freiOeffnen); fb.appendChild(fbtn);
+        list.appendChild(fb);
+      }
       auftragsZahl();
+    });
     });
   });
   document.getElementById("saClose").addEventListener("click", function(){ document.getElementById("saSheet").hidden = true; });
