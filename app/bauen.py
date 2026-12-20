@@ -126,7 +126,19 @@ rep("""    caption("Werkstattstunden");
       columnStyles:{ 0:{cellWidth:38, fontStyle:"bold"}, 1:{cellWidth:24, halign:"right"} }
     }));
     y = doc.lastAutoTable.finalY + 4;
-""", "")
-rep('<div class="phone">', '<style>.ps-table:has(#psWsBody),.ps-table:has(#psSonstBody){display:none!important}</style>\n<div class="phone">')
+""", """    var pdfWs = wsRows();
+    if(pdfWs.length){
+      caption("Werkstattstunden");
+      doc.autoTable(Object.assign({}, tableOpts, {
+        startY:y, head:[["Beginn","Ende","Name","Tätigkeit","Std."]], body:pdfWs,
+        columnStyles:{ 0:{cellWidth:16}, 1:{cellWidth:16}, 2:{cellWidth:34}, 4:{cellWidth:20, halign:"right"} }
+      }));
+      y = doc.lastAutoTable.finalY + 6;
+    }
+""")
+rep('<div class="phone">', '<style>.ps-table:has(#psSonstBody){display:none!important}.ps-table.ws-leer{display:none!important}</style>\n<div class="phone">')
+rep("""    if(i < 0) return true;
+    showScreen("sonstiges");""", """    if(i < 0) return true;
+    showScreen("regie");""")
 open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(s)
 print("index.html gebaut:", len(s), "Zeichen")

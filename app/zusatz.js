@@ -457,6 +457,14 @@
   if(stdTab && stdScreen){
     stdTab.querySelector(".lbl").textContent = "Stunden";
     var ic = stdTab.querySelector("svg"); if(ic) ic.innerHTML = '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>';
+    // Werkstattstunden wandern auf die Regie-Seite, der Rest von „Sonstiges“ entfällt
+    var regieScreen = document.querySelector('[data-screen="regie"]'), wsListe = document.getElementById("wsList"), wsBtn = document.getElementById("addWsRow");
+    if(regieScreen && wsListe && wsBtn){
+      var wsTitel = document.createElement("div"); wsTitel.className = "screen-title ws-titel"; wsTitel.innerHTML = 'Werkstattstunden<span class="hint">Beginn · Ende · Tätigkeit</span>';
+      regieScreen.appendChild(wsTitel); regieScreen.appendChild(wsListe); regieScreen.appendChild(wsBtn);
+      var altTitel = wsListe.previousElementSibling; if(altTitel && altTitel.classList && altTitel.classList.contains("sub-title")) altTitel.remove();
+      [].forEach.call(stdScreen.querySelectorAll(".sub-title"), function(t){ if(/Werkstatt/.test(t.textContent)) t.remove(); });
+    }
     [].forEach.call(stdScreen.children, function(c){ c.hidden = true; c.style.display = "none"; });
     var box = document.createElement("div"); box.id = "stdBox";
     box.innerHTML =
@@ -543,6 +551,28 @@
     document.getElementById("stdNext").addEventListener("click", function(){ var r = stdStand.ref; stdStand.ref = stdStand.modus === "woche" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + 7) : new Date(r.getFullYear(), r.getMonth() + 1, 1); stdLaden(); });
     document.getElementById("stdLabel").addEventListener("click", function(){ stdStand.ref = new Date(); stdLaden(); });
   }
+
+  /* Werkstatt-Zeilen: Name nur aus der Namensliste, eigener Name vorbelegt */
+  (function(){
+    var wl = document.getElementById("wsList"); if(!wl) return;
+    function einrichten(card){
+      var f = card.querySelector('input[id$="name"]'); if(!f || f.getAttribute("data-ws-ok")) return;
+      f.setAttribute("data-ws-ok", "1"); f.setAttribute("list", "maNamen"); f.placeholder = "Mitarbeiter wählen"; f.autocomplete = "off";
+      // eigener Name erst, wenn eine Zeit eingetragen wird (leere Zeile bleibt leer)
+      card.querySelectorAll('input[type="time"]').forEach(function(t){ t.addEventListener("input", function(){ if(!f.value.trim() && meinName()){ f.value = meinName(); recalcAll(); } }); });
+      f.addEventListener("change", function(){
+        var v = f.value.trim(); if(!v) return;
+        var treffer = bekannteNamen.filter(function(n){ return n.toLowerCase() === v.toLowerCase(); })[0];
+        if(treffer){ f.value = treffer; } else if(bekannteNamen.length){ f.value = meinName(); toast("Nur Mitarbeiter aus der Liste sind möglich", true); }
+        recalcAll(); saveDraft();
+      });
+      f.addEventListener("focus", function(){ namenLaden(); });
+    }
+    [].forEach.call(wl.children, einrichten);
+    new MutationObserver(function(m){ m.forEach(function(x){ [].forEach.call(x.addedNodes, function(n){ if(n.nodeType === 1) einrichten(n); }); }); }).observe(wl, { childList:true });
+    // Druckansicht: Werkstatt-Tabelle nur wenn etwas eingetragen ist
+    window.addEventListener("beforeprint", function(){ var t = document.getElementById("psWsBody"); if(t) t.closest("table").classList.toggle("ws-leer", !wsRows().length); });
+  })();
 
   /* ---------- Meine Nachweise ---------- */
   var STATUS = { eingereicht:"Im Büro", korrektur:"Zur Korrektur", freigegeben:"Freigegeben" };
