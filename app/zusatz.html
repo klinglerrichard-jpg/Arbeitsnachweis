@@ -15,6 +15,7 @@
     <button type="button" id="saBtn">Aufträge</button>
     <button type="button" id="myListBtn">Meine Nachweise</button>
     <button type="button" id="acctBtn">Konto</button>
+    <button type="button" id="updBarBtn" class="upd-btn" hidden>Update</button>
   </div>
   <div class="korr-banner sa-banner" id="saBanner" hidden>
     <b id="saBannerTitel">Serviceauftrag</b>
@@ -52,6 +53,12 @@
     <div class="sheet acct-sheet" role="dialog" aria-labelledby="acctTitle">
       <div class="sheet-title" id="acctTitle">Mein Konto</div>
       <div class="sheet-sub" id="acctInfo"></div>
+      <div class="upd-box">
+        <span class="lbl">App-Version</span>
+        <span id="updVersion">–</span>
+        <span id="updStatus" class="upd-status"></span>
+        <button type="button" class="secondary-btn" id="updBtn">Auf Updates prüfen</button>
+      </div>
       <span class="lbl">Neues Passwort (mind. 8 Zeichen)</span>
       <input type="password" id="acctPw1" autocomplete="new-password" minlength="8">
       <input type="password" id="acctPw2" autocomplete="new-password" minlength="8" placeholder="Passwort wiederholen">

@@ -44,6 +44,8 @@ jobs:
         run: |
           mkdir -p android/assets
           cp app/index.html android/assets/index.html
+          sed -i "s/__APP_VERSION__/$VN/g" android/assets/index.html
+          grep -q "var APP_VERSION = \"$VN\"" android/assets/index.html && echo "App-Version $VN eingetragen"
 
       - name: APK bauen
         run: java -jar apktool.jar b android -o unsigned.apk

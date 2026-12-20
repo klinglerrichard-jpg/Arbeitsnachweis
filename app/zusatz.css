@@ -45,3 +45,8 @@
   .sa-text{ font-size:.86rem; color:var(--text); white-space:pre-wrap; }
   .acct-bar .zahl{ background:#f0a43a; color:#2b1a00; border-radius:999px; padding:0 6px; margin-left:4px; font-size:.72rem; }
   .acct-bar .zahl.rot{ background:#d93025; color:#fff; font-weight:700; }
+  .acct-bar .upd-btn{ background:#f0a43a; color:#2b1a00; }
+  .upd-box{ display:flex; flex-direction:column; gap:6px; padding:10px 12px; border:1.5px solid var(--line); border-radius:12px; }
+  .upd-box #updVersion{ font-weight:700; font-variant-numeric:tabular-nums; }
+  .upd-status{ font-size:.86rem; color:var(--muted); }
+  .upd-status.neu{ color:#8a5408; font-weight:600; }

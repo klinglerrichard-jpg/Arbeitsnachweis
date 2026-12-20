@@ -334,6 +334,57 @@
     });
   }
 
+
+  /* ---------- App-Update: neueste Version auf GitHub prüfen und laden ---------- */
+  var APP_VERSION = "__APP_VERSION__";
+  var APK_URL = "https://github.com/klinglerrichard-jpg/Arbeitsnachweis/releases/latest/download/Arbeitsnachweis.apk";
+  var istApk = false; try{ istApk = !!AND && APP_VERSION.indexOf("__") !== 0; }catch(e){}
+  var neueVersion = null;
+  function versionNeuer(a, b){
+    var x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+    for(var i = 0; i < Math.max(x.length, y.length); i++){ var d = (x[i] || 0) - (y[i] || 0); if(d) return d > 0; }
+    return false;
+  }
+  function updateAnzeigen(){
+    var st = document.getElementById("updStatus"), btn = document.getElementById("updBtn"), bar = document.getElementById("updBarBtn");
+    document.getElementById("updVersion").textContent = istApk ? APP_VERSION : "Browser-Version (immer aktuell)";
+    if(!istApk){ btn.hidden = true; bar.hidden = true; st.textContent = "Neue Versionen laden automatisch beim Öffnen."; return; }
+    if(neueVersion){
+      st.textContent = "Neue Version " + neueVersion + " verfügbar."; st.className = "upd-status neu";
+      btn.textContent = "Jetzt auf " + neueVersion + " aktualisieren"; btn.className = "primary-btn";
+      bar.hidden = false; bar.textContent = "Update " + neueVersion;
+    } else {
+      st.className = "upd-status"; btn.textContent = "Auf Updates prüfen"; btn.className = "secondary-btn"; bar.hidden = true;
+    }
+  }
+  function updatePruefen(manuell){
+    if(!istApk){ updateAnzeigen(); return; }
+    if(!manuell){ var zuletzt = +(lsGet("arbeitsnachweis-update-geprueft") || 0); if(Date.now() - zuletzt < 6 * 3600e3 && !lsGet("arbeitsnachweis-update-neu")){ updateAnzeigen(); return; } }
+    var st = document.getElementById("updStatus"); if(manuell){ st.textContent = "Prüfe …"; st.className = "upd-status"; }
+    fetch("https://api.github.com/repos/klinglerrichard-jpg/Arbeitsnachweis/releases/latest", { headers:{ "Accept":"application/vnd.github+json" } })
+      .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(rel){
+        lsSet("arbeitsnachweis-update-geprueft", String(Date.now()));
+        var v = String(rel.tag_name || "").replace(/^app-v/i, "");
+        neueVersion = (v && versionNeuer(v, APP_VERSION)) ? v : null;
+        lsSet("arbeitsnachweis-update-neu", neueVersion);
+        updateAnzeigen();
+        if(manuell && !neueVersion){ st.textContent = "Die App ist aktuell."; }
+      }, function(){
+        if(manuell){ st.textContent = "Prüfen nicht möglich – kein Netz?"; st.className = "upd-status"; }
+      });
+  }
+  function updateLaden(){
+    aussenOeffnen(APK_URL);
+    toast("Download startet – danach die Datei öffnen und „Aktualisieren“ tippen", false);
+  }
+  document.getElementById("updBtn").addEventListener("click", function(){ if(neueVersion) updateLaden(); else updatePruefen(true); });
+  document.getElementById("updBarBtn").addEventListener("click", function(){
+    document.getElementById("acctInfo").textContent = (account.profile && account.profile.name ? account.profile.name + " · " : "") + (account.user ? account.user.email : "");
+    document.getElementById("acctSheet").hidden = false;
+  });
+  (function(){ var n = lsGet("arbeitsnachweis-update-neu"); if(n && versionNeuer(n, APP_VERSION)) neueVersion = n; updateAnzeigen(); })();
+
   /* ---------- Konto ---------- */
   document.getElementById("acctBtn").addEventListener("click", function(){
     document.getElementById("acctInfo").textContent = (account.profile && account.profile.name ? account.profile.name + " · " : "") + (account.user ? account.user.email : "");
@@ -385,7 +436,7 @@
       document.getElementById("acctWho").textContent = account.profile && account.profile.name ? account.profile.name : user.email;
       document.getElementById("acctBar").hidden = false;
       zeigeAnmeldung(false);
-      zeigeAusgang(); ausgangSenden(); auftragsZahl(); korrekturZahl();
+      zeigeAusgang(); ausgangSenden(); auftragsZahl(); korrekturZahl(); updatePruefen(false);
     });
   }
   document.getElementById("authScreen").addEventListener("submit", function(ev){
