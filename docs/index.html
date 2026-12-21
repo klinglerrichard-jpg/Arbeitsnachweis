@@ -211,6 +211,20 @@ tr.ausgewaehlt td{background:var(--sel)}
 .beleg-menu button{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:12px;width:calc(100% - 16px);padding:7px 8px;border-radius:6px}
 .beleg-menu button:hover{background:var(--sel)}
 @media print{.beleg-link{text-decoration:none;color:inherit}.beleg-anz{display:none}}
+#aLohnBtn[aria-pressed="true"]{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
+#aLohn .lohn-kopf{padding:14px 16px 6px}
+#aLohn .lohn-zeile{display:flex;gap:120px;margin-top:10px;font-weight:700}
+#aLohn .lohn-zeile u{display:inline-block;min-width:110px;text-align:center;margin-left:16px}
+#aLohnTable td{padding:4px 8px;vertical-align:middle}
+#aLohnTable th.dn1{border-right:0}
+#aLohnTable th.dn2 span{font-size:0}
+#aLohnTable td input{font:inherit;width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+#aLohnTable td.r input{width:80px;text-align:right}
+#aLohnTable td input.auto{color:var(--muted);font-style:italic}
+#aLohnTable td input.gesetzt{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink);font-style:normal}
+#aLohnTable td.gespeichert{box-shadow:inset 0 0 0 2px #2e7d32}
+.lohn-fuss{font-size:.78rem;color:var(--muted);padding:6px 16px 12px}
+@media print{#aLohnTable td input{border:0;padding:0;background:none;font-style:normal;color:#000}}
 .a-filters{align-items:flex-end}
 .n-ansicht{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:2px}
 .a-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -343,6 +357,23 @@ tr.ausgewaehlt td{background:var(--sel)}
         </div>
         <div class="stats" id="saStats"></div>
         <div class="panel">
+          <div class="filters a-filters n-ansicht">
+            <div class="f"><span>Ansicht</span><div class="seg" id="sModus">
+              <button class="btn" type="button" data-smodus="alle">Alle</button>
+              <button class="btn" type="button" data-smodus="tag">Tagesansicht</button>
+              <button class="btn" type="button" data-smodus="woche">Wochenansicht</button>
+              <button class="btn" type="button" data-smodus="monat">Monatsansicht</button>
+              <button class="btn" type="button" data-smodus="frei">Von – Bis</button>
+            </div></div>
+            <div class="f hidden" id="sNavWrap"><span>Zeitraum (Termin)</span><div class="a-nav">
+              <button class="btn" type="button" id="sPrev" aria-label="Zurück">◀</button>
+              <b id="sLabel" class="num"></b>
+              <button class="btn" type="button" id="sNext" aria-label="Weiter">▶</button>
+              <button class="btn" type="button" id="sHeute">Heute</button>
+            </div></div>
+            <label class="f hidden" id="sVonWrap">Von<input type="date" id="sVon"></label>
+            <label class="f hidden" id="sBisWrap">Bis<input type="date" id="sBis"></label>
+          </div>
           <div class="filters">
             <label class="f">Status<select id="saFStatus"><option value="">Alle außer hinfällig</option><option value="offen">Offen</option><option value="in_bearbeitung">In Bearbeitung</option><option value="fertig_rechnung">Fertig für Rechnung</option><option value="hinfaellig">Hinfällig</option><option value="alle">Alle</option></select></label>
             <label class="f">Monteur<select id="saFMa"><option value="">Alle</option></select></label>
@@ -360,15 +391,17 @@ tr.ausgewaehlt td{background:var(--sel)}
     <!-- AUSWERTUNG -->
     <section data-pane="auswertung" class="hidden">
       <div class="head"><h1 id="aTitel">Stundenauswertung</h1><span class="sp"></span>
+        <button class="btn" id="aLohnBtn" aria-pressed="false">Lohnvorbereitungsliste</button>
         <button class="btn" id="aReload">Aktualisieren</button>
         <button class="btn print" data-print="Stundenauswertung">Drucken</button>
       </div>
       <div class="panel">
         <div class="filters a-filters">
           <div class="f"><span>Ansicht</span><div class="seg" id="aModus">
+            <button class="btn" type="button" data-modus="tag">Tagesansicht</button>
             <button class="btn" type="button" data-modus="woche">Wochenansicht</button>
             <button class="btn" type="button" data-modus="monat">Monatsansicht</button>
-            <button class="btn" type="button" data-modus="zeitraum">Individueller Zeitraum</button>
+            <button class="btn" type="button" data-modus="zeitraum">Von – Bis</button>
           </div></div>
           <div class="f" id="aNavWrap"><span>Zeitraum</span><div class="a-nav">
             <button class="btn" type="button" id="aPrev" aria-label="Zurück">◀</button>
@@ -390,6 +423,14 @@ tr.ausgewaehlt td{background:var(--sel)}
           <tbody id="aTagBody"></tbody><tfoot id="aTagFoot"></tfoot>
         </table></div>
       </div>
+        <div id="aLohn" class="hidden">
+          <div class="lohn-kopf"><b>Klingler Installationen GmbH</b><div class="lohn-zeile"><span>Lohnvorbereitungsliste</span><span>Monat <u id="aLohnMonat"></u></span></div></div>
+          <div class="tw"><table id="aLohnTable">
+            <thead><tr><th class="dn1">Dienstnehmer</th><th class="dn2"><span>Vorname</span></th><th class="r">Diäten</th><th class="r">KM Geld</th><th>Krankenstand: von - bis*</th><th>Sonstiges</th></tr></thead>
+            <tbody id="aLohnBody"></tbody>
+          </table></div>
+          <p class="lohn-fuss">* Zeiträume aus den eingetragenen Krankenstandstagen. Diäten = Anzahl Zulagen im Monat. Felder sind änderbar und werden gespeichert; leer lassen = automatischer Wert.</p>
+        </div>
       <p class="no-print a-hinweis" id="aHinweis">Übersicht: Zeile anklicken, um die Tage eines Mitarbeiters zu sehen und Werkstatt, Abwesenheiten, Fortzahlung und Zulagen einzutragen. Arbeitszeit und Regie kommen aus den Nachweisen (Zuordnung über den eingetragenen Namen).</p>
     </section>
 
@@ -708,6 +749,7 @@ function initService(){
   var sel = $("saFMa");
   profiles.forEach(function(p){ sel.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
   ["saFStatus","saFMa"].forEach(function(id){ $(id).addEventListener("change", loadService); });
+  sAnsichtInit();
   var tt; $("saFText").addEventListener("input", function(){ clearTimeout(tt); tt = setTimeout(loadService, 350); });
   $("saNewBtn").addEventListener("click", function(){ openService(null); });
   erpInit();
@@ -733,7 +775,9 @@ function loadService(){
         onclick:function(){ $("saFStatus").value = ($("saFStatus").value === k ? "" : k); loadService(); } },
         [el("div",{cls:"k",text:SA_STATUS[k]}), el("div",{cls:"v num",text:String(n)})]));
     });
-    saRows = r.data || []; renderSaRows();
+    var zr = sZeitraum();
+    saRows = (r.data || []).filter(function(a){ if(!zr) return true; var d = String(a.termin || a.created_at || "").slice(0, 10); return d >= zr.von && d <= zr.bis; });
+    renderSaRows();
   });
 }
 function openService(id){
@@ -1461,6 +1505,99 @@ function nAnsichtInit(){
   nAnsichtSetzen(true);
 }
 
+/* ---------- Serviceaufträge: Alle / Tag / Woche / Monat / Von–Bis (nach Termin, sonst Anlagedatum) ---------- */
+var sStand = { modus:"alle", ref:new Date() };
+function sZeitraum(){
+  var m = sStand.modus, r = sStand.ref;
+  if(m === "alle") return null;
+  if(m === "tag") return { von:iso(r), bis:iso(r), label:WT[r.getDay()] + " " + fmtDate(iso(r)) };
+  if(m === "woche"){ var mo = montag(r), so = new Date(mo); so.setDate(mo.getDate() + 6); return { von:iso(mo), bis:iso(so), label:"KW " + kw(mo) + " · " + fmtDate(iso(mo)).slice(0, 6) + " – " + fmtDate(iso(so)) }; }
+  if(m === "monat") return { von:iso(new Date(r.getFullYear(), r.getMonth(), 1)), bis:iso(new Date(r.getFullYear(), r.getMonth() + 1, 0)), label:MONATE[r.getMonth()] + " " + r.getFullYear() };
+  return $("sVon").value && $("sBis").value ? { von:$("sVon").value, bis:$("sBis").value, label:"" } : null;
+}
+function sAnsichtZeigen(){
+  var m = sStand.modus;
+  document.querySelectorAll("#sModus [data-smodus]").forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-smodus") === m ? "true" : "false"); });
+  $("sNavWrap").classList.toggle("hidden", m === "alle" || m === "frei");
+  $("sVonWrap").classList.toggle("hidden", m !== "frei"); $("sBisWrap").classList.toggle("hidden", m !== "frei");
+  var z = sZeitraum(); $("sLabel").textContent = z ? z.label : "";
+  try{ localStorage.setItem("portal-service-ansicht", m); }catch(e){}
+}
+function sAnsichtInit(){
+  try{ var g = localStorage.getItem("portal-service-ansicht"); if(g) sStand.modus = g; }catch(e){}
+  var now = new Date(); $("sVon").value = iso(new Date(now.getFullYear(), now.getMonth(), 1)); $("sBis").value = iso(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  document.querySelectorAll("#sModus [data-smodus]").forEach(function(b){ b.addEventListener("click", function(){ sStand.modus = b.getAttribute("data-smodus"); sStand.ref = new Date(); sAnsichtZeigen(); loadService(); }); });
+  function schieb(n){ var r = sStand.ref; sStand.ref = sStand.modus === "tag" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + n) : sStand.modus === "woche" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + 7 * n) : new Date(r.getFullYear(), r.getMonth() + n, 1); sAnsichtZeigen(); loadService(); }
+  $("sPrev").addEventListener("click", function(){ schieb(-1); });
+  $("sNext").addEventListener("click", function(){ schieb(1); });
+  $("sHeute").addEventListener("click", function(){ sStand.ref = new Date(); sAnsichtZeigen(); loadService(); });
+  ["sVon","sBis"].forEach(function(id){ $(id).addEventListener("change", loadService); });
+  sAnsichtZeigen();
+}
+
+/* ---------- Lohnvorbereitungsliste (Monat, je Dienstnehmer) ---------- */
+function lohnZeitraeume(tage){
+  // einzelne Krankenstandstage zu Zeiträumen zusammenfassen; Wochenenden dazwischen verbinden
+  tage = tage.filter(function(x, i, a){ return a.indexOf(x) === i; }).sort();
+  var out = [], von = null, bis = null;
+  tage.forEach(function(t){
+    if(von){
+      var b = new Date(bis + "T12:00:00"), n = new Date(t + "T12:00:00"), luecke = Math.round((n - b) / 864e5) - 1, nurWe = true;
+      for(var k = 1; k <= luecke; k++){ var x = new Date(b); x.setDate(b.getDate() + k); if(x.getDay() !== 0 && x.getDay() !== 6) nurWe = false; }
+      if(luecke <= 0 || (luecke <= 2 && nurWe)){ bis = t; return; }
+      out.push([von, bis]);
+    }
+    von = t; bis = t;
+  });
+  if(von) out.push([von, bis]);
+  return out.map(function(z){ return z[0] === z[1] ? fmtDate(z[0]).slice(0, 6) : fmtDate(z[0]).slice(0, 6) + " – " + fmtDate(z[1]).slice(0, 6); }).join(", ");
+}
+function lohnZeigen(z){
+  var body = $("aLohnBody"); body.replaceChildren();
+  var leute = profiles.filter(function(p){ return p.aktiv !== false; }).slice();
+  leute.sort(function(a, b){
+    var na = String(a.name || "").trim().split(/\s+/), nb = String(b.name || "").trim().split(/\s+/);
+    return (na[na.length-1] + " " + na.slice(0, -1).join(" ")).localeCompare(nb[nb.length-1] + " " + nb.slice(0, -1).join(" "), "de");
+  });
+  leute.forEach(function(p){
+    var teile = String(p.name || "").trim().split(/\s+/), nach = teile.length > 1 ? teile[teile.length-1] : teile[0], vor = teile.length > 1 ? teile.slice(0, -1).join(" ") : "";
+    var key = nameKey(p.name), r = aRows.find(function(x){ return nameKey(x.name) === key; }) || {};
+    var krankTage = [];
+    aDaten.eintraege.forEach(function(e){ if(e.mitarbeiter_id === p.id && e.art === "krankenstand") krankTage.push(e.tag); });
+    aDaten.abw.forEach(function(a){ if(a.mitarbeiter_id === p.id && a.art === "krankenstand" && a.tag) krankTage.push(a._tag); });
+    var sonst = [r.urlaub ? fmtN(r.urlaub) + " T Urlaub" : "", r.schule ? fmtN(r.schule) + " T Schule" : "", r.feiertag ? fmtN(r.feiertag) + " T Feiertag" : "", r.fortz ? fmtH(r.fortz) + " Std Fortzahlung" : ""].filter(Boolean).join(", ");
+    var auto = { diaeten: r.zulage ? String(r.zulage) : "", km_geld: "", krankenstand: lohnZeitraeume(krankTage), sonstiges: sonst };
+    var gesp = aDaten.lohn.find(function(l){ return l.mitarbeiter_id === p.id; }) || {};
+    function feld(sp, num){
+      var td = el("td", { cls: num ? "r" : "" });
+      var komma = function(v){ return num ? String(v).replace(".", ",") : String(v); };
+      var wert = gesp[sp] != null && gesp[sp] !== "" ? komma(gesp[sp]) : "";
+      var inp = el("input", { type:"text", inputmode: num ? "decimal" : null, value: wert || komma(auto[sp]), "aria-label": sp + " " + p.name });
+      inp.className = wert ? "gesetzt" : (auto[sp] ? "auto" : "");
+      inp.title = wert ? "Manuell eingetragen – leeren für automatischen Wert" + (auto[sp] ? " (" + auto[sp] + ")" : "") : (auto[sp] ? "Automatisch aus der Stundenauswertung" : "");
+      inp.addEventListener("focus", function(){ if(inp.classList.contains("auto")) inp.select(); });
+      inp.addEventListener("change", function(){
+        var v = inp.value.trim(), istAuto = v === komma(auto[sp]);
+        var neu = istAuto || v === "" ? null : (num ? Number(v.replace(",", ".")) : v);
+        if(num && neu !== null && isNaN(neu)){ toast("Bitte eine Zahl eintragen", true); inp.value = wert; return; }
+        var row = { monat:z.von, mitarbeiter_id:p.id, diaeten:gesp.diaeten != null ? gesp.diaeten : null, km_geld:gesp.km_geld != null ? gesp.km_geld : null, krankenstand:gesp.krankenstand || null, sonstiges:gesp.sonstiges || null, updated_at:new Date().toISOString() };
+        row[sp] = neu;
+        sb.from("lohn_vorbereitung").upsert(row, { onConflict:"monat,mitarbeiter_id" }).select().single().then(function(res){
+          if(res.error){ toast("Speichern fehlgeschlagen: " + res.error.message, true); return; }
+          aDaten.lohn = aDaten.lohn.filter(function(l){ return l.mitarbeiter_id !== p.id; }).concat([res.data]); gesp = res.data;
+          wert = neu === null ? "" : komma(neu);
+          if(neu === null) inp.value = komma(auto[sp]);
+          inp.className = neu !== null ? "gesetzt" : (auto[sp] ? "auto" : "");
+          td.classList.add("gespeichert"); setTimeout(function(){ td.classList.remove("gespeichert"); }, 900);
+        });
+      });
+      td.appendChild(inp); return td;
+    }
+    body.appendChild(el("tr", null, [el("td", { text:nach }), el("td", { text:vor }), feld("diaeten", true), feld("km_geld", true), feld("krankenstand", false), feld("sonstiges", false)]));
+  });
+  if(aDaten.fehlerEintraege) toast("Einträge des Büros konnten nicht geladen werden.", true);
+}
+
 /* ---------- Stundenauswertung: Woche, Monat, Zeitraum; Eingabe von Werkstatt, Abwesenheiten, Fortzahlung, Zulage ---------- */
 var aRows = [], aStand = { modus:"monat", ref:new Date(), von:"", bis:"" }, aDaten = null;
 var MONATE = ["Jänner","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
@@ -1470,6 +1607,7 @@ function kw(d){ var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDa
 function montag(d){ var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
 function aZeitraum(){
   var r = aStand.ref;
+  if(aStand.modus === "tag"){ return { von:iso(r), bis:iso(r), label:WT[r.getDay()] + " " + fmtDate(iso(r)) }; }
   if(aStand.modus === "woche"){ var m = montag(r), so = new Date(m); so.setDate(m.getDate() + 6);
     return { von:iso(m), bis:iso(so), label:"KW " + kw(m) + " · " + fmtDate(iso(m)).slice(0, 6) + " – " + fmtDate(iso(so)) }; }
   if(aStand.modus === "monat"){ var a = new Date(r.getFullYear(), r.getMonth(), 1), e = new Date(r.getFullYear(), r.getMonth() + 1, 0);
@@ -1481,7 +1619,7 @@ function stundenInit(){
   var now = new Date();
   $("aVon").value = iso(new Date(now.getFullYear(), now.getMonth(), 1)); $("aBis").value = iso(now);
   document.querySelectorAll("#aModus [data-modus]").forEach(function(b){ b.addEventListener("click", function(){
-    aStand.modus = b.getAttribute("data-modus");
+    aStand.modus = b.getAttribute("data-modus"); if(aStand.modus !== "monat") aStand.lohn = false;
     try{ localStorage.setItem("portal-stunden-ansicht", JSON.stringify({ modus:aStand.modus })); }catch(e){}
     loadAuswertung();
   }); });
@@ -1491,10 +1629,15 @@ function stundenInit(){
   ["aVon","aBis","aNur"].forEach(function(id){ $(id).addEventListener("change", loadAuswertung); });
   $("aMa").addEventListener("change", aZeigen);
   $("aReload").addEventListener("click", loadAuswertung);
+  $("aLohnBtn").addEventListener("click", function(){
+    aStand.lohn = !aStand.lohn;
+    if(aStand.lohn && aStand.modus !== "monat"){ aStand.modus = "monat"; }
+    loadAuswertung();
+  });
 }
 function schieben(n){
   var r = aStand.ref;
-  aStand.ref = aStand.modus === "woche" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + 7 * n) : new Date(r.getFullYear(), r.getMonth() + n, 1);
+  aStand.ref = aStand.modus === "tag" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + n) : aStand.modus === "woche" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + 7 * n) : new Date(r.getFullYear(), r.getMonth() + n, 1);
   loadAuswertung();
 }
 function nameKey(n){ return String(n || "").trim().toLowerCase(); }
@@ -1512,12 +1655,14 @@ function loadAuswertung(){
   if($("aNur").value === "freigegeben") q = q.eq("status", "freigegeben");
   var qa = sb.from("abwesenheiten").select("mitarbeiter_id,art,tag,menge,einheit,nachweise(datum,status)");
   var qe = sb.from("stunden_eintraege").select("id,mitarbeiter_id,tag,art,menge,bemerkung").gte("tag", z.von).lte("tag", z.bis);
+  var ql = aStand.lohn ? sb.from("lohn_vorbereitung").select("*").eq("monat", z.von) : Promise.resolve({ data:[] });
+  $("aLohnBtn").setAttribute("aria-pressed", aStand.lohn ? "true" : "false");
   $("aBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Lädt …" })])); $("aFoot").replaceChildren();
-  Promise.all([q, qa, qe]).then(function(res){
+  Promise.all([q, qa, qe, ql]).then(function(res){
     if(res[0].error || res[1].error){ toast((res[0].error || res[1].error).message, true); return; }
     var eintraege = res[2].error ? [] : (res[2].data || []);
     if(res[2].error) toast("Einträge des Büros konnten nicht geladen werden – ist die Datenbank aktualisiert? (" + res[2].error.message + ")", true);
-    aDaten = { nachweise:res[0].data || [], abw:(res[1].data || []).filter(function(a){
+    aDaten = { lohn:(res[3] && !res[3].error && res[3].data) || [], nachweise:res[0].data || [], abw:(res[1].data || []).filter(function(a){
       if($("aNur").value === "freigegeben" && a.nachweise && a.nachweise.status !== "freigegeben") return false;
       var d = a.tag || (a.nachweise && a.nachweise.datum); a._tag = d; return d && d >= z.von && d <= z.bis; }), eintraege:eintraege, fehlerEintraege:!!res[2].error };
     aBerechnen(); aZeigen();
@@ -1552,6 +1697,16 @@ function aBerechnen(){
 }
 function aZeigen(){
   var ma = $("aMa").value;
+  $("aLohn").classList.toggle("hidden", !aStand.lohn);
+  if(aStand.lohn){
+    $("aZusammen").classList.add("hidden"); $("aTage").classList.add("hidden");
+    $("aHinweis").textContent = "Lohnvorbereitungsliste für den Monat: mit ◀ ▶ blättern, über „Exportieren“ als PDF, Excel oder CSV für den Steuerberater ausgeben oder drucken.";
+    var z = aZeitraum(), d = new Date(z.von + "T12:00:00");
+    $("aLohnMonat").textContent = ["Jän","Feb","März","Apr","Mai","Juni","Juli","Aug","Sep","Okt","Nov","Dez"][d.getMonth()] + "." + String(d.getFullYear()).slice(2);
+    document.querySelector('section[data-pane="auswertung"] [data-print]').setAttribute("data-print", "Lohnvorbereitungsliste " + MONATE[d.getMonth()] + " " + d.getFullYear());
+    lohnZeigen(z);
+    return;
+  }
   $("aZusammen").classList.toggle("hidden", !!ma); $("aTage").classList.toggle("hidden", !ma);
   $("aHinweis").textContent = ma ? "Werte in den Feldern werden sofort gespeichert. „aus Nachweis“ = in der App eingetragene Werte (nur lesbar)." :
     "Übersicht: Zeile anklicken, um die Tage eines Mitarbeiters zu sehen und Werkstatt, Abwesenheiten, Fortzahlung und Zulagen einzutragen. Arbeitszeit und Regie kommen aus den Nachweisen (Zuordnung über den eingetragenen Namen).";
