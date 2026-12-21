@@ -61,7 +61,8 @@
       var ab = abwLesen();
       if(d.datum){
         if(ab.abwFeiertag) d.abwesenheiten.push({ art:"feiertag", tag:d.datum, menge:1, einheit:"tag" });
-        if(ab.abwFortz) d.abwesenheiten.push({ art:"fortzahlung", tag:d.datum, menge:8, einheit:"std" });   // ganzer Tag = 8 Std., im Portal änderbar
+        var fzh = parseFloat(String(ab.abwFortzStd || "").replace(",", ".")) || 0;
+        if(ab.abwFortz && fzh > 0 && fzh <= 24) d.abwesenheiten.push({ art:"fortzahlung", tag:d.datum, menge:fzh, einheit:"std" });
       }
     }
     saveDraft();
@@ -515,9 +516,11 @@
     var abw = document.createElement("div"); abw.id = "abwBox";
     abw.innerHTML =
       '<div class="screen-title">Abwesenheit<span class="hint" id="abwHint">gilt für den Tag des Nachweises</span></div>' +
-      abwKarte("Url", "Urlaub", false) + abwKarte("Kr", "Krankenstand", true) + abwKarte("Sc", "Schule", true) +
+      abwKarte("Url", "Urlaub", true) + abwKarte("Kr", "Krankenstand", true) + abwKarte("Sc", "Schule", true) +
       '<label class="abw-check"><input type="checkbox" id="abwFeiertag"><span><b>Feiertag</b><small class="abw-tag"></small></span></label>' +
-      '<label class="abw-check"><input type="checkbox" id="abwFortz"><span><b>Andere Fortzahlung</b><small class="abw-tag"></small></span></label>' +
+      '<div class="abw-karte" id="abwKFz"><label class="abw-kopf"><input type="checkbox" id="abwFortz"><span><b>Andere Fortzahlung</b><small class="abw-tag"></small></span></label>' +
+        '<div class="abw-fz" hidden><label class="field"><span class="cap">Stunden</span><input type="text" id="abwFortzStd" inputmode="decimal" autocomplete="off" placeholder="z. B. 8"></label></div>' +
+        '<div class="abw-info" id="abwFzInfo"></div></div>' +
       '<div class="std-info">Wird mit dem Nachweis ans Büro gesendet. Ein Nachweis nur mit Abwesenheit ist möglich. Von–bis zählt nur Montag bis Freitag ohne Feiertage.</div>';
     stdScreen.appendChild(abw);
   }
@@ -590,11 +593,12 @@
     }, function(){ var alt = null; try{ alt = JSON.parse(lsGet(key) || "null"); }catch(e){} if(alt) zeigen(alt, true); else liste.textContent = "Übersicht nicht erreichbar – kein Netz?"; });
   }
   /* Abwesenheiten: im Entwurf mitspeichern, beim Senden als Abwesenheiten mitschicken */
-  var ABW_IDS = ["abwUrlVon","abwUrlBis","abwKrAn","abwKrVon","abwKrBis","abwScAn","abwScVon","abwScBis","abwFeiertag","abwFortz"];
-  var ABW_ZR = [{ k:"Url", art:"urlaub", name:["Urlaubstag","Urlaubstage"] }, { k:"Kr", art:"krankenstand", name:["Krankenstandstag","Krankenstandstage"], haken:true }, { k:"Sc", art:"schule", name:["Schultag","Schultage"], haken:true }];
+  var ABW_IDS = ["abwUrlAn","abwUrlVon","abwUrlBis","abwKrAn","abwKrVon","abwKrBis","abwScAn","abwScVon","abwScBis","abwFeiertag","abwFortz","abwFortzStd"];
+  var ABW_ZR = [{ k:"Url", art:"urlaub", name:["Urlaubstag","Urlaubstage"], haken:true }, { k:"Kr", art:"krankenstand", name:["Krankenstandstag","Krankenstandstage"], haken:true }, { k:"Sc", art:"schule", name:["Schultag","Schultage"], haken:true }];
   function abwLesen(){ var o = {}; ABW_IDS.forEach(function(id){ var f = document.getElementById(id); if(f) o[id] = f.type === "checkbox" ? f.checked : f.value; }); return o; }
   function abwSetzen(o){
     o = o || {};
+    if(o.abwUrlVon && o.abwUrlAn === undefined){ o.abwUrlAn = true; }
     if(o.abwKrank && !o.abwKrAn){ o.abwKrAn = true; } if(o.abwSchule && !o.abwScAn){ o.abwScAn = true; }   // ältere Entwürfe
     ABW_IDS.forEach(function(id){ var f = document.getElementById(id); if(!f) return; if(f.type === "checkbox") f.checked = !!o[id]; else f.value = o[id] || ""; });
     abwAnzeigen();
@@ -609,7 +613,7 @@
   }
   function abwTage(k){
     var o = abwLesen(), von = o["abw" + k + "Von"], bis = o["abw" + k + "Bis"] || von, out = [];
-    if(k !== "Url" && !o["abw" + k + "An"]) return out;
+    if(!o["abw" + k + "An"]) return out;
     if(von && bis >= von){
       var a = new Date(von + "T12:00:00"), b = new Date(bis + "T12:00:00"), ft = feiertageAT(a.getFullYear()).concat(feiertageAT(b.getFullYear()));
       for(var d = new Date(a), n = 0; d <= b && n < 120; d.setDate(d.getDate() + 1), n++){ var s = isoD(d); if(d.getDay() !== 0 && d.getDay() !== 6 && ft.indexOf(s) < 0) out.push(s); }
@@ -619,6 +623,9 @@
   function abwAnzeigen(){
     if(!document.getElementById("abwBox")) return;
     var dat = val("datum"), o = abwLesen();
+    var fzK = document.getElementById("abwKFz"); fzK.classList.toggle("an", !!o.abwFortz); fzK.querySelector(".abw-fz").hidden = !o.abwFortz;
+    var fzStd = parseFloat(String(o.abwFortzStd || "").replace(",", ".")) || 0;
+    document.getElementById("abwFzInfo").textContent = o.abwFortz ? (fzStd > 24 ? "Höchstens 24 Stunden pro Tag." : fzStd > 0 ? fmtStdAbw(fzStd) + " Stunden am " + (dat ? fmtD(dat) : "Tag des Nachweises") : "Bitte Stunden eintragen.") : "";
     document.querySelectorAll("#abwBox .abw-tag").forEach(function(s){ s.textContent = dat ? " am " + fmtD(dat) : " – bitte Datum im Reiter Auftrag eintragen"; });
     ABW_ZR.forEach(function(z){
       var an = !z.haken || o["abw" + z.k + "An"], karte = document.getElementById("abwK" + z.k), info = document.getElementById("abw" + z.k + "Info");
@@ -630,7 +637,10 @@
       else info.textContent = t.length ? t.length + " " + z.name[t.length === 1 ? 0 : 1] + " (Mo–Fr, ohne Feiertage)" : "";
     });
   }
+  function fmtStdAbw(h){ return String(Math.round(h * 100) / 100).replace(".", ","); }
+  var fzFeld = document.getElementById("abwFortzStd"); if(fzFeld) fzFeld.addEventListener("input", function(){ abwAnzeigen(); saveDraft(); });
   ABW_IDS.forEach(function(id){ var f = document.getElementById(id); if(f) f.addEventListener("change", function(){
+    if(id === "abwFortz" && f.checked){ setTimeout(function(){ var s = document.getElementById("abwFortzStd"); s.focus(); try{ s.select(); }catch(e){} }, 50); }
     var m = /^abw(Url|Kr|Sc)(An|Von)$/.exec(id);
     if(m && m[2] === "An" && f.checked){ var v = document.getElementById("abw" + m[1] + "Von"), b = document.getElementById("abw" + m[1] + "Bis"); if(!v.value) v.value = val("datum"); if(!b.value) b.value = v.value; }
     if(m && m[2] === "Von" && f.value){ var bb = document.getElementById("abw" + m[1] + "Bis"); if(!bb.value || bb.value < f.value) bb.value = f.value; }
