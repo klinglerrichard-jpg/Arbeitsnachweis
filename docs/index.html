@@ -1657,7 +1657,7 @@ function renderMitarbeiter(){
     pnr.addEventListener("change", function(){ upd(p, { personalnummer: pnr.value.trim() || null }, "Personalnummer gespeichert"); });
     var rolle = el("select", { "aria-label":"Rolle", disabled: isMe ? "disabled" : null }, ["anwender","verwaltung","admin"].map(function(r){ var o = el("option", { value:r, text:ROLLENNAME[r] }); if(r === p.rolle) o.selected = true; return o; }));
     rolle.addEventListener("change", function(){ upd(p, { rolle: rolle.value }, "Rolle geändert"); });
-    var mail = el("input", { type:"email", value:p.email || "", "aria-label":"E-Mail", style:"width:100%;min-width:190px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)" });
+    var mail = el("input", { type:"email", value:p.email || "", placeholder:"keine Anmeldung – E-Mail eintragen", "aria-label":"E-Mail", style:"width:100%;min-width:190px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)" });
     mail.addEventListener("change", function(){
       var v = mail.value.trim();
       if(!v || v === p.email) return;
