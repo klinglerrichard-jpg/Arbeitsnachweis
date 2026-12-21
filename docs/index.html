@@ -211,6 +211,17 @@ tr.ausgewaehlt td{background:var(--sel)}
 .beleg-menu button{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:12px;width:calc(100% - 16px);padding:7px 8px;border-radius:6px}
 .beleg-menu button:hover{background:var(--sel)}
 @media print{.beleg-link{text-decoration:none;color:inherit}.beleg-anz{display:none}}
+#aLohnTable td.mit-link{position:relative;white-space:nowrap}
+#aLohnTable td.mit-link input{width:calc(100% - 30px)}
+#aLohnTable td.r.mit-link input{width:80px}
+.lohn-link{all:unset;cursor:pointer;margin-left:6px;padding:3px 7px;border-radius:6px;color:var(--brand);font-weight:700;border:1px solid var(--line)}
+.lohn-link:hover,.lohn-link:focus-visible{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
+.lohn-name{all:unset;cursor:pointer;color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+.lohn-name:hover{background:var(--sel);color:var(--sel-ink);text-decoration:none}
+#aTagTable tr.markiert td{background:var(--sel) !important}
+#aTagTable tr.markiert td:first-child{box-shadow:inset 4px 0 0 var(--sel-line);font-weight:700}
+.zurueck-lohn{display:flex;align-items:center;gap:14px;padding:10px 16px;font-size:.85rem;color:var(--muted)}
+@media print{.lohn-name{text-decoration:none;color:inherit}}
 #aLohnBtn[aria-pressed="true"]{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
 #aLohn .lohn-kopf{padding:14px 16px 6px}
 #aLohn .lohn-zeile{display:flex;gap:120px;margin-top:10px;font-weight:700}
@@ -1536,6 +1547,15 @@ function sAnsichtInit(){
 }
 
 /* ---------- Lohnvorbereitungsliste (Monat, je Dienstnehmer) ---------- */
+var aMarkieren = null, ausLohnliste = false;
+function lohnZuTagen(p, arten){
+  aMarkieren = arten; ausLohnliste = true; aStand.lohn = false;
+  $("aMa").value = nameKey(p.name);
+  aZeigen();
+  $("aLohnBtn").setAttribute("aria-pressed", "false");
+  var erste = document.querySelector("#aTagTable tr.markiert");
+  if(erste) erste.scrollIntoView({ block:"center", behavior:"smooth" });
+}
 function lohnZeitraeume(tage){
   // einzelne Krankenstandstage zu Zeiträumen zusammenfassen; Wochenenden dazwischen verbinden
   tage = tage.filter(function(x, i, a){ return a.indexOf(x) === i; }).sort();
@@ -1591,9 +1611,17 @@ function lohnZeigen(z){
           td.classList.add("gespeichert"); setTimeout(function(){ td.classList.remove("gespeichert"); }, 900);
         });
       });
-      td.appendChild(inp); return td;
+      td.appendChild(inp);
+      var quelle = { diaeten:["zulage"], krankenstand:["krankenstand"], sonstiges:["urlaub","schule","feiertag","fortzahlung"] }[sp];
+      if(quelle && auto[sp]){
+        td.classList.add("mit-link");
+        td.appendChild(el("button", { type:"button", cls:"lohn-link no-print", title:"Tage dazu anzeigen", "aria-label":"Tage dazu anzeigen", text:"↗",
+          onclick:function(){ lohnZuTagen(p, quelle); } }));
+      }
+      return td;
     }
-    body.appendChild(el("tr", null, [el("td", { text:nach }), el("td", { text:vor }), feld("diaeten", true), feld("km_geld", true), feld("krankenstand", false), feld("sonstiges", false)]));
+    var nameTd = function(t){ return el("td", null, [el("button", { type:"button", cls:"lohn-name", text:t, title:"Tagesansicht von " + p.name + " öffnen", onclick:function(){ lohnZuTagen(p, null); } })]); };
+    body.appendChild(el("tr", null, [nameTd(nach), nameTd(vor), feld("diaeten", true), feld("km_geld", true), feld("krankenstand", false), feld("sonstiges", false)]));
   });
   if(aDaten.fehlerEintraege) toast("Einträge des Büros konnten nicht geladen werden.", true);
 }
@@ -1708,6 +1736,14 @@ function aZeigen(){
     return;
   }
   $("aZusammen").classList.toggle("hidden", !!ma); $("aTage").classList.toggle("hidden", !ma);
+  var zb = $("aZurueckLohn"); if(zb) zb.remove();
+  if(ma && ausLohnliste){
+    $("aTage").insertAdjacentElement("beforebegin", el("div", { id:"aZurueckLohn", cls:"zurueck-lohn no-print" }, [
+      el("button", { cls:"btn", type:"button", text:"← Zurück zur Lohnvorbereitungsliste", onclick:function(){ ausLohnliste = false; aMarkieren = null; $("aMa").value = ""; aStand.lohn = true; loadAuswertung(); } }),
+      aMarkieren ? el("span", { text:"Markiert: Tage, aus denen der Wert stammt" }) : null
+    ]));
+  }
+  if(!ma){ ausLohnliste = false; aMarkieren = null; }
   $("aHinweis").textContent = ma ? "Werte in den Feldern werden sofort gespeichert. „aus Nachweis“ = in der App eingetragene Werte (nur lesbar)." :
     "Übersicht: Zeile anklicken, um die Tage eines Mitarbeiters zu sehen und Werkstatt, Abwesenheiten, Fortzahlung und Zulagen einzutragen. Arbeitszeit und Regie kommen aus den Nachweisen (Zuordnung über den eingetragenen Namen).";
   var t = document.querySelector('section[data-pane="auswertung"] [data-print]'), basis = t.getAttribute("data-print").replace(/ · .*$/, "");
@@ -1783,7 +1819,13 @@ function tageZeigen(ma){
     });
     fortz.addEventListener("change", function(){ speichern("fortzahlung", parseFloat(fortz.value.replace(",", ".")) || 0, null, tdF); });
     zul.addEventListener("change", function(){ speichern("zulage", zul.checked ? 1 : 0, null, tdZ); });
-    body.appendChild(el("tr", { cls:(wd === 0 || wd === 6 ? "we" : "") + (tag === heute ? " heute" : "") }, [
+    var mark = aMarkieren && aMarkieren.some(function(a){
+      if(t.e[a]) return true;
+      if(a === "zulage") return t.nwZulage > 0;
+      if(a === "fortzahlung") return t.nwFortz > 0;
+      return t.nwAbw.indexOf(ABW[a]) >= 0;
+    });
+    body.appendChild(el("tr", { cls:(wd === 0 || wd === 6 ? "we" : "") + (tag === heute ? " heute" : "") + (mark ? " markiert" : "") }, [
       el("td", { cls:"num", text:WT[wd] + " " + fmtDate(tag) }),
       belegZelle(t.zeit, t.zeitNw, "Arbeitszeit", tag),
       belegZelle(t.regie, t.regieNw, "Regie", tag),
@@ -1934,7 +1976,7 @@ function zellText(td){
   var f = td.querySelector("select"); if(f) return f.options[f.selectedIndex] ? f.options[f.selectedIndex].text : "";
   f = td.querySelector("input:not([type=checkbox]):not([type=password]):not([type=file])"); if(f) return f.value;
   f = td.querySelector("input[type=checkbox]"); if(f) return f.checked ? "ja" : "nein";
-  var c = td.cloneNode(true); c.querySelectorAll(".beleg-menu, .beleg-anz, button:not(.beleg-link)").forEach(function(x){ x.remove(); });
+  var c = td.cloneNode(true); c.querySelectorAll(".beleg-menu, .beleg-anz, button:not(.beleg-link):not(.lohn-name)").forEach(function(x){ x.remove(); });
   return c.textContent.replace(/[▲▼]/g, "").replace(/\s+/g, " ").trim();
 }
 function tabelleLesen(btn){
