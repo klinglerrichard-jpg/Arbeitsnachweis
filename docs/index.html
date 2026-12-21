@@ -236,6 +236,9 @@ tr.ausgewaehlt td{background:var(--sel)}
 #aLohnTable td.gespeichert{box-shadow:inset 0 0 0 2px #2e7d32}
 .lohn-fuss{font-size:.78rem;color:var(--muted);padding:6px 16px 12px}
 @media print{#aLohnTable td input{border:0;padding:0;background:none;font-style:normal;color:#000}}
+#listHead .filterzeile th{padding:4px 6px;background:var(--surface);border-bottom:1px solid var(--line)}
+#listHead .filterzeile input,#listHead .filterzeile select{width:100%;box-sizing:border-box;font:inherit;font-size:.82rem;font-weight:500;text-transform:none;letter-spacing:0;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#listHead .filterzeile input.gewaehlt,#listHead .filterzeile select.gewaehlt{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
 .a-filters{align-items:flex-end}
 .n-ansicht{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:2px}
 .a-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -334,12 +337,17 @@ tr.ausgewaehlt td{background:var(--sel)}
           <div class="filters">
             <label class="f">Von<input type="date" id="fVon"></label>
             <label class="f">Bis<input type="date" id="fBis"></label>
-            <label class="f" id="fMaWrap">Monteur<select id="fMa"><option value="">Alle</option></select></label>
-            <label class="f">Status<select id="fStatus"><option value="">Alle</option><option value="eingereicht">Offen</option><option value="korrigiert">Korrigiert zurück</option><option value="korrektur">Zur Korrektur</option><option value="freigegeben">Freigegeben</option><option value="regie">Mit Regiestunden</option></select></label>
-            <label class="f">Suche<input type="search" id="fText" placeholder="Kunde, Baustelle, Auftrag"></label>
           </div>
           <div class="tw"><table>
-            <thead id="listHead"><tr><th data-sort="datum">Datum</th><th data-sort="monteur">Monteur</th><th data-sort="auftraggeber">Auftraggeber</th><th data-sort="baustelle">Baustelle / Auftrag</th><th class="r" data-sort="regie">Regiestd.</th><th class="r" data-sort="zeit">Arbeitszeit</th><th data-sort="status">Status</th></tr></thead>
+            <thead id="listHead"><tr><th data-sort="datum">Datum</th><th data-sort="monteur">Monteur</th><th data-sort="auftraggeber">Auftraggeber</th><th data-sort="baustelle">Baustelle / Auftrag</th><th class="r" data-sort="regie">Regiestd.</th><th class="r" data-sort="zeit">Arbeitszeit</th><th data-sort="status">Status</th></tr>
+              <tr class="filterzeile no-print">
+                <th><input type="search" id="cfDatum" placeholder="Filter" aria-label="Filter Datum"></th>
+                <th><span id="fMaWrap"><select id="fMa" aria-label="Filter Monteur"><option value="">Alle</option></select></span></th>
+                <th><input type="search" id="cfAuftr" placeholder="Filter" aria-label="Filter Auftraggeber"></th>
+                <th><input type="search" id="cfBau" placeholder="Filter" aria-label="Filter Baustelle / Auftrag"></th>
+                <th></th><th></th>
+                <th><select id="fStatus" aria-label="Filter Status"><option value="">Alle</option><option value="eingereicht">Offen</option><option value="korrigiert">Korrigiert zurück</option><option value="korrektur">Zur Korrektur</option><option value="freigegeben">Freigegeben</option><option value="regie">Mit Regiestunden</option></select></th>
+              </tr></thead>
             <tbody id="listBody"></tbody>
           </table></div>
         </div>
@@ -594,7 +602,7 @@ function initFilters(){
   ["fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
   ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
   nAnsichtInit();
-  var tt; $("fText").addEventListener("input", function(){ clearTimeout(tt); tt = setTimeout(loadList, 350); });
+  ["cfDatum","cfAuftr","cfBau"].forEach(function(id){ $(id).addEventListener("input", renderList); });
   $("reloadBtn").addEventListener("click", loadList);
   stundenInit();
 }
@@ -604,8 +612,6 @@ function loadList(){
   if($("fVon").value) q = q.gte("datum", $("fVon").value);
   if($("fBis").value) q = q.lte("datum", $("fBis").value);
   if($("fMa").value) q = q.eq("erstellt_von", $("fMa").value);
-  var t = $("fText").value.trim().replace(/[,()%]/g, " ").trim();
-  if(t) q = q.or("auftraggeber.ilike.%"+t+"%,baustelle.ilike.%"+t+"%,auftragsnummer.ilike.%"+t+"%");
   var body = $("listBody");
   body.replaceChildren(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Lädt …" })]));
   q.then(function(r){
@@ -1409,8 +1415,14 @@ var SA_GET = {
 var listRows = [], saRows = [];
 function renderList(){
   var body = $("listBody"); body.replaceChildren();
-  if(!listRows.length){ body.appendChild(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Keine Nachweise für diese Auswahl." })])); return; }
-  sortieren(listRows, LIST_GET, SORT.list).forEach(function(n){
+  var fD = $("cfDatum").value.trim().toLowerCase(), fA = $("cfAuftr").value.trim().toLowerCase(), fB = $("cfBau").value.trim().toLowerCase();
+  var zeilen = listRows.filter(function(n){
+    return (!fD || fmtDate(n.datum).indexOf(fD) >= 0 || String(n.datum).indexOf(fD) >= 0)
+        && (!fA || String(n.auftraggeber || "").toLowerCase().indexOf(fA) >= 0)
+        && (!fB || [n.baustelle, n.auftragsnummer].filter(Boolean).join(" ").toLowerCase().indexOf(fB) >= 0);
+  });
+  if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:7, cls:"empty", text: listRows.length ? "Keine Nachweise für diese Spaltenfilter." : "Keine Nachweise für diese Auswahl." })])); return; }
+  sortieren(zeilen, LIST_GET, SORT.list).forEach(function(n){
     body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openDetail(n.id); }, onkeydown:function(e){ if(e.key === "Enter") openDetail(n.id); } }, [
       el("td", { cls:"num", text: fmtDate(n.datum) }),
       el("td", { text: profName(n.erstellt_von) }),
@@ -1983,7 +1995,8 @@ function tabelleLesen(btn){
   var pane = btn.closest("section"), tb = null;
   pane.querySelectorAll("table").forEach(function(t){ if(!tb && t.offsetParent !== null && t.tHead) tb = t; });
   if(!tb) return null;
-  var kopf = [].map.call(tb.tHead.rows[tb.tHead.rows.length - 1].cells, zellText);
+  var kopfRows = [].filter.call(tb.tHead.rows, function(r){ return !r.classList.contains("filterzeile"); });
+  var kopf = [].map.call(kopfRows[kopfRows.length - 1].cells, zellText);
   var nutz = kopf.map(function(h){ return h !== "" && !/^(passwort|aktion)/i.test(h); });
   function zeile(tr){ return [].filter.call(tr.cells, function(c, i){ return nutz[i] !== false; }).map(zellText); }
   var rows = []; [].forEach.call(tb.tBodies, function(b){ [].forEach.call(b.rows, function(tr){ if(tr.cells.length > 1) rows.push(zeile(tr)); }); });
@@ -2123,7 +2136,7 @@ function exportMenu(b){
     return !String(f.value || "").trim();
   }
   function markieren(f){ if(f && f.matches && f.matches("select, input:not([type=checkbox]):not([type=button])")) f.classList.toggle("gewaehlt", !standard(f)); }
-  function alle(){ document.querySelectorAll(".filters select, .filters input, #aTagTable select, #aTagTable input").forEach(markieren); }
+  function alle(){ document.querySelectorAll(".filters select, .filters input, #aTagTable select, #aTagTable input, .filterzeile select, .filterzeile input").forEach(markieren); }
   document.addEventListener("input", function(e){ markieren(e.target); }, true);
   document.addEventListener("change", function(e){ markieren(e.target); }, true);
   new MutationObserver(function(){ clearTimeout(alle._t); alle._t = setTimeout(alle, 50); }).observe(document.body, { childList:true, subtree:true });
