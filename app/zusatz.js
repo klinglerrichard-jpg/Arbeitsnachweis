@@ -56,6 +56,15 @@
     if(ft) d.abwesenheiten.push({ art:"feiertag", menge:ft, einheit:"tag" });
     if(fz) d.abwesenheiten.push({ art:"fortzahlung", menge:fz, einheit:"std" });
     if(document.getElementById("zulage").checked) d.abwesenheiten.push({ art:"zulage", menge:1, einheit:"stk" });
+    if(document.getElementById("abwBox")){
+      abwTage().forEach(function(t){ d.abwesenheiten.push({ art:"urlaub", tag:t, menge:1, einheit:"tag" }); });
+      var ab = abwLesen();
+      if(d.datum){
+        if(ab.abwFeiertag) d.abwesenheiten.push({ art:"feiertag", tag:d.datum, menge:1, einheit:"tag" });
+        if(ab.abwKrank) d.abwesenheiten.push({ art:"krankenstand", tag:d.datum, menge:1, einheit:"tag" });
+        if(ab.abwSchule) d.abwesenheiten.push({ art:"schule", tag:d.datum, menge:1, einheit:"tag" });
+      }
+    }
     saveDraft();
     try{ d.daten = JSON.parse(lsGet(STORAGE_KEY) || "null"); }catch(e){ d.daten = null; }
     return d;
@@ -174,8 +183,9 @@
                   || d.regie.some(function(r){ return (Number(r.stunden) || 0) > 0; })
                   || d.werkstatt.some(function(w){ return (Number(w.stunden) || 0) > 0 || (w.beginn && w.ende); });
     var hatInhalt = !!d.auftraggeber && (photos.length > 0 || !!val("leistung").trim() || !!val("beschreibung").trim());
-    if(!hatStunden && !hatInhalt){
-      ergebnis("Nicht gesendet: Im Nachweis ist nichts eingetragen. Bitte Stunden eintragen (Zeiten, Regie oder Werkstatt) – oder einen Auftraggeber und dazu ein Foto oder eine Leistungsbeschreibung.", "err");
+    var hatAbw = d.abwesenheiten.some(function(a){ return a.art !== "zulage"; });
+    if(!hatStunden && !hatInhalt && !hatAbw){
+      ergebnis("Nicht gesendet: Im Nachweis ist nichts eingetragen. Bitte Stunden eintragen (Zeiten, Regie oder Werkstatt), eine Abwesenheit – oder einen Auftraggeber und dazu ein Foto oder eine Leistungsbeschreibung.", "err");
       return;
     }
     var heute = new Date(), heuteIso = heute.getFullYear() + "-" + String(heute.getMonth()+1).padStart(2,"0") + "-" + String(heute.getDate()).padStart(2,"0");
@@ -463,8 +473,9 @@
   /* ---------- „Sonstiges“ ersetzt durch „Stunden“: Wochen- und Monatsübersicht des angemeldeten Mitarbeiters ---------- */
   var stdTab = document.querySelector('.tab[data-target="sonstiges"]'), stdScreen = document.querySelector('[data-screen="sonstiges"]');
   if(stdTab && stdScreen){
-    stdTab.querySelector(".lbl").textContent = "Stunden";
-    var ic = stdTab.querySelector("svg"); if(ic) ic.innerHTML = '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>';
+    // unterer Reiter: Abwesenheiten (Urlaub, Feiertag, Krankenstand, Schule)
+    stdTab.querySelector(".lbl").textContent = "Abwesend";
+    var ic = stdTab.querySelector("svg"); if(ic) ic.innerHTML = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>';
     // Werkstattstunden wandern auf die Regie-Seite, der Rest von „Sonstiges“ entfällt
     var regieScreen = document.querySelector('[data-screen="regie"]'), wsListe = document.getElementById("wsList"), wsBtn = document.getElementById("addWsRow");
     if(regieScreen && wsListe && wsBtn){
@@ -482,7 +493,31 @@
       '<div class="std-kacheln" id="stdKacheln"></div>' +
       '<div class="std-tab" id="stdListe"></div>' +
       '<div class="std-info" id="stdInfo"></div>';
-    stdScreen.appendChild(box);
+    // „Meine Stunden“ als Fenster, geöffnet über den Knopf oben rechts
+    var stdSheet = document.createElement("div"); stdSheet.className = "sheet-backdrop"; stdSheet.id = "stdSheet"; stdSheet.hidden = true;
+    var stdInner = document.createElement("div"); stdInner.className = "sheet std-sheet"; stdInner.setAttribute("role", "dialog");
+    stdInner.appendChild(box);
+    var stdZu = document.createElement("button"); stdZu.type = "button"; stdZu.className = "ghost-btn"; stdZu.textContent = "Schließen";
+    stdZu.addEventListener("click", function(){ stdSheet.hidden = true; });
+    stdInner.appendChild(stdZu); stdSheet.appendChild(stdInner); document.body.appendChild(stdSheet);
+    stdSheet.addEventListener("click", function(e){ if(e.target === stdSheet) stdSheet.hidden = true; });
+    var stdTop = document.createElement("button"); stdTop.type = "button"; stdTop.className = "icon-btn std-top"; stdTop.id = "stdTopBtn";
+    stdTop.setAttribute("aria-label", "Meine Stunden"); stdTop.title = "Meine Stunden";
+    stdTop.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Stunden</span>';
+    var pdfB = document.getElementById("pdfBtn"); pdfB.parentNode.insertBefore(stdTop, pdfB);
+    stdTop.addEventListener("click", function(){ stdSheet.hidden = false; stdLaden(); });
+    // Abwesenheits-Formular
+    var abw = document.createElement("div"); abw.id = "abwBox";
+    abw.innerHTML =
+      '<div class="screen-title">Abwesenheit<span class="hint" id="abwHint">gilt für den Tag des Nachweises</span></div>' +
+      '<div class="abw-karte"><div class="abw-t">Urlaub</div>' +
+        '<div class="grid2"><label class="field"><span class="cap">von</span><input type="date" id="abwUrlVon"></label><label class="field"><span class="cap">bis</span><input type="date" id="abwUrlBis"></label></div>' +
+        '<div class="abw-info" id="abwUrlInfo"></div></div>' +
+      '<label class="abw-check"><input type="checkbox" id="abwFeiertag"><span><b>Feiertag</b><small class="abw-tag"></small></span></label>' +
+      '<label class="abw-check"><input type="checkbox" id="abwKrank"><span><b>Krankenstand</b><small class="abw-tag"></small></span></label>' +
+      '<label class="abw-check"><input type="checkbox" id="abwSchule"><span><b>Schule</b><small class="abw-tag"></small></span></label>' +
+      '<div class="std-info">Wird mit dem Nachweis ans Büro gesendet. Ein Nachweis nur mit Abwesenheit ist möglich – Datum im Reiter „Auftrag“ eintragen.</div>';
+    stdScreen.appendChild(abw);
   }
   var stdStand = { modus:"woche", ref:new Date() };
   try{ var gs = JSON.parse(lsGet("arbeitsnachweis-stunden-ansicht") || "null"); if(gs && gs.modus) stdStand.modus = gs.modus; }catch(e){}
@@ -552,8 +587,54 @@
       lsSet(key, JSON.stringify(r.data || [])); zeigen(r.data || [], false);
     }, function(){ var alt = null; try{ alt = JSON.parse(lsGet(key) || "null"); }catch(e){} if(alt) zeigen(alt, true); else liste.textContent = "Übersicht nicht erreichbar – kein Netz?"; });
   }
+  /* Abwesenheiten: im Entwurf mitspeichern, beim Senden als Abwesenheiten mitschicken */
+  var ABW_IDS = ["abwUrlVon","abwUrlBis","abwFeiertag","abwKrank","abwSchule"];
+  function abwLesen(){ var o = {}; ABW_IDS.forEach(function(id){ var f = document.getElementById(id); if(f) o[id] = f.type === "checkbox" ? f.checked : f.value; }); return o; }
+  function abwSetzen(o){ ABW_IDS.forEach(function(id){ var f = document.getElementById(id); if(!f) return; if(f.type === "checkbox") f.checked = !!(o && o[id]); else f.value = (o && o[id]) || ""; }); abwAnzeigen(); }
+  // Österreichische gesetzliche Feiertage (zählen nicht als Urlaubstag)
+  function feiertageAT(j){
+    var a = j % 19, b = Math.floor(j / 100), c = j % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+        h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+        mon = Math.floor((h + l - 7 * m + 114) / 31), tag = ((h + l - 7 * m + 114) % 31) + 1, ostern = new Date(j, mon - 1, tag, 12);
+    var plus = function(n){ var x = new Date(ostern); x.setDate(x.getDate() + n); return isoD(x); };
+    return ["01-01","01-06","05-01","08-15","10-26","11-01","12-08","12-25","12-26"].map(function(x){ return j + "-" + x; }).concat([plus(1), plus(39), plus(50), plus(60)]);
+  }
+  function abwTage(){
+    var o = abwLesen(), out = [];
+    if(o.abwUrlVon){
+      var a = new Date(o.abwUrlVon + "T12:00:00"), b = new Date((o.abwUrlBis || o.abwUrlVon) + "T12:00:00");
+      var ft = feiertageAT(a.getFullYear()).concat(feiertageAT(b.getFullYear()));
+      for(var d = new Date(a), n = 0; d <= b && n < 60; d.setDate(d.getDate() + 1), n++){ var s = isoD(d); if(d.getDay() !== 0 && d.getDay() !== 6 && ft.indexOf(s) < 0) out.push(s); }
+    }
+    return out;
+  }
+  function abwAnzeigen(){
+    if(!document.getElementById("abwBox")) return;
+    var dat = val("datum"), t = abwTage(), o = abwLesen();
+    document.querySelectorAll("#abwBox .abw-tag").forEach(function(s){ s.textContent = dat ? " am " + fmtD(dat) : " – bitte Datum im Reiter Auftrag eintragen"; });
+    var info = document.getElementById("abwUrlInfo");
+    if(o.abwUrlVon && o.abwUrlBis && o.abwUrlBis < o.abwUrlVon) info.textContent = "„bis“ liegt vor „von“ – bitte prüfen.";
+    else info.textContent = t.length ? t.length + (t.length === 1 ? " Urlaubstag" : " Urlaubstage") + " (Mo–Fr, ohne Feiertage)" : "";
+  }
+  ABW_IDS.forEach(function(id){ var f = document.getElementById(id); if(f) f.addEventListener("change", function(){
+    if(id === "abwUrlVon" && f.value && !val("abwUrlBis")) document.getElementById("abwUrlBis").value = f.value;
+    abwAnzeigen(); saveDraft();
+  }); });
+  var saveDraftBasis = saveDraft;
+  saveDraft = function(){
+    saveDraftBasis();
+    try{ var d = JSON.parse(lsGet(STORAGE_KEY) || "null"); if(d){ d.abwNeu = abwLesen(); lsSet(STORAGE_KEY, JSON.stringify(d)); } }catch(e){}
+  };
+  var restoreDraftBasis = restoreDraft;
+  restoreDraft = function(){
+    var r = restoreDraftBasis.apply(this, arguments);
+    try{ var d = JSON.parse(lsGet(STORAGE_KEY) || "null"); abwSetzen(d && d.abwNeu); }catch(e){ abwSetzen(null); }
+    return r;
+  };
+  document.getElementById("resetBtn").addEventListener("click", function(){ setTimeout(function(){ abwSetzen(null); }, 0); });
+  var datumFeld = document.getElementById("datum"); if(datumFeld) datumFeld.addEventListener("change", abwAnzeigen);
   if(stdTab){
-    stdTab.addEventListener("click", function(){ stdLaden(); });
+    stdTab.addEventListener("click", function(){ abwAnzeigen(); });
     document.querySelectorAll("[data-std]").forEach(function(b){ b.addEventListener("click", function(){ stdStand.modus = b.getAttribute("data-std"); lsSet("arbeitsnachweis-stunden-ansicht", JSON.stringify({ modus:stdStand.modus })); stdLaden(); }); });
     document.getElementById("stdPrev").addEventListener("click", function(){ var r = stdStand.ref; stdStand.ref = stdStand.modus === "woche" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() - 7) : new Date(r.getFullYear(), r.getMonth() - 1, 1); stdLaden(); });
     document.getElementById("stdNext").addEventListener("click", function(){ var r = stdStand.ref; stdStand.ref = stdStand.modus === "woche" ? new Date(r.getFullYear(), r.getMonth(), r.getDate() + 7) : new Date(r.getFullYear(), r.getMonth() + 1, 1); stdLaden(); });
