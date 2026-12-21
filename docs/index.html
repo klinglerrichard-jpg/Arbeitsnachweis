@@ -392,6 +392,7 @@ tr.ausgewaehlt td{background:var(--sel)}
         <h3 style="margin-bottom:10px">Mitarbeiter anlegen</h3>
         <form id="newMaForm" class="formrow">
           <label class="f">Name<input id="nmName" required autocomplete="off"></label>
+          <label class="f">Personalnummer<input id="nmPnr" autocomplete="off" style="max-width:130px"></label>
           <label class="f">E-Mail<input id="nmEmail" type="email" required autocomplete="off"></label>
           <label class="f">Startpasswort<input id="nmPw" type="text" minlength="8" required autocomplete="new-password" placeholder="mind. 8 Zeichen"></label>
           <label class="f">Rolle<select id="nmRolle"><option value="anwender">Anwender (Monteur)</option><option value="verwaltung">Verwaltung</option><option value="admin">Administrator</option></select></label>
@@ -399,7 +400,7 @@ tr.ausgewaehlt td{background:var(--sel)}
         </form>
       </div>
       <div class="panel"><div class="tw"><table>
-        <thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th class="no-print">Passwort</th><th class="no-print">Löschen</th></tr></thead>
+        <thead><tr><th>Name</th><th>Personalnr.</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th class="no-print">Passwort</th><th class="no-print">Löschen</th></tr></thead>
         <tbody id="maBody"></tbody>
       </table></div></div>
       <p class="no-print a-hinweis" id="maHinweis"></p>
@@ -483,7 +484,7 @@ function start(){
   sb.auth.getUser().then(function(r){
     if(!r.data || !r.data.user){ $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden"); return; }
     var uid = r.data.user.id;
-    sb.from("profiles").select("id,name,email,rolle,aktiv,created_at").order("name").then(function(res){
+    sb.from("profiles").select("id,name,personalnummer,email,rolle,aktiv,created_at").order("name").then(function(res){
       if(res.error){ toast(res.error.message, true); return; }
       profiles = res.data || [];
       me = profiles.find(function(p){ return p.id === uid; });
@@ -1637,7 +1638,7 @@ function tageSummen(){
 
 /* ---------- Mitarbeiter ---------- */
 function reloadProfiles(){
-  return sb.from("profiles").select("id,name,email,rolle,aktiv,created_at").order("name").then(function(r){ if(!r.error) profiles = r.data || []; });
+  return sb.from("profiles").select("id,name,personalnummer,email,rolle,aktiv,created_at").order("name").then(function(r){ if(!r.error) profiles = r.data || []; });
 }
 function istGeloescht(p){ return !p.aktiv && !p.email; }   // Kennzeichen „gelöscht“ (siehe Funktion mitarbeiter-admin)
 function renderMitarbeiter(){
@@ -1652,6 +1653,8 @@ function renderMitarbeiter(){
     var isMe = p.id === me.id;
     var name = el("input", { value:p.name || "", "aria-label":"Name", style:"width:100%;min-width:140px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)" });
     name.addEventListener("change", function(){ upd(p, { name: name.value.trim() }, "Name gespeichert"); });
+    var pnr = el("input", { value:p.personalnummer || "", "aria-label":"Personalnummer", placeholder:"–", style:"width:100px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface);font-variant-numeric:tabular-nums" });
+    pnr.addEventListener("change", function(){ upd(p, { personalnummer: pnr.value.trim() || null }, "Personalnummer gespeichert"); });
     var rolle = el("select", { "aria-label":"Rolle", disabled: isMe ? "disabled" : null }, ["anwender","verwaltung","admin"].map(function(r){ var o = el("option", { value:r, text:ROLLENNAME[r] }); if(r === p.rolle) o.selected = true; return o; }));
     rolle.addEventListener("change", function(){ upd(p, { rolle: rolle.value }, "Rolle geändert"); });
     var mail = el("input", { type:"email", value:p.email || "", "aria-label":"E-Mail", style:"width:100%;min-width:190px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)" });
@@ -1668,7 +1671,7 @@ function renderMitarbeiter(){
       pwBtn.disabled = true;
       callAdmin({ aktion:"passwort", id:p.id, passwort:pwIn.value }).then(function(ok){ pwBtn.disabled = false; if(ok){ pwIn.value = ""; toast("Neues Passwort für " + (p.name || p.email) + " gesetzt"); } });
     } });
-    if(!istAdmin){ [name, mail, rolle, status, pwIn, pwBtn].forEach(function(x){ x.disabled = true; }); }
+    if(!istAdmin){ [name, pnr, mail, rolle, status, pwIn, pwBtn].forEach(function(x){ x.disabled = true; }); }
     var darfLoeschen = !isMe && (istAdmin || p.rolle !== "admin");
     var del = el("button", { cls:"btn bad", text:"Löschen", disabled: darfLoeschen ? null : "disabled", title: isMe ? "Das eigene Konto kann nicht gelöscht werden" : (darfLoeschen ? "" : "Administratoren kann nur ein Administrator löschen") });
     var delT;
@@ -1691,7 +1694,7 @@ function renderMitarbeiter(){
       });
     });
     body.appendChild(el("tr", null, [
-      el("td", null, [name]), el("td", null, [mail]), el("td", null, [rolle]),
+      el("td", null, [name]), el("td", null, [pnr]), el("td", null, [mail]), el("td", null, [rolle]),
       el("td", null, [el("span", { cls:"pill " + (p.aktiv ? "aktiv" : "inaktiv"), text: p.aktiv ? "aktiv" : "gesperrt" }), " ", isMe ? el("small", { text:"(Sie)" }) : status]),
       el("td", { cls:"no-print" }, [el("span", { cls:"confirm" }, [pwIn, pwBtn])]),
       el("td", { cls:"no-print" }, [isMe ? el("small", { text:"–" }) : del])
@@ -1700,13 +1703,13 @@ function renderMitarbeiter(){
 }
 function upd(p, values, msg){
   sb.from("profiles").update(values).eq("id", p.id).select().single().then(function(r){
-    if(r.error){ toast("Speichern nicht möglich: " + r.error.message, true); return; }
+    if(r.error){ toast(/personalnummer|duplicate/i.test(r.error.message) ? "Diese Personalnummer ist schon vergeben." : "Speichern nicht möglich: " + r.error.message, true); reloadProfiles().then(renderMitarbeiter); return; }
     toast(msg); reloadProfiles().then(renderMitarbeiter);
   });
 }
 function callAdmin(body){
   return sb.functions.invoke("mitarbeiter-admin", { body: body }).then(function(r){
-    if(!r.error) return true;
+    if(!r.error) return r.data || true;
     var ctx = r.error.context;
     if(ctx && typeof ctx.json === "function") return ctx.json().then(function(j){ toast(j.fehler || "Fehler", true); return false; }, function(){ toast(r.error.message, true); return false; });
     toast(r.error.message, true); return false;
@@ -1718,8 +1721,13 @@ $("newMaForm").addEventListener("submit", function(ev){
   callAdmin({ aktion:"anlegen", name:$("nmName").value.trim(), email:$("nmEmail").value.trim(), passwort:$("nmPw").value, rolle:$("nmRolle").value }).then(function(ok){
     b.disabled = false;
     if(!ok) return;
-    toast($("nmName").value.trim() + " angelegt und freigeschaltet");
-    $("newMaForm").reset(); reloadProfiles().then(renderMitarbeiter);
+    var nm = $("nmName").value.trim(), pn = $("nmPnr").value.trim();
+    var fertig = function(){ toast(nm + " angelegt und freigeschaltet"); $("newMaForm").reset(); reloadProfiles().then(renderMitarbeiter); };
+    if(!pn || !ok.id) return fertig();
+    sb.from("profiles").update({ personalnummer: pn }).eq("id", ok.id).then(function(r){
+      if(r.error){ toast(nm + " angelegt – Personalnummer " + pn + (/personalnummer|duplicate/i.test(r.error.message) ? " ist aber schon vergeben" : " nicht gespeichert: " + r.error.message), true); $("newMaForm").reset(); reloadProfiles().then(renderMitarbeiter); return; }
+      fertig();
+    });
   });
 });
 
