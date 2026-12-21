@@ -439,7 +439,7 @@ tr.ausgewaehlt td{background:var(--sel)}
         </div>
         <div id="aZusammen" class="tw"><table id="aTable">
           <thead><tr><th>Mitarbeiter</th><th class="r">Arbeitszeit Std.</th><th class="r">Regie Std.</th><th class="r">Werkstatt Std.</th><th class="r">Krankenstand Tage</th><th class="r">Urlaub Tage</th><th class="r">Schule Tage</th><th class="r">Feiertag Tage</th><th class="r">Fortzahlung Std.</th><th class="r">Zulagen</th><th class="r">Nachweise</th></tr>
-            <tr class="filterzeile no-print"><th><input type="search" id="afName" placeholder="Name …"></th><th><select data-af="zeit" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="regie" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="werk" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="krank" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="urlaub" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="schule" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="feiertag" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="fortz" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="zulage" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="nachweise" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th></tr></thead>
+            <tr class="filterzeile no-print"><th><select id="afName" title="Mitarbeiter filtern"><option value="">Alle</option></select></th><th><select data-af="zeit" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="regie" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="werk" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="krank" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="urlaub" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="schule" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="feiertag" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="fortz" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="zulage" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="nachweise" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th></tr></thead>
           <tbody id="aBody"></tbody><tfoot id="aFoot"></tfoot>
         </table></div>
         <div id="aTage" class="tw hidden"><table id="aTagTable">
@@ -1700,7 +1700,7 @@ function loadAuswertung(){
   document.querySelector('section[data-pane="auswertung"] [data-print]').setAttribute("data-print", titel);
   var q = sb.from("nachweise").select("id,datum,status,erstellt_von,auftraggeber,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden,beschreibung)").gte("datum", z.von).lte("datum", z.bis);
   if($("aNur").value === "freigegeben") q = q.eq("status", "freigegeben");
-  var qa = sb.from("abwesenheiten").select("mitarbeiter_id,art,tag,menge,einheit,nachweise(datum,status)");
+  var qa = sb.from("abwesenheiten").select("mitarbeiter_id,art,tag,menge,einheit,nachweis_id,nachweise(datum,status,auftraggeber)");
   var qe = sb.from("stunden_eintraege").select("id,mitarbeiter_id,tag,art,menge,bemerkung").gte("tag", z.von).lte("tag", z.bis);
   var ql = aStand.lohn ? sb.from("lohn_vorbereitung").select("*").eq("monat", z.von) : Promise.resolve({ data:[] });
   $("aLohnBtn").setAttribute("aria-pressed", aStand.lohn ? "true" : "false");
@@ -1763,8 +1763,8 @@ function aZeigen(){
     ]));
   }
   if(!ma){ ausLohnliste = false; aMarkieren = null; }
-  $("aHinweis").textContent = ma ? "Werte in den Feldern werden sofort gespeichert. „aus Nachweis“ = in der App eingetragene Werte (nur lesbar)." :
-    "Übersicht: Zeile anklicken, um die Tage eines Mitarbeiters zu sehen und Werkstatt, Abwesenheiten, Fortzahlung und Zulagen einzutragen. Arbeitszeit und Regie kommen aus den Nachweisen (Zuordnung über den eingetragenen Namen).";
+  $("aHinweis").textContent = ma ? "Nur Anzeige: Alle Werte kommen aus den Nachweisen. Zum Ändern den unterstrichenen Wert anklicken – der Beleg öffnet sich und wird dort geändert. „Büro:“ = früherer Eintrag des Büros." :
+    "Übersicht: Zeile anklicken, um die Tage eines Mitarbeiters zu sehen. Alle Werte kommen aus den Nachweisen und können nur über den Beleg geändert werden (Zuordnung über den eingetragenen Namen).";
   var t = document.querySelector('section[data-pane="auswertung"] [data-print]'), basis = t.getAttribute("data-print").replace(/ · .*$/, "");
   if(ma){ var r = aRows.find(function(x){ return nameKey(x.name) === ma; }); t.setAttribute("data-print", basis + " · " + (r ? r.name : "")); tageZeigen(ma); }
   else { t.setAttribute("data-print", basis); uebersichtZeigen(); }
@@ -1775,10 +1775,14 @@ function uebersichtZeigen(){
   var body = $("aBody"); body.replaceChildren(); $("aFoot").replaceChildren();
   if(!aRows.length){ body.appendChild(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Keine Daten in diesem Zeitraum." })])); return; }
   var cols = ["zeit","regie","werk","krank","urlaub","schule","feiertag","fortz","zulage","nachweise"];
-  var fName = nameKey($("afName").value || ""), fCols = {};
+  var fs = $("afName"), fVor = fs.value;
+  fs.replaceChildren(el("option", { value:"", text:"Alle" }));
+  aRows.forEach(function(r){ fs.appendChild(el("option", { value:nameKey(r.name), text:r.name })); });
+  fs.value = aRows.some(function(r){ return nameKey(r.name) === fVor; }) ? fVor : "";
+  var fName = fs.value, fCols = {};
   document.querySelectorAll("#aTable [data-af]").forEach(function(s){ if(s.value) fCols[s.getAttribute("data-af")] = s.value; });
   var zeilen = aRows.filter(function(r){
-    if(fName && nameKey(r.name).indexOf(fName) < 0) return false;
+    if(fName && nameKey(r.name) !== fName) return false;
     return Object.keys(fCols).every(function(c){ var v = Number(r[c]) || 0; return fCols[c] === "mit" ? v > 0 : v === 0; });
   });
   if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Kein Mitarbeiter passt zum Filter." })])); }
@@ -1794,16 +1798,19 @@ function tageZeigen(ma){
   var body = $("aTagBody"), foot = $("aTagFoot"); body.replaceChildren(); foot.replaceChildren();
   var tage = {}, d = new Date(aStand.von + "T12:00:00"), ende = new Date(aStand.bis + "T12:00:00"), heute = iso(new Date());
   if((ende - d) / 864e5 > 370){ body.appendChild(el("tr", null, [el("td", { colspan:8, cls:"empty", text:"Zeitraum zu lang für die Tagesansicht (max. 1 Jahr)." })])); return; }
-  for(; d <= ende; d.setDate(d.getDate() + 1)){ tage[iso(d)] = { zeit:0, regie:0, nwWerk:0, nwWerkTxt:[], nwAbw:[], nwFortz:0, nwZulage:0, e:{}, zeitNw:[], regieNw:[] }; }
+  for(; d <= ende; d.setDate(d.getDate() + 1)){ tage[iso(d)] = { zeit:0, regie:0, nwWerk:0, nwWerkTxt:[], nwAbw:[], nwFortz:0, nwZulage:0, e:{}, zeitNw:[], regieNw:[], werkNw:[], abwNw:[], fortzNw:[], zulNw:[] }; }
   function merk(liste, n, h){ var x = liste.find(function(y){ return y.id === n.id; }); if(x) x.h += h; else liste.push({ id:n.id, kunde:n.auftraggeber || "(ohne Auftraggeber)", h:h }); }
   aDaten.nachweise.forEach(function(n){
     var t = tage[n.datum]; if(!t) return; var creator = profName(n.erstellt_von);
     (n.zeiten||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma){ var h = Number(x.stunden) || 0; t.zeit += h; merk(t.zeitNw, n, h); } });
     (n.regiestunden||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma){ var h = Number(x.stunden) || 0; t.regie += h; merk(t.regieNw, n, h); } });
-    (n.werkstattstunden||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma){ t.nwWerk += Number(x.stunden) || 0; if(x.beschreibung) t.nwWerkTxt.push(x.beschreibung); } });
+    (n.werkstattstunden||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma){ var h = Number(x.stunden) || 0; t.nwWerk += h; merk(t.werkNw, n, h); if(x.beschreibung) t.nwWerkTxt.push(x.beschreibung); } });
   });
   aDaten.abw.forEach(function(a){ var t = tage[a._tag]; if(!t || nameKey(profName(a.mitarbeiter_id)) !== ma) return;
-    if(ABW[a.art]) t.nwAbw.push(ABW[a.art]); else if(a.art === "fortzahlung") t.nwFortz += Number(a.menge) || 0; else if(a.art === "zulage") t.nwZulage++; });
+    var nw = { id:a.nachweis_id, auftraggeber:(a.nachweise && a.nachweise.auftraggeber) || "" };
+    if(ABW[a.art]){ t.nwAbw.push(ABW[a.art]); if(nw.id) merk(t.abwNw, nw, 1); }
+    else if(a.art === "fortzahlung"){ var h = Number(a.menge) || 0; t.nwFortz += h; if(nw.id) merk(t.fortzNw, nw, h); }
+    else if(a.art === "zulage"){ t.nwZulage++; if(nw.id) merk(t.zulNw, nw, 1); } });
   aDaten.eintraege.forEach(function(e){ var t = tage[e.tag]; if(t && e.mitarbeiter_id === pid) t.e[e.art] = e; });
   var summe = { zeit:0, regie:0, werk:0, fortz:0, zulage:0, abw:{} };
   Object.keys(tage).forEach(function(tag){
@@ -1814,39 +1821,13 @@ function tageZeigen(ma){
     summe.fortz += t.nwFortz + (fortE ? Number(fortE.menge) : 0); summe.zulage += t.nwZulage + (zulE ? 1 : 0);
     if(abwArt) summe.abw[abwArt] = (summe.abw[abwArt] || 0) + 1;
     t.nwAbw.forEach(function(x){ var k = Object.keys(ABW).find(function(a){ return ABW[a] === x; }); summe.abw[k] = (summe.abw[k] || 0) + 1; });
-    var aus = function(txt){ return txt ? el("span", { cls:"aus-nw", text:"aus Nachweis: " + txt }) : null; };
-    var nwerk = el("input", { type:"number", min:"0", step:"0.25", value: werkE ? String(Number(werkE.menge)) : "", "aria-label":"Werkstatt Stunden " + fmtDate(tag) });
-    var nwtxt = el("input", { type:"text", value: werkE && werkE.bemerkung ? werkE.bemerkung : "", placeholder:"Tätigkeit", "aria-label":"Werkstatt Tätigkeit " + fmtDate(tag) });
-    var abw = el("select", { "aria-label":"Abwesenheit " + fmtDate(tag) }, [el("option", { value:"", text:"–" })].concat(Object.keys(ABW).map(function(a){ return el("option", { value:a, text:ABW[a] }); })));
-    abw.value = abwArt;
-    var fortz = el("input", { type:"number", min:"0", step:"0.25", value: fortE ? String(Number(fortE.menge)) : "", "aria-label":"Fortzahlung Stunden " + fmtDate(tag) });
-    var zul = el("input", { type:"checkbox", "aria-label":"Zulage " + fmtDate(tag) }); zul.checked = !!zulE;
-    if(!pid){ [nwerk, nwtxt, abw, fortz, zul].forEach(function(x){ x.disabled = true; }); }
-    var tdW = el("td", { cls:"r" }, [nwerk, aus(t.nwWerk ? fmtH(t.nwWerk) + " Std." : "")]);
-    var tdT = el("td", null, [nwtxt, aus(t.nwWerkTxt.join("; "))]);
-    var tdA = el("td", null, [abw, aus(t.nwAbw.join(", "))]);
-    var tdF = el("td", { cls:"r" }, [fortz, aus(t.nwFortz ? fmtH(t.nwFortz) + " Std." : "")]);
-    var tdZ = el("td", null, [zul, aus(t.nwZulage ? "ja" : "")]);
-    function ok(td){ td.classList.add("gespeichert"); setTimeout(function(){ td.classList.remove("gespeichert"); }, 900); }
-    function speichern(art, menge, bemerkung, td){
-      var p = menge > 0 ? sb.from("stunden_eintraege").upsert({ mitarbeiter_id:pid, tag:tag, art:art, menge:menge, bemerkung:bemerkung || null }, { onConflict:"mitarbeiter_id,tag,art" }).select().single()
-                        : sb.from("stunden_eintraege").delete().eq("mitarbeiter_id", pid).eq("tag", tag).eq("art", art);
-      return p.then(function(r){
-        if(r.error){ toast("Speichern fehlgeschlagen: " + r.error.message, true); return; }
-        aDaten.eintraege = aDaten.eintraege.filter(function(e){ return !(e.mitarbeiter_id === pid && e.tag === tag && e.art === art); });
-        if(menge > 0 && r.data) aDaten.eintraege.push(r.data);
-        ok(td); aBerechnen(); $("aMa").value = ma; tageSummen();
-      });
-    }
-    nwerk.addEventListener("change", function(){ speichern("werkstatt", parseFloat(nwerk.value.replace(",", ".")) || 0, nwtxt.value.trim(), tdW); });
-    nwtxt.addEventListener("change", function(){ var m = parseFloat(nwerk.value.replace(",", ".")) || 0; if(m > 0) speichern("werkstatt", m, nwtxt.value.trim(), tdT); else if(nwtxt.value.trim()) toast("Bitte zuerst die Werkstatt-Stunden eintragen.", true); });
-    abw.addEventListener("change", function(){
-      var neu = abw.value, kette = Promise.resolve();
-      Object.keys(ABW).forEach(function(a){ if(a !== neu && t.e[a]) kette = kette.then(function(){ delete t.e[a]; return speichern(a, 0, null, tdA); }); });
-      if(neu) kette = kette.then(function(){ return speichern(neu, 1, null, tdA).then(function(){ t.e[neu] = true; }); });
-    });
-    fortz.addEventListener("change", function(){ speichern("fortzahlung", parseFloat(fortz.value.replace(",", ".")) || 0, null, tdF); });
-    zul.addEventListener("change", function(){ speichern("zulage", zul.checked ? 1 : 0, null, tdZ); });
+    // Nur Anzeige: Werte kommen aus den Nachweisen und werden nur über den Beleg geändert
+    var buero = function(txt){ return txt ? el("span", { cls:"aus-nw", title:"Früherer Eintrag des Büros (nur Anzeige)", text:"Büro: " + txt }) : null; };
+    var tdW = belegZelle(t.nwWerk, t.werkNw, "Werkstatt", tag); if(werkE) tdW.appendChild(buero(fmtH(Number(werkE.menge)) + " Std."));
+    var tdT = el("td", { text:t.nwWerkTxt.join("; ") }); if(werkE && werkE.bemerkung) tdT.appendChild(buero(werkE.bemerkung));
+    var tdA = belegText(t.nwAbw.join(", "), t.abwNw, "Abwesenheit", tag); if(abwArt) tdA.appendChild(buero(ABW[abwArt]));
+    var tdF = belegZelle(t.nwFortz, t.fortzNw, "Fortzahlung", tag); if(fortE) tdF.appendChild(buero(fmtH(Number(fortE.menge)) + " Std."));
+    var tdZ = belegText(t.nwZulage ? "ja" : "", t.zulNw, "Zulage", tag); if(zulE) tdZ.appendChild(buero("ja"));
     var mark = aMarkieren && aMarkieren.some(function(a){
       if(t.e[a]) return true;
       if(a === "zulage") return t.nwZulage > 0;
@@ -1861,21 +1842,21 @@ function tageZeigen(ma){
     ]));
   });
   tageSummen();
-  if(!pid) toast("Dieser Name ist kein angelegter Mitarbeiter – Eintragen ist nur für angelegte Mitarbeiter möglich.", true);
-  if(aDaten.fehlerEintraege) toast("Eintragen ist erst nach dem Datenbank-Update möglich.", true);
 }
 /* Stunden in der Tagesansicht anklickbar: öffnet den zugehörigen Nachweis (bei mehreren: Auswahl) */
-function belegZelle(stunden, liste, art, tag){
-  var td = el("td", { cls:"r num" });
-  if(!stunden && !liste.length) return td;
-  var b = el("button", { cls:"beleg-link", type:"button", text:fmtH(stunden),
+function belegText(text, liste, art, tag){ return belegZelle(0, liste, art, tag, text || ""); }
+function belegZelle(stunden, liste, art, tag, text){
+  var td = el("td", { cls: text === undefined ? "r num" : "" });
+  if(text === undefined ? (!stunden && !liste.length) : !text) return td;
+  if(!liste.length){ td.appendChild(document.createTextNode(text === undefined ? fmtH(stunden) : text)); return td; }
+  var b = el("button", { cls:"beleg-link", type:"button", text: text === undefined ? fmtH(stunden) : text,
     title: liste.length === 1 ? art + " aus Nachweis „" + liste[0].kunde + "“ öffnen" : liste.length + " Nachweise – zum Auswählen klicken" });
   b.addEventListener("click", function(e){
     e.stopPropagation();
     if(liste.length === 1){ belegOeffnen(liste[0].id); return; }
     document.querySelectorAll(".beleg-menu").forEach(function(m){ m.remove(); });
     var m = el("div", { cls:"beleg-menu", role:"menu" }, [el("div", { cls:"beleg-menu-t", text:art + " am " + fmtDate(tag) })].concat(liste.map(function(x){
-      return el("button", { type:"button", role:"menuitem", onclick:function(){ m.remove(); belegOeffnen(x.id); } }, [el("span", { text:x.kunde }), el("b", { cls:"num", text:fmtH(x.h) + " Std." })]);
+      return el("button", { type:"button", role:"menuitem", onclick:function(){ m.remove(); belegOeffnen(x.id); } }, [el("span", { text:x.kunde }), el("b", { cls:"num", text: text === undefined ? fmtH(x.h) + " Std." : "" })]);
     })));
     td.appendChild(m);
     setTimeout(function(){ document.addEventListener("click", function weg(ev){ if(!m.contains(ev.target)){ m.remove(); document.removeEventListener("click", weg); } }); }, 0);
