@@ -57,12 +57,11 @@
     if(fz) d.abwesenheiten.push({ art:"fortzahlung", menge:fz, einheit:"std" });
     if(document.getElementById("zulage").checked) d.abwesenheiten.push({ art:"zulage", menge:1, einheit:"stk" });
     if(document.getElementById("abwBox")){
-      abwTage().forEach(function(t){ d.abwesenheiten.push({ art:"urlaub", tag:t, menge:1, einheit:"tag" }); });
+      ABW_ZR.forEach(function(z){ abwTage(z.k).forEach(function(t){ d.abwesenheiten.push({ art:z.art, tag:t, menge:1, einheit:"tag" }); }); });
       var ab = abwLesen();
       if(d.datum){
         if(ab.abwFeiertag) d.abwesenheiten.push({ art:"feiertag", tag:d.datum, menge:1, einheit:"tag" });
-        if(ab.abwKrank) d.abwesenheiten.push({ art:"krankenstand", tag:d.datum, menge:1, einheit:"tag" });
-        if(ab.abwSchule) d.abwesenheiten.push({ art:"schule", tag:d.datum, menge:1, einheit:"tag" });
+        if(ab.abwFortz) d.abwesenheiten.push({ art:"fortzahlung", tag:d.datum, menge:8, einheit:"std" });   // ganzer Tag = 8 Std., im Portal änderbar
       }
     }
     saveDraft();
@@ -504,19 +503,22 @@
     var stdTop = document.createElement("button"); stdTop.type = "button"; stdTop.className = "icon-btn std-top"; stdTop.id = "stdTopBtn";
     stdTop.setAttribute("aria-label", "Meine Stunden"); stdTop.title = "Meine Stunden";
     stdTop.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Stunden</span>';
-    var pdfB = document.getElementById("pdfBtn"); pdfB.parentNode.insertBefore(stdTop, pdfB);
+    var pdfB = document.getElementById("pdfBtn"); pdfB.parentNode.insertBefore(stdTop, pdfB); pdfB.hidden = true; pdfB.style.display = "none";   // PDF über „Signatur“
     stdTop.addEventListener("click", function(){ stdSheet.hidden = false; stdLaden(); });
     // Abwesenheits-Formular
+    function abwKarte(k, titel, mitHaken){
+      return '<div class="abw-karte" id="abwK' + k + '">' +
+        (mitHaken ? '<label class="abw-kopf"><input type="checkbox" id="abw' + k + 'An"><b>' + titel + '</b></label>' : '<div class="abw-t">' + titel + '</div>') +
+        '<div class="grid2 abw-vb"' + (mitHaken ? ' hidden' : '') + '><label class="field"><span class="cap">von</span><input type="date" id="abw' + k + 'Von"></label><label class="field"><span class="cap">bis</span><input type="date" id="abw' + k + 'Bis"></label></div>' +
+        '<div class="abw-info" id="abw' + k + 'Info"></div></div>';
+    }
     var abw = document.createElement("div"); abw.id = "abwBox";
     abw.innerHTML =
       '<div class="screen-title">Abwesenheit<span class="hint" id="abwHint">gilt für den Tag des Nachweises</span></div>' +
-      '<div class="abw-karte"><div class="abw-t">Urlaub</div>' +
-        '<div class="grid2"><label class="field"><span class="cap">von</span><input type="date" id="abwUrlVon"></label><label class="field"><span class="cap">bis</span><input type="date" id="abwUrlBis"></label></div>' +
-        '<div class="abw-info" id="abwUrlInfo"></div></div>' +
+      abwKarte("Url", "Urlaub", false) + abwKarte("Kr", "Krankenstand", true) + abwKarte("Sc", "Schule", true) +
       '<label class="abw-check"><input type="checkbox" id="abwFeiertag"><span><b>Feiertag</b><small class="abw-tag"></small></span></label>' +
-      '<label class="abw-check"><input type="checkbox" id="abwKrank"><span><b>Krankenstand</b><small class="abw-tag"></small></span></label>' +
-      '<label class="abw-check"><input type="checkbox" id="abwSchule"><span><b>Schule</b><small class="abw-tag"></small></span></label>' +
-      '<div class="std-info">Wird mit dem Nachweis ans Büro gesendet. Ein Nachweis nur mit Abwesenheit ist möglich – Datum im Reiter „Auftrag“ eintragen.</div>';
+      '<label class="abw-check"><input type="checkbox" id="abwFortz"><span><b>Andere Fortzahlung</b><small class="abw-tag"></small></span></label>' +
+      '<div class="std-info">Wird mit dem Nachweis ans Büro gesendet. Ein Nachweis nur mit Abwesenheit ist möglich. Von–bis zählt nur Montag bis Freitag ohne Feiertage.</div>';
     stdScreen.appendChild(abw);
   }
   var stdStand = { modus:"woche", ref:new Date() };
@@ -588,10 +590,16 @@
     }, function(){ var alt = null; try{ alt = JSON.parse(lsGet(key) || "null"); }catch(e){} if(alt) zeigen(alt, true); else liste.textContent = "Übersicht nicht erreichbar – kein Netz?"; });
   }
   /* Abwesenheiten: im Entwurf mitspeichern, beim Senden als Abwesenheiten mitschicken */
-  var ABW_IDS = ["abwUrlVon","abwUrlBis","abwFeiertag","abwKrank","abwSchule"];
+  var ABW_IDS = ["abwUrlVon","abwUrlBis","abwKrAn","abwKrVon","abwKrBis","abwScAn","abwScVon","abwScBis","abwFeiertag","abwFortz"];
+  var ABW_ZR = [{ k:"Url", art:"urlaub", name:["Urlaubstag","Urlaubstage"] }, { k:"Kr", art:"krankenstand", name:["Krankenstandstag","Krankenstandstage"], haken:true }, { k:"Sc", art:"schule", name:["Schultag","Schultage"], haken:true }];
   function abwLesen(){ var o = {}; ABW_IDS.forEach(function(id){ var f = document.getElementById(id); if(f) o[id] = f.type === "checkbox" ? f.checked : f.value; }); return o; }
-  function abwSetzen(o){ ABW_IDS.forEach(function(id){ var f = document.getElementById(id); if(!f) return; if(f.type === "checkbox") f.checked = !!(o && o[id]); else f.value = (o && o[id]) || ""; }); abwAnzeigen(); }
-  // Österreichische gesetzliche Feiertage (zählen nicht als Urlaubstag)
+  function abwSetzen(o){
+    o = o || {};
+    if(o.abwKrank && !o.abwKrAn){ o.abwKrAn = true; } if(o.abwSchule && !o.abwScAn){ o.abwScAn = true; }   // ältere Entwürfe
+    ABW_IDS.forEach(function(id){ var f = document.getElementById(id); if(!f) return; if(f.type === "checkbox") f.checked = !!o[id]; else f.value = o[id] || ""; });
+    abwAnzeigen();
+  }
+  // Österreichische gesetzliche Feiertage (zählen nicht als Abwesenheitstag)
   function feiertageAT(j){
     var a = j % 19, b = Math.floor(j / 100), c = j % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
         h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
@@ -599,25 +607,33 @@
     var plus = function(n){ var x = new Date(ostern); x.setDate(x.getDate() + n); return isoD(x); };
     return ["01-01","01-06","05-01","08-15","10-26","11-01","12-08","12-25","12-26"].map(function(x){ return j + "-" + x; }).concat([plus(1), plus(39), plus(50), plus(60)]);
   }
-  function abwTage(){
-    var o = abwLesen(), out = [];
-    if(o.abwUrlVon){
-      var a = new Date(o.abwUrlVon + "T12:00:00"), b = new Date((o.abwUrlBis || o.abwUrlVon) + "T12:00:00");
-      var ft = feiertageAT(a.getFullYear()).concat(feiertageAT(b.getFullYear()));
-      for(var d = new Date(a), n = 0; d <= b && n < 60; d.setDate(d.getDate() + 1), n++){ var s = isoD(d); if(d.getDay() !== 0 && d.getDay() !== 6 && ft.indexOf(s) < 0) out.push(s); }
+  function abwTage(k){
+    var o = abwLesen(), von = o["abw" + k + "Von"], bis = o["abw" + k + "Bis"] || von, out = [];
+    if(k !== "Url" && !o["abw" + k + "An"]) return out;
+    if(von && bis >= von){
+      var a = new Date(von + "T12:00:00"), b = new Date(bis + "T12:00:00"), ft = feiertageAT(a.getFullYear()).concat(feiertageAT(b.getFullYear()));
+      for(var d = new Date(a), n = 0; d <= b && n < 120; d.setDate(d.getDate() + 1), n++){ var s = isoD(d); if(d.getDay() !== 0 && d.getDay() !== 6 && ft.indexOf(s) < 0) out.push(s); }
     }
     return out;
   }
   function abwAnzeigen(){
     if(!document.getElementById("abwBox")) return;
-    var dat = val("datum"), t = abwTage(), o = abwLesen();
+    var dat = val("datum"), o = abwLesen();
     document.querySelectorAll("#abwBox .abw-tag").forEach(function(s){ s.textContent = dat ? " am " + fmtD(dat) : " – bitte Datum im Reiter Auftrag eintragen"; });
-    var info = document.getElementById("abwUrlInfo");
-    if(o.abwUrlVon && o.abwUrlBis && o.abwUrlBis < o.abwUrlVon) info.textContent = "„bis“ liegt vor „von“ – bitte prüfen.";
-    else info.textContent = t.length ? t.length + (t.length === 1 ? " Urlaubstag" : " Urlaubstage") + " (Mo–Fr, ohne Feiertage)" : "";
+    ABW_ZR.forEach(function(z){
+      var an = !z.haken || o["abw" + z.k + "An"], karte = document.getElementById("abwK" + z.k), info = document.getElementById("abw" + z.k + "Info");
+      karte.querySelector(".abw-vb").hidden = !an; karte.classList.toggle("an", !!(z.haken && an));
+      var von = o["abw" + z.k + "Von"], bis = o["abw" + z.k + "Bis"], t = abwTage(z.k);
+      if(!an) info.textContent = "";
+      else if(von && bis && bis < von) info.textContent = "„bis“ liegt vor „von“ – bitte prüfen.";
+      else if(von && !t.length) info.textContent = "Kein Arbeitstag im Zeitraum (Wochenende oder Feiertag).";
+      else info.textContent = t.length ? t.length + " " + z.name[t.length === 1 ? 0 : 1] + " (Mo–Fr, ohne Feiertage)" : "";
+    });
   }
   ABW_IDS.forEach(function(id){ var f = document.getElementById(id); if(f) f.addEventListener("change", function(){
-    if(id === "abwUrlVon" && f.value && !val("abwUrlBis")) document.getElementById("abwUrlBis").value = f.value;
+    var m = /^abw(Url|Kr|Sc)(An|Von)$/.exec(id);
+    if(m && m[2] === "An" && f.checked){ var v = document.getElementById("abw" + m[1] + "Von"), b = document.getElementById("abw" + m[1] + "Bis"); if(!v.value) v.value = val("datum"); if(!b.value) b.value = v.value; }
+    if(m && m[2] === "Von" && f.value){ var bb = document.getElementById("abw" + m[1] + "Bis"); if(!bb.value || bb.value < f.value) bb.value = f.value; }
     abwAnzeigen(); saveDraft();
   }); });
   var saveDraftBasis = saveDraft;
@@ -625,6 +641,8 @@
     saveDraftBasis();
     try{ var d = JSON.parse(lsGet(STORAGE_KEY) || "null"); if(d){ d.abwNeu = abwLesen(); lsSet(STORAGE_KEY, JSON.stringify(d)); } }catch(e){}
   };
+  // Kopf-Felder waren direkt an die alte Speicherfunktion gebunden – umhängen, damit Abwesenheiten beim Tippen nicht verloren gehen
+  headerIds.forEach(function(id){ var f = document.getElementById(id); if(f){ f.removeEventListener("input", saveDraftBasis); f.addEventListener("input", function(){ saveDraft(); }); } });
   var restoreDraftBasis = restoreDraft;
   restoreDraft = function(){
     var r = restoreDraftBasis.apply(this, arguments);
@@ -1123,3 +1141,50 @@
     setInterval(function(){ ausgangSenden(); korrekturZahl(); }, 90000);
   })();
 
+
+/* ---------- Barcode-Scanner für die Auftragsnummer (Foto → Erkennung, auch in der APK ohne Kamera-Freigabe) ---------- */
+(function(){
+  var feld = document.getElementById("auftragsnr"); if(!feld) return;
+  var hülle = document.createElement("div"); hülle.className = "scan-huelle"; feld.parentNode.insertBefore(hülle, feld); hülle.appendChild(feld);
+  var knopf = document.createElement("button"); knopf.type = "button"; knopf.className = "scan-btn"; knopf.id = "scanBtn"; knopf.title = "Barcode scannen"; knopf.setAttribute("aria-label", "Barcode scannen");
+  knopf.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>';
+  hülle.appendChild(knopf);
+  var datei = document.createElement("input"); datei.type = "file"; datei.accept = "image/*"; datei.setAttribute("capture", "environment"); datei.hidden = true; datei.id = "scanFile"; hülle.appendChild(datei);
+  function gesperrt(){ return feld.readOnly; }
+  setInterval(function(){ knopf.hidden = gesperrt(); }, 800);
+  knopf.addEventListener("click", function(){ if(gesperrt()) return; datei.value = ""; datei.click(); });
+  function bildLaden(f){ return new Promise(function(ok, fehl){ var url = URL.createObjectURL(f), img = new Image(); img.onload = function(){ ok(img); }; img.onerror = fehl; img.src = url; }); }
+  function leinwand(img, max, drehen){
+    var s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+    var c = document.createElement("canvas"); c.width = drehen ? h : w; c.height = drehen ? w : h; var x = c.getContext("2d");
+    if(drehen){ x.translate(h, 0); x.rotate(Math.PI / 2); } x.drawImage(img, 0, 0, w, h); return c;
+  }
+  function zxing(c){
+    var Z = window.ZXing; if(!Z) return null;
+    var hints = new Map(); hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.ITF, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.CODABAR, Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.DATA_MATRIX]);
+    var r = new Z.MultiFormatReader(); r.setHints(hints);
+    var lum = new Z.HTMLCanvasElementLuminanceSource(c);
+    try{ return r.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(lum))).getText(); }catch(e){}
+    try{ return r.decode(new Z.BinaryBitmap(new Z.GlobalHistogramBinarizer(lum))).getText(); }catch(e){}
+    return null;
+  }
+  async function erkennen(img){
+    if("BarcodeDetector" in window){
+      try{ var bd = new BarcodeDetector(), t = await bd.detect(img); if(t && t.length) return t[0].rawValue; }catch(e){}
+    }
+    var versuche = [[1600,false],[1000,false],[1600,true],[2400,false],[700,false]];
+    for(var i = 0; i < versuche.length; i++){ var txt = zxing(leinwand(img, versuche[i][0], versuche[i][1])); if(txt) return txt; await new Promise(function(r){ setTimeout(r, 0); }); }
+    return null;
+  }
+  datei.addEventListener("change", async function(){
+    var f = datei.files && datei.files[0]; if(!f) return;
+    knopf.disabled = true; knopf.classList.add("laeuft"); toast("Barcode wird gelesen …");
+    try{
+      var txt = await erkennen(await bildLaden(f));
+      if(txt){ feld.value = String(txt).trim(); feld.dispatchEvent(new Event("input", { bubbles:true })); feld.dispatchEvent(new Event("change", { bubbles:true })); toast("Auftragsnummer erkannt: " + feld.value); }
+      else toast("Kein Barcode erkannt – bitte näher und gerade fotografieren oder Nummer eintippen.");
+    }catch(e){ toast("Barcode konnte nicht gelesen werden."); }
+    knopf.disabled = false; knopf.classList.remove("laeuft");
+  });
+})();
