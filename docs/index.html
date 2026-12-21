@@ -203,6 +203,14 @@ tr.ausgewaehlt td{background:var(--sel)}
 .exp-menu button small{color:var(--muted);font-weight:500}
 .exp-menu button:hover,.exp-menu button:focus-visible{background:var(--brand-soft)}
 .exp-menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.beleg-link{all:unset;cursor:pointer;color:var(--brand);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:2px 4px;border-radius:4px}
+.beleg-link:hover,.beleg-link:focus-visible{background:var(--sel);color:var(--sel-ink);text-decoration:none}
+.beleg-anz{font-size:.7rem;color:var(--muted);margin-left:3px}
+.beleg-menu{position:absolute;right:0;top:100%;z-index:30;min-width:240px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:4px;text-align:left}
+.beleg-menu-t{font-size:.75rem;color:var(--muted);padding:6px 8px}
+.beleg-menu button{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:12px;width:calc(100% - 16px);padding:7px 8px;border-radius:6px}
+.beleg-menu button:hover{background:var(--sel)}
+@media print{.beleg-link{text-decoration:none;color:inherit}.beleg-anz{display:none}}
 .a-filters{align-items:flex-end}
 .n-ansicht{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:2px}
 .a-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -579,6 +587,8 @@ function loadList(){
   aktivLaden();
 }
 
+var belegHerkunft = null;
+function belegOeffnen(id){ belegHerkunft = "auswertung"; show("nachweise"); openDetail(id); }
 function closeDetail(){ $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
 function openDetail(id){
   sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*), serviceauftraege(id,nummer,kunde)").eq("id", id).single().then(function(r){
@@ -601,7 +611,9 @@ function renderDetail(){
   var n = current, w = $("detailWrap");
   $("listWrap").classList.add("hidden"); w.classList.remove("hidden"); w.replaceChildren();
   var head = el("div", { cls:"head" }, [
-    el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeDetail(); } }),
+    belegHerkunft === "auswertung"
+      ? el("button", { cls:"btn no-print", text:"← Zurück zur Stundenauswertung", onclick:function(){ belegHerkunft = null; closeDetail(); show("auswertung"); } })
+      : el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeDetail(); } }),
     el("h1", { text:"Arbeitsnachweis vom " + fmtDate(n.datum) }), npill(n), el("span", { cls:"sp" }),
     can("verwaltung") ? el("button", { cls:"btn primary no-print", text:"Bearbeiten", onclick:function(){ renderEdit(); } }) : null,
     n.pdf_pfad ? el("button", { cls:"btn", text: n.bearbeitet_am ? "PDF (Stand beim Einreichen)" : "PDF öffnen", onclick:function(){ openFile(n.pdf_pfad); } }) : null,
@@ -1563,11 +1575,12 @@ function tageZeigen(ma){
   var body = $("aTagBody"), foot = $("aTagFoot"); body.replaceChildren(); foot.replaceChildren();
   var tage = {}, d = new Date(aStand.von + "T12:00:00"), ende = new Date(aStand.bis + "T12:00:00"), heute = iso(new Date());
   if((ende - d) / 864e5 > 370){ body.appendChild(el("tr", null, [el("td", { colspan:8, cls:"empty", text:"Zeitraum zu lang für die Tagesansicht (max. 1 Jahr)." })])); return; }
-  for(; d <= ende; d.setDate(d.getDate() + 1)){ tage[iso(d)] = { zeit:0, regie:0, nwWerk:0, nwWerkTxt:[], nwAbw:[], nwFortz:0, nwZulage:0, e:{} }; }
+  for(; d <= ende; d.setDate(d.getDate() + 1)){ tage[iso(d)] = { zeit:0, regie:0, nwWerk:0, nwWerkTxt:[], nwAbw:[], nwFortz:0, nwZulage:0, e:{}, zeitNw:[], regieNw:[] }; }
+  function merk(liste, n, h){ var x = liste.find(function(y){ return y.id === n.id; }); if(x) x.h += h; else liste.push({ id:n.id, kunde:n.auftraggeber || "(ohne Auftraggeber)", h:h }); }
   aDaten.nachweise.forEach(function(n){
     var t = tage[n.datum]; if(!t) return; var creator = profName(n.erstellt_von);
-    (n.zeiten||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma) t.zeit += Number(x.stunden) || 0; });
-    (n.regiestunden||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma) t.regie += Number(x.stunden) || 0; });
+    (n.zeiten||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma){ var h = Number(x.stunden) || 0; t.zeit += h; merk(t.zeitNw, n, h); } });
+    (n.regiestunden||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma){ var h = Number(x.stunden) || 0; t.regie += h; merk(t.regieNw, n, h); } });
     (n.werkstattstunden||[]).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === ma){ t.nwWerk += Number(x.stunden) || 0; if(x.beschreibung) t.nwWerkTxt.push(x.beschreibung); } });
   });
   aDaten.abw.forEach(function(a){ var t = tage[a._tag]; if(!t || nameKey(profName(a.mitarbeiter_id)) !== ma) return;
@@ -1617,14 +1630,34 @@ function tageZeigen(ma){
     zul.addEventListener("change", function(){ speichern("zulage", zul.checked ? 1 : 0, null, tdZ); });
     body.appendChild(el("tr", { cls:(wd === 0 || wd === 6 ? "we" : "") + (tag === heute ? " heute" : "") }, [
       el("td", { cls:"num", text:WT[wd] + " " + fmtDate(tag) }),
-      el("td", { cls:"r num", text: t.zeit ? fmtH(t.zeit) : "" }),
-      el("td", { cls:"r num", text: t.regie ? fmtH(t.regie) : "" }),
+      belegZelle(t.zeit, t.zeitNw, "Arbeitszeit", tag),
+      belegZelle(t.regie, t.regieNw, "Regie", tag),
       tdW, tdT, tdA, tdF, tdZ
     ]));
   });
   tageSummen();
   if(!pid) toast("Dieser Name ist kein angelegter Mitarbeiter – Eintragen ist nur für angelegte Mitarbeiter möglich.", true);
   if(aDaten.fehlerEintraege) toast("Eintragen ist erst nach dem Datenbank-Update möglich.", true);
+}
+/* Stunden in der Tagesansicht anklickbar: öffnet den zugehörigen Nachweis (bei mehreren: Auswahl) */
+function belegZelle(stunden, liste, art, tag){
+  var td = el("td", { cls:"r num" });
+  if(!stunden && !liste.length) return td;
+  var b = el("button", { cls:"beleg-link", type:"button", text:fmtH(stunden),
+    title: liste.length === 1 ? art + " aus Nachweis „" + liste[0].kunde + "“ öffnen" : liste.length + " Nachweise – zum Auswählen klicken" });
+  b.addEventListener("click", function(e){
+    e.stopPropagation();
+    if(liste.length === 1){ belegOeffnen(liste[0].id); return; }
+    document.querySelectorAll(".beleg-menu").forEach(function(m){ m.remove(); });
+    var m = el("div", { cls:"beleg-menu", role:"menu" }, [el("div", { cls:"beleg-menu-t", text:art + " am " + fmtDate(tag) })].concat(liste.map(function(x){
+      return el("button", { type:"button", role:"menuitem", onclick:function(){ m.remove(); belegOeffnen(x.id); } }, [el("span", { text:x.kunde }), el("b", { cls:"num", text:fmtH(x.h) + " Std." })]);
+    })));
+    td.appendChild(m);
+    setTimeout(function(){ document.addEventListener("click", function weg(ev){ if(!m.contains(ev.target)){ m.remove(); document.removeEventListener("click", weg); } }); }, 0);
+  });
+  td.style.position = "relative"; td.appendChild(b);
+  if(liste.length > 1) td.appendChild(el("span", { cls:"beleg-anz", text:liste.length + "×" }));
+  return td;
 }
 function tageSummen(){
   var ma = $("aMa").value, r = aRows.find(function(x){ return nameKey(x.name) === ma; }) || {};
@@ -1746,7 +1779,7 @@ function zellText(td){
   var f = td.querySelector("select"); if(f) return f.options[f.selectedIndex] ? f.options[f.selectedIndex].text : "";
   f = td.querySelector("input:not([type=checkbox]):not([type=password]):not([type=file])"); if(f) return f.value;
   f = td.querySelector("input[type=checkbox]"); if(f) return f.checked ? "ja" : "nein";
-  var c = td.cloneNode(true); c.querySelectorAll("button").forEach(function(x){ x.remove(); });
+  var c = td.cloneNode(true); c.querySelectorAll(".beleg-menu, .beleg-anz, button:not(.beleg-link)").forEach(function(x){ x.remove(); });
   return c.textContent.replace(/[▲▼]/g, "").replace(/\s+/g, " ").trim();
 }
 function tabelleLesen(btn){
