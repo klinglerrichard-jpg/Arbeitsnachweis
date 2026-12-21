@@ -1007,13 +1007,14 @@ function erpKvSet(k, v){ return erpIdb().then(function(db){ return new Promise(f
 function erpInfo(text, art){ var e = $("erpInfo"); e.textContent = text; e.className = "msg " + (art || "ok"); e.classList.toggle("hidden", !text); }
 function erpButtons(){
   var ok = !!window.showDirectoryPicker;
-  $("erpConnectBtn").classList.toggle("hidden", !ok);
+  $("erpConnectBtn").classList.toggle("hidden", !ok || !can("admin"));   // Ordner verbinden/wechseln nur Administrator
   $("erpRunBtn").classList.toggle("hidden", !ok || !erpDir);
   $("erpConnectBtn").textContent = erpDir ? "Anderen ERP-Ordner wählen" : "ERP-Ordner verbinden";
-  $("erpOrdner").textContent = erpDir ? "ERP-Ordner: " + erpDir.name : (ok ? "Kein ERP-Ordner verbunden" : "Ordner-Import geht nur in Chrome oder Edge am PC – Excel-Dateien hier einzeln importieren.");
+  $("erpOrdner").textContent = erpDir ? "ERP-Ordner: " + erpDir.name : (ok ? (can("admin") ? "Kein ERP-Ordner verbunden" : "Kein ERP-Ordner verbunden – das richtet ein Administrator an diesem PC ein") : "Ordner-Import geht nur in Chrome oder Edge am PC – Excel-Dateien hier einzeln importieren.");
 }
 function erpInit(){
   $("erpConnectBtn").addEventListener("click", function(){
+    if(!can("admin")){ toast("Den ERP-Ordner kann nur ein Administrator wählen.", true); return; }
     window.showDirectoryPicker({ id:"erp-export", mode:"readwrite" }).then(function(h){
       erpDir = h; erpKvSet("erpDir", h); erpButtons(); erpImport(false);
     }, function(){});
