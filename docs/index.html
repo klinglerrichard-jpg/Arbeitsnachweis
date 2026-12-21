@@ -261,7 +261,7 @@ tr.ausgewaehlt td{background:var(--sel)}
         <button class="tab" role="tab" data-view="nachweise">Nachweise</button>
         <button class="tab" role="tab" data-view="service" data-min="verwaltung">Serviceaufträge</button>
         <button class="tab" role="tab" data-view="auswertung" data-min="verwaltung">Stundenauswertung</button>
-        <button class="tab" role="tab" data-view="mitarbeiter" data-min="admin">Mitarbeiter</button>
+        <button class="tab" role="tab" data-view="mitarbeiter" data-min="verwaltung">Mitarbeiter</button>
         <button class="tab" role="tab" data-view="konto">Mein Konto</button>
         <button class="aktiv-tab" type="button" id="aktivBtn" aria-controls="aktivPanel">Aktivitäten</button>
       </nav>
@@ -388,7 +388,7 @@ tr.ausgewaehlt td{background:var(--sel)}
     <!-- MITARBEITER -->
     <section data-pane="mitarbeiter" class="hidden">
       <div class="head"><h1>Mitarbeiter</h1><span class="sp"></span><button class="btn print" data-print="Mitarbeiterliste">Drucken</button></div>
-      <div class="panel pad no-print" style="margin-bottom:14px">
+      <div class="panel pad no-print" style="margin-bottom:14px" id="maAnlegen">
         <h3 style="margin-bottom:10px">Mitarbeiter anlegen</h3>
         <form id="newMaForm" class="formrow">
           <label class="f">Name<input id="nmName" required autocomplete="off"></label>
@@ -399,9 +399,10 @@ tr.ausgewaehlt td{background:var(--sel)}
         </form>
       </div>
       <div class="panel"><div class="tw"><table>
-        <thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th class="no-print">Passwort</th></tr></thead>
+        <thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th class="no-print">Passwort</th><th class="no-print">Löschen</th></tr></thead>
         <tbody id="maBody"></tbody>
       </table></div></div>
+      <p class="no-print a-hinweis" id="maHinweis"></p>
     </section>
 
     <!-- KONTO -->
@@ -1638,9 +1639,16 @@ function tageSummen(){
 function reloadProfiles(){
   return sb.from("profiles").select("id,name,email,rolle,aktiv,created_at").order("name").then(function(r){ if(!r.error) profiles = r.data || []; });
 }
+function istGeloescht(p){ return !p.aktiv && !p.email; }   // Kennzeichen „gelöscht“ (siehe Funktion mitarbeiter-admin)
 function renderMitarbeiter(){
   var body = $("maBody"); body.replaceChildren();
-  profiles.forEach(function(p){
+  var istAdmin = can("admin");
+  $("maAnlegen").classList.toggle("hidden", !istAdmin);
+  var geloescht = profiles.filter(istGeloescht).length;
+  $("maHinweis").textContent = (istAdmin ? "" : "Als Verwaltung können Sie Mitarbeiter löschen; Anlegen und Ändern macht ein Administrator. ") +
+    "Löschen: Ohne Nachweise wird das Konto ganz entfernt. Mit Nachweisen wird nur die Anmeldung entfernt – der Name bleibt in Nachweisen und Auswertungen erhalten." +
+    (geloescht ? " Gelöschte Mitarbeiter mit Nachweisen: " + geloescht + "." : "");
+  profiles.filter(function(p){ return !istGeloescht(p); }).forEach(function(p){
     var isMe = p.id === me.id;
     var name = el("input", { value:p.name || "", "aria-label":"Name", style:"width:100%;min-width:140px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)" });
     name.addEventListener("change", function(){ upd(p, { name: name.value.trim() }, "Name gespeichert"); });
@@ -1660,10 +1668,33 @@ function renderMitarbeiter(){
       pwBtn.disabled = true;
       callAdmin({ aktion:"passwort", id:p.id, passwort:pwIn.value }).then(function(ok){ pwBtn.disabled = false; if(ok){ pwIn.value = ""; toast("Neues Passwort für " + (p.name || p.email) + " gesetzt"); } });
     } });
+    if(!istAdmin){ [name, mail, rolle, status, pwIn, pwBtn].forEach(function(x){ x.disabled = true; }); }
+    var darfLoeschen = !isMe && (istAdmin || p.rolle !== "admin");
+    var del = el("button", { cls:"btn bad", text:"Löschen", disabled: darfLoeschen ? null : "disabled", title: isMe ? "Das eigene Konto kann nicht gelöscht werden" : (darfLoeschen ? "" : "Administratoren kann nur ein Administrator löschen") });
+    var delT;
+    del.addEventListener("click", function(){
+      if(del.getAttribute("data-armed") !== "1"){
+        del.setAttribute("data-armed", "1"); del.textContent = "Wirklich löschen?";
+        clearTimeout(delT); delT = setTimeout(function(){ del.removeAttribute("data-armed"); del.textContent = "Löschen"; }, 4000); return;
+      }
+      clearTimeout(delT); del.disabled = true; del.textContent = "Wird gelöscht …";
+      sb.functions.invoke("mitarbeiter-admin", { body:{ aktion:"loeschen", id:p.id } }).then(function(r){
+        if(r.error){
+          var ctx = r.error.context;
+          var zeig = function(t){ toast(t, true); del.disabled = false; del.removeAttribute("data-armed"); del.textContent = "Löschen"; };
+          if(ctx && typeof ctx.json === "function") return ctx.json().then(function(j){ zeig(j.fehler || "Löschen nicht möglich"); }, function(){ zeig(r.error.message); });
+          return zeig(r.error.message);
+        }
+        var d = r.data || {};
+        toast((p.name || p.email) + (d.art === "entfernt" ? " gelöscht" : " gelöscht – Anmeldung entfernt, Name bleibt in den Nachweisen") + (d.auftraege ? " · " + d.auftraege + " offene Serviceaufträge sind jetzt ohne Monteur" : ""));
+        reloadProfiles().then(renderMitarbeiter);
+      });
+    });
     body.appendChild(el("tr", null, [
       el("td", null, [name]), el("td", null, [mail]), el("td", null, [rolle]),
       el("td", null, [el("span", { cls:"pill " + (p.aktiv ? "aktiv" : "inaktiv"), text: p.aktiv ? "aktiv" : "gesperrt" }), " ", isMe ? el("small", { text:"(Sie)" }) : status]),
-      el("td", { cls:"no-print" }, [el("span", { cls:"confirm" }, [pwIn, pwBtn])])
+      el("td", { cls:"no-print" }, [el("span", { cls:"confirm" }, [pwIn, pwBtn])]),
+      el("td", { cls:"no-print" }, [isMe ? el("small", { text:"–" }) : del])
     ]));
   });
 }
