@@ -236,9 +236,9 @@ tr.ausgewaehlt td{background:var(--sel)}
 #aLohnTable td.gespeichert{box-shadow:inset 0 0 0 2px #2e7d32}
 .lohn-fuss{font-size:.78rem;color:var(--muted);padding:6px 16px 12px}
 @media print{#aLohnTable td input{border:0;padding:0;background:none;font-style:normal;color:#000}}
-#saHead .filterzeile th,#listHead .filterzeile th{padding:4px 6px;background:var(--surface);border-bottom:1px solid var(--line)}
-#saHead .filterzeile input,#saHead .filterzeile select,#listHead .filterzeile input,#listHead .filterzeile select{width:100%;box-sizing:border-box;font:inherit;font-size:.82rem;font-weight:500;text-transform:none;letter-spacing:0;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
-#saHead .filterzeile input.gewaehlt,#saHead .filterzeile select.gewaehlt,#listHead .filterzeile input.gewaehlt,#listHead .filterzeile select.gewaehlt{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
+#aTable .filterzeile th,#saHead .filterzeile th,#listHead .filterzeile th{padding:4px 6px;background:var(--surface);border-bottom:1px solid var(--line)}
+#aTable .filterzeile input,#aTable .filterzeile select,#saHead .filterzeile input,#saHead .filterzeile select,#listHead .filterzeile input,#listHead .filterzeile select{width:100%;box-sizing:border-box;font:inherit;font-size:.82rem;font-weight:500;text-transform:none;letter-spacing:0;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#aTable .filterzeile input.gewaehlt,#aTable .filterzeile select.gewaehlt,#saHead .filterzeile input.gewaehlt,#saHead .filterzeile select.gewaehlt,#listHead .filterzeile input.gewaehlt,#listHead .filterzeile select.gewaehlt{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
 .a-filters{align-items:flex-end}
 .n-ansicht{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:2px}
 .a-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -438,7 +438,8 @@ tr.ausgewaehlt td{background:var(--sel)}
           <label class="f">Nachweise<select id="aNur"><option value="alle">Alle eingereichten</option><option value="freigegeben">Nur freigegebene</option></select></label>
         </div>
         <div id="aZusammen" class="tw"><table id="aTable">
-          <thead><tr><th>Mitarbeiter</th><th class="r">Arbeitszeit Std.</th><th class="r">Regie Std.</th><th class="r">Werkstatt Std.</th><th class="r">Krankenstand Tage</th><th class="r">Urlaub Tage</th><th class="r">Schule Tage</th><th class="r">Feiertag Tage</th><th class="r">Fortzahlung Std.</th><th class="r">Zulagen</th><th class="r">Nachweise</th></tr></thead>
+          <thead><tr><th>Mitarbeiter</th><th class="r">Arbeitszeit Std.</th><th class="r">Regie Std.</th><th class="r">Werkstatt Std.</th><th class="r">Krankenstand Tage</th><th class="r">Urlaub Tage</th><th class="r">Schule Tage</th><th class="r">Feiertag Tage</th><th class="r">Fortzahlung Std.</th><th class="r">Zulagen</th><th class="r">Nachweise</th></tr>
+            <tr class="filterzeile no-print"><th><input type="search" id="afName" placeholder="Name …"></th><th><select data-af="zeit" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="regie" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="werk" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="krank" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="urlaub" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="schule" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="feiertag" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="fortz" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="zulage" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th><th><select data-af="nachweise" title="Filter"><option value="">alle</option><option value="mit">&gt; 0</option><option value="ohne">= 0</option></select></th></tr></thead>
           <tbody id="aBody"></tbody><tfoot id="aFoot"></tfoot>
         </table></div>
         <div id="aTage" class="tw hidden"><table id="aTagTable">
@@ -1768,16 +1769,25 @@ function aZeigen(){
   if(ma){ var r = aRows.find(function(x){ return nameKey(x.name) === ma; }); t.setAttribute("data-print", basis + " · " + (r ? r.name : "")); tageZeigen(ma); }
   else { t.setAttribute("data-print", basis); uebersichtZeigen(); }
 }
+document.addEventListener("input", function(e){ if(e.target && e.target.closest && e.target.closest("#aTable .filterzeile")) uebersichtZeigen(); });
+document.addEventListener("change", function(e){ if(e.target && e.target.closest && e.target.closest("#aTable .filterzeile")) uebersichtZeigen(); });
 function uebersichtZeigen(){
   var body = $("aBody"); body.replaceChildren(); $("aFoot").replaceChildren();
   if(!aRows.length){ body.appendChild(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Keine Daten in diesem Zeitraum." })])); return; }
   var cols = ["zeit","regie","werk","krank","urlaub","schule","feiertag","fortz","zulage","nachweise"];
-  aRows.forEach(function(r){
+  var fName = nameKey($("afName").value || ""), fCols = {};
+  document.querySelectorAll("#aTable [data-af]").forEach(function(s){ if(s.value) fCols[s.getAttribute("data-af")] = s.value; });
+  var zeilen = aRows.filter(function(r){
+    if(fName && nameKey(r.name).indexOf(fName) < 0) return false;
+    return Object.keys(fCols).every(function(c){ var v = Number(r[c]) || 0; return fCols[c] === "mit" ? v > 0 : v === 0; });
+  });
+  if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Kein Mitarbeiter passt zum Filter." })])); }
+  zeilen.forEach(function(r){
     body.appendChild(el("tr", { tabindex:"0", title:"Tage von " + r.name + " anzeigen und bearbeiten",
       onclick:function(){ $("aMa").value = nameKey(r.name); aZeigen(); }, onkeydown:function(e){ if(e.key === "Enter"){ $("aMa").value = nameKey(r.name); aZeigen(); } } },
       [el("td", { text:r.name })].concat(cols.map(function(c, i){ return el("td", { cls:"r num", text: i < 3 || c === "fortz" ? fmtH(r[c]) : fmtN(r[c]) }); }))));
   });
-  $("aFoot").appendChild(el("tr", null, [el("td", { text:"Summe" })].concat(cols.map(function(c, i){ var s = sum(aRows, function(r){ return r[c]; }); return el("td", { cls:"r num", text: i < 3 || c === "fortz" ? fmtH(s) : fmtN(s) }); }))));
+  $("aFoot").appendChild(el("tr", null, [el("td", { text:"Summe" })].concat(cols.map(function(c, i){ var s = sum(zeilen, function(r){ return r[c]; }); return el("td", { cls:"r num", text: i < 3 || c === "fortz" ? fmtH(s) : fmtN(s) }); }))));
 }
 function tageZeigen(ma){
   var prof = profiles.find(function(p){ return nameKey(p.name) === ma; }), pid = prof ? prof.id : null;
