@@ -2353,7 +2353,10 @@ function jRechnen(p){
   var TAGE = { urlaub:"urlaub", feiertag:"feiertag", krankenstand:"krank", schule:"schule" };
   function abwesend(art, tag, menge, einheit){
     var w = wo(tag); if(!w) return;
-    if(TAGE[art]){ var t = einheit === "std" ? 0 : (menge || 1); W[w][TAGE[art]] += t; W[w].absH += einheit === "std" ? menge : t * jSoll(p.id, tag); }
+    if(TAGE[art]){
+      // Tage; in Stunden erfasste Abwesenheit in halben Tagen nach den Sollstunden des Tages (z. B. 9 Std. bei Soll 8,5 = 1 Tag)
+      var soll = jSoll(p.id, tag), t = einheit === "std" ? (soll ? Math.round(menge / soll * 2) / 2 : 0) : (menge || 1);
+      W[w][TAGE[art]] += t; W[w].absH += einheit === "std" ? menge : t * soll; }
     else if(art === "fortzahlung") W[w].fortz += menge;
     else if(art === "zulage") W[w].zulage += menge || 1;
     else if(art === "werkstatt") W[w].unprod += menge;
