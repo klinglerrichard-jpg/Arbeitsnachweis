@@ -277,6 +277,9 @@ tr.ausgewaehlt td{background:var(--sel)}
 .km-zahl input,.km-zahl select{ width:90px; } .km-zweck input{ min-width:220px; }
 .km-route{ font-size:.9rem; margin-top:8px; min-height:1.2em; color:var(--ink); }
 .km-route.fehler{ color:#b42318; }
+.km-knoepfe{ display:flex; gap:8px; }
+.km-neu.bearbeiten{ outline:2px solid var(--sel-line, #6aa3e6); background:var(--sel, #e8f1fc); }
+tr.km-edit td{ background:var(--sel, #e8f1fc) !important; }
 .km-vorschau{ font-size:.9rem; color:var(--muted); margin-top:6px; min-height:1.2em; }
 #kTable td.km-del{ width:1%; white-space:nowrap; }
 tr.km-ueber td{ background:#fde2e2 !important; }
@@ -475,7 +478,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
         <button class="btn print" data-print="KM-Geld">Drucken</button>
       </div>
       <div class="panel no-print km-neu">
-        <div class="km-neu-t">Neue Fahrt eintragen</div>
+        <div class="km-neu-t" id="kFormTitel">Neue Fahrt eintragen</div>
         <form id="kForm" class="filters" autocomplete="off">
           <label class="f">Mitarbeiter<select id="kMa" required><option value="">– wählen –</option></select></label>
           <label class="f">Datum<input type="date" id="kDatum" required></label>
@@ -487,7 +490,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
           <label class="f km-zahl">Hin + zurück<select id="kHinZur"><option value="1">nein</option><option value="2">ja (×2)</option></select></label>
           <label class="f km-zahl">Mitfahrer<input type="number" id="kMit" min="0" max="8" step="1" value="0"></label>
           <label class="f km-zahl">€/km<input type="text" id="kSatz" inputmode="decimal" value="0,50"></label>
-          <div class="f"><span>&nbsp;</span><button class="btn primary" type="submit" id="kAdd">Hinzufügen</button></div>
+          <div class="f"><span>&nbsp;</span><div class="km-knoepfe"><button class="btn primary" type="submit" id="kAdd">Hinzufügen</button><button class="btn hidden" type="button" id="kAbbr">Abbrechen</button></div></div>
         </form>
         <div class="km-route" id="kRoute"></div>
         <div class="km-vorschau" id="kVorschau"></div>
@@ -2007,14 +2010,17 @@ function kZeigen(){
     var del = el("button", { cls:"btn bad", type:"button", text:"Löschen", title:"Fahrt löschen" });
     del.addEventListener("click", function(){
       if(del.dataset.sicher !== "1"){ del.dataset.sicher = "1"; del.textContent = "Wirklich?"; setTimeout(function(){ del.dataset.sicher = ""; del.textContent = "Löschen"; }, 3000); return; }
-      sb.from("km_geld").delete().eq("id", x.id).then(function(r){ if(r.error){ toast("Löschen fehlgeschlagen: " + r.error.message, true); return; } toast("Fahrt gelöscht"); kmLaden(); });
+      sb.from("km_geld").delete().eq("id", x.id).then(function(r){ if(r.error){ toast("Löschen fehlgeschlagen: " + r.error.message, true); return; } if(kEditId === x.id) kFormLeeren(); toast("Fahrt gelöscht"); kmLaden(); });
     });
+    var aend = el("button", { cls:"btn", type:"button", text:"Ändern", title:"Fahrt ändern" });
     var strecke = [x.von_ort, x.nach_ort].filter(Boolean).join(" → ");
-    body.appendChild(el("tr", null, [
+    var tr = el("tr", { cls: x.id === kEditId ? "km-edit" : "" });
+    aend.addEventListener("click", function(){ kBearbeiten(x, tr); });
+    body.appendChild(tr); tr.append.apply(tr, [
       el("td", { cls:"num", text:fmtDate(x.datum) }), el("td", { text:profName(x.mitarbeiter_id) }), el("td", { text:strecke }), el("td", { text:x.zweck || "" }),
       el("td", { cls:"r num", text:fmtN(x.km) }), el("td", { cls:"r num", text:x.mitfahrer ? String(x.mitfahrer) : "" }), el("td", { cls:"r num", text:fmtEuro(x.satz) }),
-      el("td", { cls:"r num", text:fmtEuro(x.betrag) }), el("td", { cls:"no-print km-del" }, [del])
-    ]));
+      el("td", { cls:"r num", text:fmtEuro(x.betrag) }), el("td", { cls:"no-print km-del" }, [el("div", { cls:"km-knoepfe" }, [aend, del])])
+    ]);
   });
   $("kFoot").replaceChildren(el("tr", null, [el("td", { text:"Summe" }), el("td", { text:zeilen.length + (zeilen.length === 1 ? " Fahrt" : " Fahrten") }), el("td"), el("td"),
     el("td", { cls:"r num", text:fmtN(sKm) }), el("td"), el("td"), el("td", { cls:"r num", text:fmtEuro(sB) }), el("td", { cls:"no-print" })]));
@@ -2029,7 +2035,25 @@ function kZeigen(){
 }
 /* Kilometer automatisch: Ort → Koordinaten (OpenStreetMap Nominatim), Strecke → Straßen-km (OSRM) */
 var kGeoCache = {}; try{ kGeoCache = JSON.parse(localStorage.getItem("km-geo") || "{}"); }catch(e){}
-var kKmVonHand = false, kRouteNr = 0;
+var kKmVonHand = false, kRouteNr = 0, kEditId = null;
+function kFormLeeren(){
+  kEditId = null; ["kNach","kZweck","kKm"].forEach(function(id){ $(id).value = ""; }); $("kMit").value = "0"; $("kHinZur").value = "1"; $("kSatz").value = "0,50";
+  kKmVonHand = false; $("kRoute").textContent = ""; kVorschau();
+  $("kFormTitel").textContent = "Neue Fahrt eintragen"; $("kAdd").textContent = "Hinzufügen"; $("kAbbr").classList.add("hidden");
+  document.querySelector(".km-neu").classList.remove("bearbeiten");
+  document.querySelectorAll("#kBody tr.km-edit").forEach(function(t){ t.classList.remove("km-edit"); });
+}
+function kBearbeiten(x, tr){
+  kFormLeeren(); kEditId = x.id; kMaListe();
+  if(![].some.call($("kMa").options, function(o){ return o.value === x.mitarbeiter_id; })) $("kMa").appendChild(el("option", { value:x.mitarbeiter_id, text:profName(x.mitarbeiter_id) }));
+  $("kMa").value = x.mitarbeiter_id; $("kDatum").value = x.datum; $("kVon").value = x.von_ort || ""; $("kNach").value = x.nach_ort || ""; $("kZweck").value = x.zweck || "";
+  $("kKm").value = String(Number(x.km)).replace(".", ","); $("kHinZur").value = "1"; $("kMit").value = String(x.mitfahrer || 0); $("kSatz").value = String(Number(x.satz).toFixed(2)).replace(".", ",");
+  kKmVonHand = true; kVorschau();
+  $("kRoute").textContent = "Gespeicherte Kilometer bleiben. Für eine neue Berechnung das Feld km leeren.";
+  $("kFormTitel").textContent = "Fahrt vom " + fmtDate(x.datum) + " ändern"; $("kAdd").textContent = "Änderung speichern"; $("kAbbr").classList.remove("hidden");
+  document.querySelector(".km-neu").classList.add("bearbeiten"); if(tr) tr.classList.add("km-edit");
+  document.querySelector(".km-neu").scrollIntoView({ behavior:"smooth", block:"start" });
+}
 function kOrtAnfrage(ort){
   var m = /^(.+?)\s*\((.+)\)$/.exec(ort.trim());   // „Oberau (Wildschönau)“ → „Oberau, Wildschönau“
   var q = m ? m[1] + ", " + m[2] : ort.trim();
@@ -2077,6 +2101,7 @@ function kSetzeKm(km, text){
 (function kInit(){
   ["kVon","kNach"].forEach(function(id){ $(id).addEventListener("change", kRouteBerechnen); });
   $("kKm").addEventListener("input", function(){ kKmVonHand = $("kKm").value.trim() !== ""; if(!kKmVonHand) kRouteBerechnen(); });
+  $("kAbbr").addEventListener("click", function(){ kFormLeeren(); });
   $("kHinZur").addEventListener("change", function(){ if($("kVon").value && $("kNach").value && !kKmVonHand) kRouteBerechnen(); });
   document.querySelectorAll("[data-kmodus]").forEach(function(b){ b.addEventListener("click", function(){
     var alt = kZeitraum(); kStand.modus = b.getAttribute("data-kmodus");
@@ -2098,12 +2123,14 @@ function kSetzeKm(km, text){
     if(!$("kDatum").value){ toast("Bitte Datum eintragen.", true); return; }
     if(!(km > 0) || km > 5000){ toast("Bitte gültige Kilometer eintragen.", true); return; }
     $("kAdd").disabled = true;
-    sb.from("km_geld").insert({ mitarbeiter_id:$("kMa").value, datum:$("kDatum").value, von_ort:$("kVon").value.trim() || null, nach_ort:$("kNach").value.trim() || null,
-      zweck:$("kZweck").value.trim() || null, km:km, mitfahrer:mit, satz:satz }).select().single().then(function(r){
+    var daten = { mitarbeiter_id:$("kMa").value, datum:$("kDatum").value, von_ort:$("kVon").value.trim() || null, nach_ort:$("kNach").value.trim() || null,
+      zweck:$("kZweck").value.trim() || null, km:km, mitfahrer:mit, satz:satz };
+    var warEdit = !!kEditId;
+    (warEdit ? sb.from("km_geld").update(daten).eq("id", kEditId) : sb.from("km_geld").insert(daten)).select().single().then(function(r){
       $("kAdd").disabled = false;
       if(r.error){ toast("Speichern fehlgeschlagen: " + r.error.message, true); return; }
-      toast("Fahrt gespeichert: " + fmtN(km) + " km = " + fmtEuro(r.data.betrag) + " €");
-      ["kNach","kZweck","kKm"].forEach(function(id){ $(id).value = ""; }); kKmVonHand = false; $("kRoute").textContent = ""; $("kMit").value = "0"; $("kHinZur").value = "1"; kVorschau();
+      toast((warEdit ? "Fahrt geändert: " : "Fahrt gespeichert: ") + fmtN(km) + " km = " + fmtEuro(r.data.betrag) + " €");
+      kFormLeeren();
       var d = $("kDatum").value, z = kZeitraum(); if(d < z.von || d > z.bis){ kStand.modus = kStand.modus === "frei" ? "monat" : kStand.modus; kStand.ref = new Date(d + "T12:00:00"); }
       kmLaden(); $("kNach").focus();
     });
