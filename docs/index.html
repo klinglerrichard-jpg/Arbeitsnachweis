@@ -1741,7 +1741,7 @@ function sAnsichtInit(){
 /* ---------- Lohnvorbereitungsliste (Monat, je Dienstnehmer) ---------- */
 var aMarkieren = null, ausLohnliste = false;
 function lohnZuTagen(p, arten){
-  aMarkieren = arten; ausLohnliste = true; aStand.lohn = false;
+  aMarkieren = arten; ausLohnliste = true; aStand.lohn = false; document.querySelector('section[data-pane="auswertung"]').classList.remove("lohn-modus"); $("aHeute").textContent = "Heute";
   $("aMa").value = nameKey(p.name);
   aZeigen();
   $("aLohnBtn").setAttribute("aria-pressed", "false");
