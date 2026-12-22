@@ -236,9 +236,9 @@ tr.ausgewaehlt td{background:var(--sel)}
 #aLohnTable td.gespeichert{box-shadow:inset 0 0 0 2px #2e7d32}
 .lohn-fuss{font-size:.78rem;color:var(--muted);padding:6px 16px 12px}
 @media print{#aLohnTable td input{border:0;padding:0;background:none;font-style:normal;color:#000}}
-#aTable .filterzeile th,#saHead .filterzeile th,#listHead .filterzeile th{padding:4px 6px;background:var(--surface);border-bottom:1px solid var(--line)}
-#aTable .filterzeile input,#aTable .filterzeile select,#saHead .filterzeile input,#saHead .filterzeile select,#listHead .filterzeile input,#listHead .filterzeile select{width:100%;box-sizing:border-box;font:inherit;font-size:.82rem;font-weight:500;text-transform:none;letter-spacing:0;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
-#aTable .filterzeile input.gewaehlt,#aTable .filterzeile select.gewaehlt,#saHead .filterzeile input.gewaehlt,#saHead .filterzeile select.gewaehlt,#listHead .filterzeile input.gewaehlt,#listHead .filterzeile select.gewaehlt{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
+#kTable .filterzeile th,#aTable .filterzeile th,#saHead .filterzeile th,#listHead .filterzeile th{padding:4px 6px;background:var(--surface);border-bottom:1px solid var(--line)}
+#kTable .filterzeile input,#kTable .filterzeile select,#aTable .filterzeile input,#aTable .filterzeile select,#saHead .filterzeile input,#saHead .filterzeile select,#listHead .filterzeile input,#listHead .filterzeile select{width:100%;box-sizing:border-box;font:inherit;font-size:.82rem;font-weight:500;text-transform:none;letter-spacing:0;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#kTable .filterzeile input.gewaehlt,#kTable .filterzeile select.gewaehlt,#aTable .filterzeile input.gewaehlt,#aTable .filterzeile select.gewaehlt,#saHead .filterzeile input.gewaehlt,#saHead .filterzeile select.gewaehlt,#listHead .filterzeile input.gewaehlt,#listHead .filterzeile select.gewaehlt{background:var(--sel);border-color:var(--sel-line);color:var(--sel-ink)}
 .a-filters{align-items:flex-end}
 .n-ansicht{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:2px}
 .a-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -271,6 +271,13 @@ tr.ausgewaehlt td{background:var(--sel)}
   tr{break-inside:avoid}
   .photos{grid-template-columns:repeat(4,1fr)}
 }
+.km-neu-t{ font-weight:700; margin:0; padding:14px 16px 0; }
+.panel + .panel{ margin-top:14px; }
+.km-neu .filters{ align-items:flex-end; }
+.km-zahl input,.km-zahl select{ width:90px; } .km-zweck input{ min-width:220px; }
+.km-vorschau{ font-size:.9rem; color:var(--muted); margin-top:6px; min-height:1.2em; }
+#kTable td.km-del{ width:1%; white-space:nowrap; }
+tr.km-ueber td{ background:#fde2e2 !important; }
 </style>
 </head>
 <body>
@@ -297,6 +304,7 @@ tr.ausgewaehlt td{background:var(--sel)}
         <button class="tab" role="tab" data-view="nachweise">Nachweise</button>
         <button class="tab" role="tab" data-view="service" data-min="verwaltung">Serviceaufträge</button>
         <button class="tab" role="tab" data-view="auswertung" data-min="verwaltung">Stundenauswertung</button>
+        <button class="tab" role="tab" data-view="km" data-min="verwaltung">KM-Geld</button>
         <button class="tab" role="tab" data-view="mitarbeiter" data-min="verwaltung">Mitarbeiter</button>
         <button class="tab" role="tab" data-view="konto">Mein Konto</button>
         <button class="aktiv-tab" type="button" id="aktivBtn" aria-controls="aktivPanel">Aktivitäten</button>
@@ -459,6 +467,57 @@ tr.ausgewaehlt td{background:var(--sel)}
     </section>
 
     <!-- MITARBEITER -->
+    <section data-pane="km" class="hidden">
+      <div class="head"><h1>KM-Geld</h1><span class="sp"></span>
+        <button class="btn" id="kReload">Aktualisieren</button>
+        <button class="btn print" data-print="KM-Geld">Drucken</button>
+      </div>
+      <div class="panel no-print km-neu">
+        <div class="km-neu-t">Neue Fahrt eintragen</div>
+        <form id="kForm" class="filters" autocomplete="off">
+          <label class="f">Mitarbeiter<select id="kMa" required><option value="">– wählen –</option></select></label>
+          <label class="f">Datum<input type="date" id="kDatum" required></label>
+          <label class="f">Von<input type="text" id="kVon" placeholder="z. B. Oberau"></label>
+          <label class="f">Nach<input type="text" id="kNach" placeholder="z. B. Kufstein"></label>
+          <label class="f km-zweck">Zweck / Auftrag<input type="text" id="kZweck" placeholder="z. B. Baustelle Hotel Post"></label>
+          <label class="f km-zahl">km<input type="text" id="kKm" inputmode="decimal" required placeholder="0"></label>
+          <label class="f km-zahl">Hin + zurück<select id="kHinZur"><option value="1">nein</option><option value="2">ja (×2)</option></select></label>
+          <label class="f km-zahl">Mitfahrer<input type="number" id="kMit" min="0" max="8" step="1" value="0"></label>
+          <label class="f km-zahl">€/km<input type="text" id="kSatz" inputmode="decimal" value="0,50"></label>
+          <div class="f"><span>&nbsp;</span><button class="btn primary" type="submit" id="kAdd">Hinzufügen</button></div>
+        </form>
+        <div class="km-vorschau" id="kVorschau"></div>
+      </div>
+      <div class="panel">
+        <div class="filters">
+          <div class="f"><span>Ansicht</span><div class="seg" id="kModus">
+            <button class="btn" type="button" data-kmodus="woche">Wochenansicht</button>
+            <button class="btn" type="button" data-kmodus="monat">Monatsansicht</button>
+            <button class="btn" type="button" data-kmodus="jahr">Jahresansicht</button>
+            <button class="btn" type="button" data-kmodus="frei">Von – Bis</button>
+          </div></div>
+          <div class="f" id="kNavWrap"><span>Zeitraum</span><div class="a-nav">
+            <button class="btn" type="button" id="kPrev" aria-label="Zurück">◀</button>
+            <b id="kLabel" class="num"></b>
+            <button class="btn" type="button" id="kNext" aria-label="Weiter">▶</button>
+            <button class="btn" type="button" id="kHeute">Heute</button>
+          </div></div>
+          <label class="f hidden" id="kVonWrap">Von<input type="date" id="kZVon"></label>
+          <label class="f hidden" id="kBisWrap">Bis<input type="date" id="kZBis"></label>
+        </div>
+        <div class="tw"><table id="kTable">
+          <thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Strecke</th><th>Zweck / Auftrag</th><th class="r">km</th><th class="r">Mitfahrer</th><th class="r">€/km</th><th class="r">Betrag €</th><th class="no-print"></th></tr>
+            <tr class="filterzeile no-print"><th><input type="search" id="kfDatum" placeholder="Datum …"></th><th><select id="kfMa"><option value="">Alle</option></select></th><th><input type="search" id="kfStrecke" placeholder="Ort …"></th><th><input type="search" id="kfZweck" placeholder="Zweck …"></th><th></th><th></th><th></th><th></th><th></th></tr></thead>
+          <tbody id="kBody"></tbody><tfoot id="kFoot"></tfoot>
+        </table></div>
+      </div>
+      <div class="panel">
+        <div class="km-neu-t">Summe je Mitarbeiter</div>
+        <div class="tw"><table id="kSumTable"><thead><tr><th>Mitarbeiter</th><th class="r">Fahrten</th><th class="r">km</th><th class="r">Betrag €</th><th class="r">km im Kalenderjahr</th></tr></thead><tbody id="kSumBody"></tbody><tfoot id="kSumFoot"></tfoot></table></div>
+        <p class="a-hinweis no-print">Amtliches Kilometergeld PKW 0,50 €/km, je dienstlich mitgenommener Person 0,15 €/km. Steuerfrei bis 30.000 km im Kalenderjahr – darüber wird die Zeile rot markiert. Die Monatssumme erscheint automatisch in der Lohnvorbereitungsliste (Spalte KM Geld).</p>
+      </div>
+    </section>
+
     <section data-pane="mitarbeiter" class="hidden">
       <div class="head"><h1>Mitarbeiter</h1><span class="sp"></span><button class="btn print" data-print="Mitarbeiterliste">Drucken</button></div>
       <div class="panel pad no-print" style="margin-bottom:14px" id="maAnlegen">
@@ -592,6 +651,7 @@ function show(view){
   if(view === "nachweise"){ closeDetail(); loadList(); }
   if(view === "auswertung") loadAuswertung();
   if(view === "mitarbeiter") renderMitarbeiter();
+  if(view === "km") kmLaden();
   if(view === "service"){ closeService(); loadService(); }
 }
 document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click", function(){ show(t.getAttribute("data-view")); }); });
@@ -1605,7 +1665,8 @@ function lohnZeigen(z){
     aDaten.eintraege.forEach(function(e){ if(e.mitarbeiter_id === p.id && e.art === "krankenstand") krankTage.push(e.tag); });
     aDaten.abw.forEach(function(a){ if(a.mitarbeiter_id === p.id && a.art === "krankenstand" && a.tag) krankTage.push(a._tag); });
     var sonst = [r.urlaub ? fmtN(r.urlaub) + " T Urlaub" : "", r.schule ? fmtN(r.schule) + " T Schule" : "", r.feiertag ? fmtN(r.feiertag) + " T Feiertag" : "", r.fortz ? fmtH(r.fortz) + " Std Fortzahlung" : ""].filter(Boolean).join(", ");
-    var auto = { diaeten: r.zulage ? String(r.zulage) : "", km_geld: "", krankenstand: lohnZeitraeume(krankTage), sonstiges: sonst };
+    var kmSum = (aDaten.km || []).reduce(function(s, k){ return k.mitarbeiter_id === p.id ? s + Number(k.betrag) : s; }, 0);
+    var auto = { diaeten: r.zulage ? String(r.zulage) : "", km_geld: kmSum ? fmtEuro(kmSum) : "", krankenstand: lohnZeitraeume(krankTage), sonstiges: sonst };
     var gesp = aDaten.lohn.find(function(l){ return l.mitarbeiter_id === p.id; }) || {};
     function feld(sp, num){
       var td = el("td", { cls: num ? "r" : "" });
@@ -1703,13 +1764,14 @@ function loadAuswertung(){
   var qa = sb.from("abwesenheiten").select("mitarbeiter_id,art,tag,menge,einheit,nachweis_id,nachweise(datum,status,auftraggeber)");
   var qe = sb.from("stunden_eintraege").select("id,mitarbeiter_id,tag,art,menge,bemerkung").gte("tag", z.von).lte("tag", z.bis);
   var ql = aStand.lohn ? sb.from("lohn_vorbereitung").select("*").eq("monat", z.von) : Promise.resolve({ data:[] });
+  var qk = aStand.lohn ? sb.from("km_geld").select("mitarbeiter_id,betrag").gte("datum", z.von).lte("datum", z.bis) : Promise.resolve({ data:[] });
   $("aLohnBtn").setAttribute("aria-pressed", aStand.lohn ? "true" : "false");
   $("aBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Lädt …" })])); $("aFoot").replaceChildren();
-  Promise.all([q, qa, qe, ql]).then(function(res){
+  Promise.all([q, qa, qe, ql, qk]).then(function(res){
     if(res[0].error || res[1].error){ toast((res[0].error || res[1].error).message, true); return; }
     var eintraege = res[2].error ? [] : (res[2].data || []);
     if(res[2].error) toast("Einträge des Büros konnten nicht geladen werden – ist die Datenbank aktualisiert? (" + res[2].error.message + ")", true);
-    aDaten = { lohn:(res[3] && !res[3].error && res[3].data) || [], nachweise:res[0].data || [], abw:(res[1].data || []).filter(function(a){
+    aDaten = { km:(res[4] && !res[4].error && res[4].data) || [], lohn:(res[3] && !res[3].error && res[3].data) || [], nachweise:res[0].data || [], abw:(res[1].data || []).filter(function(a){
       if($("aNur").value === "freigegeben" && a.nachweise && a.nachweise.status !== "freigegeben") return false;
       var d = a.tag || (a.nachweise && a.nachweise.datum); a._tag = d; return d && d >= z.von && d <= z.bis; }), eintraege:eintraege, fehlerEintraege:!!res[2].error };
     aBerechnen(); aZeigen();
@@ -1874,6 +1936,124 @@ function tageSummen(){
     el("td", { cls:"r num", text:fmtH(r.fortz) }), el("td", { text: r.zulage ? fmtN(r.zulage) + "×" : "" })
   ]));
 }
+
+/* ---------- KM-Geld ---------- */
+var kStand = { modus:"monat", ref:new Date(), von:"", bis:"" }, kDaten = [], kJahr = {};
+function kZahl(s){ return parseFloat(String(s || "").replace(/\s/g, "").replace(",", ".")) || 0; }
+function fmtEuro(n){ return (Number(n) || 0).toLocaleString("de-AT", { minimumFractionDigits:2, maximumFractionDigits:2 }); }
+function kZeitraum(){
+  var r = new Date(kStand.ref), von, bis, label;
+  if(kStand.modus === "woche"){ var wd = (r.getDay() + 6) % 7; von = new Date(r); von.setDate(r.getDate() - wd); bis = new Date(von); bis.setDate(von.getDate() + 6);
+    label = "KW " + kw(von) + " · " + fmtDate(iso(von)).slice(0, 6) + " – " + fmtDate(iso(bis)); }
+  else if(kStand.modus === "jahr"){ von = new Date(r.getFullYear(), 0, 1); bis = new Date(r.getFullYear(), 11, 31); label = "Jahr " + r.getFullYear(); }
+  else if(kStand.modus === "frei"){ return { von:kStand.von, bis:kStand.bis, label:fmtDate(kStand.von) + " – " + fmtDate(kStand.bis) }; }
+  else { von = new Date(r.getFullYear(), r.getMonth(), 1); bis = new Date(r.getFullYear(), r.getMonth() + 1, 0); label = MONATE[r.getMonth()] + " " + r.getFullYear(); }
+  return { von:iso(von), bis:iso(bis), label:label };
+}
+function kw(d){ var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); var n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); var j = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - j) / 864e5 + 1) / 7); }
+function kMaListe(){
+  var akt = profiles.filter(function(p){ return !istGeloescht(p) && p.aktiv !== false; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name), "de"); });
+  var s = $("kMa"), v = s.value; s.replaceChildren(el("option", { value:"", text:"– wählen –" }));
+  akt.forEach(function(p){ s.appendChild(el("option", { value:p.id, text:p.name || p.email })); }); s.value = v;
+}
+function kVorschau(){
+  var km = kZahl($("kKm").value) * Number($("kHinZur").value), mit = parseInt($("kMit").value, 10) || 0, satz = kZahl($("kSatz").value);
+  $("kVorschau").textContent = km > 0 ? fmtN(km) + " km × (" + fmtEuro(satz) + (mit ? " + " + mit + " × 0,15" : "") + ") = " + fmtEuro(Math.round(km * (satz + mit * 0.15) * 100) / 100) + " €" : "";
+}
+function kmLaden(){
+  kMaListe();
+  if(!$("kDatum").value) $("kDatum").value = iso(new Date());
+  var z = kZeitraum();
+  $("kLabel").textContent = z.label;
+  document.querySelectorAll("[data-kmodus]").forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-kmodus") === kStand.modus ? "true" : "false"); });
+  $("kNavWrap").classList.toggle("hidden", kStand.modus === "frei"); $("kVonWrap").classList.toggle("hidden", kStand.modus !== "frei"); $("kBisWrap").classList.toggle("hidden", kStand.modus !== "frei");
+  document.querySelector('section[data-pane="km"] [data-print]').setAttribute("data-print", "KM-Geld · " + z.label);
+  $("kBody").replaceChildren(el("tr", null, [el("td", { colspan:9, cls:"empty", text:"Lädt …" })]));
+  var jahr = String(z.bis || iso(new Date())).slice(0, 4);
+  Promise.all([
+    sb.from("km_geld").select("*").gte("datum", z.von).lte("datum", z.bis).order("datum").order("created_at"),
+    sb.from("km_geld").select("mitarbeiter_id,km").gte("datum", jahr + "-01-01").lte("datum", jahr + "-12-31")
+  ]).then(function(res){
+    if(res[0].error){ $("kBody").replaceChildren(el("tr", null, [el("td", { colspan:9, cls:"empty", text:"Fehler: " + res[0].error.message })])); return; }
+    kDaten = res[0].data || []; kJahr = {};
+    (res[1].data || []).forEach(function(x){ kJahr[x.mitarbeiter_id] = (kJahr[x.mitarbeiter_id] || 0) + Number(x.km); });
+    var fs = $("kfMa"), fv = fs.value; fs.replaceChildren(el("option", { value:"", text:"Alle" }));
+    var ids = []; kDaten.forEach(function(x){ if(ids.indexOf(x.mitarbeiter_id) < 0) ids.push(x.mitarbeiter_id); });
+    ids.sort(function(a, b){ return profName(a).localeCompare(profName(b), "de"); }).forEach(function(id){ fs.appendChild(el("option", { value:id, text:profName(id) })); });
+    fs.value = ids.indexOf(fv) >= 0 ? fv : "";
+    kZeigen();
+  });
+}
+function kZeigen(){
+  var fd = $("kfDatum").value.trim(), fm = $("kfMa").value, fo = $("kfStrecke").value.trim().toLowerCase(), fz = $("kfZweck").value.trim().toLowerCase();
+  var zeilen = kDaten.filter(function(x){
+    if(fd && fmtDate(x.datum).indexOf(fd) < 0) return false;
+    if(fm && x.mitarbeiter_id !== fm) return false;
+    if(fo && ((x.von_ort || "") + " " + (x.nach_ort || "")).toLowerCase().indexOf(fo) < 0) return false;
+    if(fz && String(x.zweck || "").toLowerCase().indexOf(fz) < 0) return false;
+    return true;
+  });
+  var body = $("kBody"); body.replaceChildren();
+  if(!zeilen.length) body.appendChild(el("tr", null, [el("td", { colspan:9, cls:"empty", text: kDaten.length ? "Keine Fahrt passt zum Filter." : "Keine Fahrten im Zeitraum." })]));
+  var sKm = 0, sB = 0, proMa = {};
+  zeilen.forEach(function(x){
+    sKm += Number(x.km); sB += Number(x.betrag);
+    var m = proMa[x.mitarbeiter_id] || (proMa[x.mitarbeiter_id] = { n:0, km:0, b:0 }); m.n++; m.km += Number(x.km); m.b += Number(x.betrag);
+    var del = el("button", { cls:"btn bad", type:"button", text:"Löschen", title:"Fahrt löschen" });
+    del.addEventListener("click", function(){
+      if(del.dataset.sicher !== "1"){ del.dataset.sicher = "1"; del.textContent = "Wirklich?"; setTimeout(function(){ del.dataset.sicher = ""; del.textContent = "Löschen"; }, 3000); return; }
+      sb.from("km_geld").delete().eq("id", x.id).then(function(r){ if(r.error){ toast("Löschen fehlgeschlagen: " + r.error.message, true); return; } toast("Fahrt gelöscht"); kmLaden(); });
+    });
+    var strecke = [x.von_ort, x.nach_ort].filter(Boolean).join(" → ");
+    body.appendChild(el("tr", null, [
+      el("td", { cls:"num", text:fmtDate(x.datum) }), el("td", { text:profName(x.mitarbeiter_id) }), el("td", { text:strecke }), el("td", { text:x.zweck || "" }),
+      el("td", { cls:"r num", text:fmtN(x.km) }), el("td", { cls:"r num", text:x.mitfahrer ? String(x.mitfahrer) : "" }), el("td", { cls:"r num", text:fmtEuro(x.satz) }),
+      el("td", { cls:"r num", text:fmtEuro(x.betrag) }), el("td", { cls:"no-print km-del" }, [del])
+    ]));
+  });
+  $("kFoot").replaceChildren(el("tr", null, [el("td", { text:"Summe" }), el("td", { text:zeilen.length + (zeilen.length === 1 ? " Fahrt" : " Fahrten") }), el("td"), el("td"),
+    el("td", { cls:"r num", text:fmtN(sKm) }), el("td"), el("td"), el("td", { cls:"r num", text:fmtEuro(sB) }), el("td", { cls:"no-print" })]));
+  var sb2 = $("kSumBody"); sb2.replaceChildren(); var t = { n:0, km:0, b:0 };
+  Object.keys(proMa).sort(function(a, b){ return profName(a).localeCompare(profName(b), "de"); }).forEach(function(id){
+    var m = proMa[id], j = kJahr[id] || 0; t.n += m.n; t.km += m.km; t.b += m.b;
+    sb2.appendChild(el("tr", { cls: j > 30000 ? "km-ueber" : "" }, [el("td", { text:profName(id) }), el("td", { cls:"r num", text:String(m.n) }), el("td", { cls:"r num", text:fmtN(m.km) }),
+      el("td", { cls:"r num", text:fmtEuro(m.b) }), el("td", { cls:"r num", text:fmtN(j) + (j > 30000 ? " – über 30.000!" : "") })]));
+  });
+  if(!sb2.children.length) sb2.appendChild(el("tr", null, [el("td", { colspan:5, cls:"empty", text:"–" })]));
+  $("kSumFoot").replaceChildren(el("tr", null, [el("td", { text:"Summe" }), el("td", { cls:"r num", text:String(t.n) }), el("td", { cls:"r num", text:fmtN(t.km) }), el("td", { cls:"r num", text:fmtEuro(t.b) }), el("td")]));
+}
+(function kInit(){
+  document.querySelectorAll("[data-kmodus]").forEach(function(b){ b.addEventListener("click", function(){
+    var alt = kZeitraum(); kStand.modus = b.getAttribute("data-kmodus");
+    if(kStand.modus === "frei"){ kStand.von = $("kZVon").value || alt.von; kStand.bis = $("kZBis").value || alt.bis; $("kZVon").value = kStand.von; $("kZBis").value = kStand.bis; }
+    kmLaden(); }); });
+  function schieben(n){ var r = new Date(kStand.ref);
+    if(kStand.modus === "woche") r.setDate(r.getDate() + 7 * n); else if(kStand.modus === "jahr") r.setFullYear(r.getFullYear() + n); else { r.setDate(1); r.setMonth(r.getMonth() + n); }
+    kStand.ref = r; kmLaden(); }
+  $("kPrev").addEventListener("click", function(){ schieben(-1); }); $("kNext").addEventListener("click", function(){ schieben(1); });
+  $("kHeute").addEventListener("click", function(){ kStand.ref = new Date(); kmLaden(); });
+  ["kZVon","kZBis"].forEach(function(id){ $(id).addEventListener("change", function(){ kStand.von = $("kZVon").value; kStand.bis = $("kZBis").value; if(kStand.von && kStand.bis) kmLaden(); }); });
+  $("kReload").addEventListener("click", kmLaden);
+  ["kfDatum","kfStrecke","kfZweck"].forEach(function(id){ $(id).addEventListener("input", kZeigen); }); $("kfMa").addEventListener("change", kZeigen);
+  ["kKm","kHinZur","kMit","kSatz"].forEach(function(id){ $(id).addEventListener("input", kVorschau); $(id).addEventListener("change", kVorschau); });
+  $("kForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var km = kZahl($("kKm").value) * Number($("kHinZur").value), satz = kZahl($("kSatz").value), mit = parseInt($("kMit").value, 10) || 0;
+    if(!$("kMa").value){ toast("Bitte Mitarbeiter wählen.", true); return; }
+    if(!$("kDatum").value){ toast("Bitte Datum eintragen.", true); return; }
+    if(!(km > 0) || km > 5000){ toast("Bitte gültige Kilometer eintragen.", true); return; }
+    $("kAdd").disabled = true;
+    sb.from("km_geld").insert({ mitarbeiter_id:$("kMa").value, datum:$("kDatum").value, von_ort:$("kVon").value.trim() || null, nach_ort:$("kNach").value.trim() || null,
+      zweck:$("kZweck").value.trim() || null, km:km, mitfahrer:mit, satz:satz }).select().single().then(function(r){
+      $("kAdd").disabled = false;
+      if(r.error){ toast("Speichern fehlgeschlagen: " + r.error.message, true); return; }
+      toast("Fahrt gespeichert: " + fmtN(km) + " km = " + fmtEuro(r.data.betrag) + " €");
+      ["kVon","kNach","kZweck","kKm"].forEach(function(id){ $(id).value = ""; }); $("kMit").value = "0"; $("kHinZur").value = "1"; kVorschau();
+      var d = $("kDatum").value, z = kZeitraum(); if(d < z.von || d > z.bis){ kStand.modus = kStand.modus === "frei" ? "monat" : kStand.modus; kStand.ref = new Date(d + "T12:00:00"); }
+      kmLaden(); $("kVon").focus();
+    });
+  });
+})();
 
 /* ---------- Mitarbeiter ---------- */
 function reloadProfiles(){
