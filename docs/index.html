@@ -591,6 +591,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
             <button class="btn" type="button" id="jNext" aria-label="Nächstes Jahr">▶</button>
           </div></div>
           <label class="f">Mitarbeiter<select id="jMa"><option value="">Alle – Übersicht</option></select></label>
+          <label class="f">Abgrenzung<select id="jAbgr" title="Wie das Jahr abgegrenzt wird"><option value="kal">Kalenderjahr (Wochen am Jahreswechsel geteilt)</option><option value="iso">Ganze Kalenderwochen</option></select></label>
           <label class="f">Nachweise<select id="jNur"><option value="alle">Alle eingereichten</option><option value="freigegeben">Nur freigegebene</option></select></label>
         </div>
       </div>
@@ -2286,7 +2287,26 @@ var jStand = { jahr:new Date().getFullYear() }, jDaten = null;
 function jZahl(s){ var t = String(s == null ? "" : s).trim(); if(!t) return null; var n = parseFloat(t.replace(",", ".")); return isNaN(n) ? null : n; }
 function jMontagKw1(j){ var d = new Date(j, 0, 4, 12); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
 function jWochen(j){ var a = jMontagKw1(j), b = jMontagKw1(j + 1); return Math.round((b - a) / 6048e5); }
-function jWoche(tag, j){ var d = new Date(tag + "T12:00:00"), a = jMontagKw1(j); var w = Math.floor((d - a) / 6048e5) + 1; return w >= 1 && w <= jWochen(j) ? w : 0; }
+function jIsoWoche(d){ var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n);
+  var y = t.getUTCFullYear(), w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7); return { jahr:y, woche:w }; }
+function jGanzeWochen(){ try{ return localStorage.getItem("jahr-ganze-wochen") === "1"; }catch(e){ return false; } }
+/* Bereich eines Jahres: Kalenderjahr (Standard, Wochen am Jahreswechsel geteilt) oder ganze Kalenderwochen */
+function jBereich(j){
+  if(jGanzeWochen()) return { von:iso(jMontagKw1(j)), bis:iso(new Date(jMontagKw1(j + 1).getTime() - 864e5)) };
+  return { von:j + "-01-01", bis:j + "-12-31" };
+}
+/* Zeilen der Jahreszusammenstellung: je Kalenderwoche ein Abschnitt, am Jahreswechsel ggf. nur ein Teil der Woche */
+function jZeilen(j){
+  var b = jBereich(j), d = new Date(b.von + "T12:00:00"), ende = new Date(b.bis + "T12:00:00"), zeilen = [], idx = {};
+  for(; d <= ende; d.setDate(d.getDate() + 1)){
+    var w = jIsoWoche(d), k = w.jahr + "-" + w.woche, t = iso(d);
+    if(!(k in idx)){ idx[k] = zeilen.length; zeilen.push({ woche:w.woche, isoJahr:w.jahr, von:t, bis:t, tage:0 }); }
+    var z = zeilen[idx[k]]; z.bis = t; z.tage++;
+  }
+  zeilen.forEach(function(z){ z.teil = z.tage < 7; z.label = String(z.woche) + (z.teil ? " (" + fmtDate(z.von).slice(0, 6) + "–" + fmtDate(z.bis).slice(0, 6) + ")" : ""); });
+  return { zeilen:zeilen, idx:idx };
+}
+function jWoche(tag, j){ var w = jIsoWoche(new Date(tag + "T12:00:00")), i = jDaten.zeilen.idx[w.jahr + "-" + w.woche]; return tag >= jDaten.von && tag <= jDaten.bis && i !== undefined ? i + 1 : 0; }
 function jKonto(id){ return (jDaten.konto || []).find(function(k){ return k.mitarbeiter_id === id; }) || {}; }
 function jSoll(id, tag){
   var k = jKonto(id), wd = new Date(tag + "T12:00:00").getDay();
@@ -2294,12 +2314,12 @@ function jSoll(id, tag){
   return wd === 5 ? (k.std_fr != null ? Number(k.std_fr) : 4.5) : (k.std_mo_do != null ? Number(k.std_mo_do) : 8.5);
 }
 function jLaden(){
-  var j = jStand.jahr, von = iso(jMontagKw1(j)), bis = iso(new Date(jMontagKw1(j + 1).getTime() - 864e5));
+  var j = jStand.jahr, bj = jBereich(j), von = bj.von, bis = bj.bis;
   $("jLabel").textContent = String(j);
   $("jBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Lädt …" })])); $("jFoot").replaceChildren();
   var nurFrei = $("jNur").value === "freigegeben";
   var q = alleZeilen(function(){ var x = sb.from("nachweise").select("id,datum,status,erstellt_von,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden)").gte("datum", von).lte("datum", bis); return nurFrei ? x.eq("status", "freigegeben") : x; });
-  var vj = (j - 1) + "-01-01", vjb = (j - 1) + "-12-31";
+  var vj = jBereich(j - 1).von, vjb = jBereich(j - 1).bis;
   Promise.all([
     q,
     alleZeilen(function(){ return sb.from("abwesenheiten").select("id,mitarbeiter_id,art,tag,menge,einheit,nachweise(datum,status)").or("tag.is.null,and(tag.gte." + vj + ",tag.lte." + bis + ")"); }),
@@ -2312,7 +2332,7 @@ function jLaden(){
     var abw = (res[1].data || []).map(function(a){ return { mitarbeiter_id:a.mitarbeiter_id, art:a.art, menge:Number(a.menge) || 0, einheit:a.einheit, tag:a.tag || (a.nachweise && a.nachweise.datum), ok:!nur || !a.nachweise || a.nachweise.status === "freigegeben" }; })
       .filter(function(a){ return a.ok && a.tag; });
     var ein = res[2].error ? [] : (res[2].data || []);
-    jDaten = { jahr:j, von:von, bis:bis, nachweise:res[0].data || [], abw:abw, eintraege:ein, konto:(res[3].data || []).filter(function(k){ return k.jahr === j; }), kontoVJ:(res[3].data || []).filter(function(k){ return k.jahr === j - 1; }) };
+    jDaten = { zeilen:jZeilen(j), vjVon:vj, vjBis:vjb, jahr:j, von:von, bis:bis, nachweise:res[0].data || [], abw:abw, eintraege:ein, konto:(res[3].data || []).filter(function(k){ return k.jahr === j; }), kontoVJ:(res[3].data || []).filter(function(k){ return k.jahr === j - 1; }) };
     var s = $("jMa"), v = s.value; s.replaceChildren(el("option", { value:"", text:"Alle – Übersicht" }));
     jLeute().forEach(function(p){ s.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
     s.value = jLeute().some(function(p){ return p.id === v; }) ? v : "";
@@ -2321,7 +2341,7 @@ function jLaden(){
 }
 function jLeute(){ return profiles.filter(function(p){ return !istGeloescht(p) && p.aktiv !== false; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name), "de"); }); }
 function jRechnen(p){
-  var j = jDaten.jahr, n = jWochen(j), key = nameKey(p.name), W = [];
+  var j = jDaten.jahr, n = jDaten.zeilen.zeilen.length, key = nameKey(p.name), W = [];
   for(var i = 0; i <= n; i++) W.push({ prod:0, unprod:0, zulage:0, schule:0, fortz:0, urlaub:0, feiertag:0, krank:0, absH:0 });
   function wo(tag){ return jWoche(tag, j); }
   jDaten.nachweise.forEach(function(nw){
@@ -2348,14 +2368,14 @@ function jRechnen(p){
   if(vorjahr == null){
     var kv = jDaten.kontoVJ.find(function(x){ return x.mitarbeiter_id === p.id; });
     if(kv){
-      var vb = 0, vjv = (j - 1) + "-01-01", vjb = (j - 1) + "-12-31";
+      var vb = 0, vjv = jDaten.vjVon, vjb = jDaten.vjBis;
       jDaten.abw.forEach(function(a){ if(a.mitarbeiter_id === p.id && a.art === "urlaub" && a.tag >= vjv && a.tag <= vjb) vb += a.menge || 1; });
       jDaten.eintraege.forEach(function(e){ if(e.mitarbeiter_id === p.id && e.art === "urlaub" && e.tag >= vjv && e.tag <= vjb) vb += Number(e.menge) || 1; });
       vorjahr = (Number(kv.urlaub_vorjahr) || 0) + (kv.urlaub_anspruch != null ? Number(kv.urlaub_anspruch) : 30) - vb; vjAuto = true;
     }
   }
-  var verbrauch = 0; jDaten.abw.forEach(function(a){ if(a.mitarbeiter_id === p.id && a.art === "urlaub" && String(a.tag).slice(0, 4) === String(j)) verbrauch += a.menge || 1; });
-  jDaten.eintraege.forEach(function(e){ if(e.mitarbeiter_id === p.id && e.art === "urlaub" && String(e.tag).slice(0, 4) === String(j)) verbrauch += Number(e.menge) || 1; });
+  // Verbrauch = Summe der Urlaubsspalte (gleicher Zeitraum wie die Wochen)
+  var verbrauch = sum.urlaub;
   return { W:W, sum:sum, vorjahr:vorjahr, vjAuto:vjAuto, anspruch:anspruch, verbrauch:verbrauch, saldo:(vorjahr || 0) + anspruch - verbrauch, konto:k };
 }
 var J_SP = [["ges","Ges.Std.",1],["prod","prod.Std.",1],["unprod","unprod.Std.",1],["zulage","Zulagen",0],["schule","Schule",0],["fortz","and.Fortz.",1],["urlaub","Urlaub",0],["feiertag","Feiertag",0],["krank","krank",0]];
@@ -2395,20 +2415,22 @@ function jZeigen(){
   $("jSaldo").textContent = fmtN(r.saldo); $("jSaldo").classList.toggle("minus", r.saldo < 0); $("jSaldoHint").textContent = r.saldo < 0 ? "Rückstand" : "Guthaben";
   $("jStdMoDo").value = r.konto.std_mo_do != null ? String(Number(r.konto.std_mo_do)).replace(".", ",") : ""; $("jStdMoDo").placeholder = "8,5";
   $("jStdFr").value = r.konto.std_fr != null ? String(Number(r.konto.std_fr)).replace(".", ",") : ""; $("jStdFr").placeholder = "4,5";
-  pane.setAttribute("data-print", "Jahreszusammenstellung " + j + " · " + (p.name || p.email) + " · Urlaub: Vorjahr " + fmtN(r.vorjahr || 0) + ", Anspruch " + fmtN(r.anspruch) + ", Verbrauch " + fmtN(r.verbrauch) + ", " + (r.saldo < 0 ? "Rückstand " : "Guthaben ") + fmtN(r.saldo));
+  pane.setAttribute("data-print", "Jahreszusammenstellung " + j + (jGanzeWochen() ? " (" + fmtDate(jDaten.von) + " – " + fmtDate(jDaten.bis) + ")" : "") + " · " + (p.name || p.email) + " · Urlaub: Vorjahr " + fmtN(r.vorjahr || 0) + ", Anspruch " + fmtN(r.anspruch) + ", Verbrauch " + fmtN(r.verbrauch) + ", " + (r.saldo < 0 ? "Rückstand " : "Guthaben ") + fmtN(r.saldo));
   head.replaceChildren(el("tr", null, [el("th", { text:"Woche" })].concat(J_SP.map(function(s){ return el("th", { cls:"r", text:s[1] }); }))));
   for(var w = 1; w < r.W.length; w++){ (function(w){
     var x = r.W[w], leer = !J_SP.some(function(s){ return x[s[0]]; });
-    var b = el("button", { type:"button", text:String(w), title:"KW " + w + " in der Stundenauswertung öffnen" });
-    b.addEventListener("click", function(){ jZurWoche(p, w); });
+    var z = jDaten.zeilen.zeilen[w - 1];
+    var b = el("button", { type:"button", text:z.label, title:"KW " + z.woche + (z.teil ? " – in " + j + " nur " + fmtDate(z.von) + " bis " + fmtDate(z.bis) : "") + " in der Stundenauswertung öffnen" });
+    b.addEventListener("click", function(){ jZurWoche(p, z); });
     body.appendChild(el("tr", { cls: leer ? "leer" : "" }, [el("td", { cls:"num wk" }, [b])].concat(J_SP.map(function(s){ return el("td", { cls:"r num", text:jWert(x[s[0]], s[2]) }); }))));
   })(w); }
   foot.appendChild(el("tr", null, [el("td", { text:"Ges." })].concat(J_SP.map(function(s){ return el("td", { cls:"r num", text:jWert(r.sum[s[0]], s[2]) }); }))));
-  $("jHinweis").textContent = "Wochennummer anklicken = diese Woche in der Stundenauswertung (dort weiter zum Beleg). Werte nur über den Beleg änderbar. Urlaub Vorjahr leer = automatisch aus dem Vorjahr (wenn dort ein Konto geführt wurde).";
+  $("jHinweis").textContent = (jGanzeWochen() ? "Ganze Kalenderwochen: " + j + " zählt vom " + fmtDate(jDaten.von) + " bis " + fmtDate(jDaten.bis) + ". " : "Kalenderjahr 01.01.–31.12.: die Wochen am Jahreswechsel sind geteilt (Tage in Klammern), der Rest der Woche steht im Nachbarjahr. ") +
+    "Wochennummer anklicken = diese Woche in der Stundenauswertung (dort weiter zum Beleg). Werte nur über den Beleg änderbar. Urlaub Vorjahr leer = automatisch aus dem Vorjahr (wenn dort ein Konto geführt wurde).";
 }
 var aMaVorwahl = null, ausJahr = false;
-function jZurWoche(p, w){
-  var mo = jMontagKw1(jDaten.jahr); mo.setDate(mo.getDate() + (w - 1) * 7);
+function jZurWoche(p, z){
+  var mo = new Date(z.von + "T12:00:00");
   aStand.modus = "woche"; aStand.ref = mo; aStand.lohn = false; ausLohnliste = false; aMarkieren = null;
   aMaVorwahl = nameKey(p.name); ausJahr = true; $("aTitel").textContent = "Stundenauswertung";
   show("auswertung");   // ohne Zurücksetzen, lädt die Woche
@@ -2427,6 +2449,8 @@ function jSpeichern(feld, wert){
   $("jPrev").addEventListener("click", function(){ jStand.jahr--; jLaden(); });
   $("jNext").addEventListener("click", function(){ jStand.jahr++; jLaden(); });
   $("jReload").addEventListener("click", jLaden); $("jNur").addEventListener("change", jLaden);
+  $("jAbgr").value = jGanzeWochen() ? "iso" : "kal";
+  $("jAbgr").addEventListener("change", function(){ try{ localStorage.setItem("jahr-ganze-wochen", $("jAbgr").value === "iso" ? "1" : "0"); }catch(e){} jLaden(); });
   $("jMa").addEventListener("change", function(){ jZeigen(); });
   [["jVorjahr","urlaub_vorjahr",-400,400],["jAnspruch","urlaub_anspruch",0,400],["jStdMoDo","std_mo_do",0,24],["jStdFr","std_fr",0,24]].forEach(function(d){
     $(d[0]).addEventListener("change", function(){ var v = jZahl($(d[0]).value); if(v != null && (v < d[2] || v > d[3])){ toast("Ungültiger Wert.", true); jZeigen(); return; } jSpeichern(d[1], v); });
