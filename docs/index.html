@@ -278,6 +278,21 @@ tr.ausgewaehlt td{background:var(--sel)}
 .km-route{ font-size:.9rem; margin-top:8px; min-height:1.2em; color:var(--ink); }
 .km-route.fehler{ color:#b42318; }
 .tabs .tab-lohn{ margin-left:auto; }
+@media (max-width:1500px){ .tabs .tab{ padding:10px 10px; font-size:.94rem; } }
+@media (max-width:1300px){ .tabs{ flex-wrap:wrap; } .tabs .tab-lohn{ margin-left:0; } }
+.j-urlaub{ width:auto !important; }
+.j-kopf{ display:flex; gap:28px; align-items:flex-start; flex-wrap:wrap; padding:14px 16px; }
+.j-name{ min-width:220px; } .j-jahr{ font-weight:700; font-size:1.15rem; } .j-ma{ font-size:1.05rem; margin-top:4px; }
+.j-urlaub th{ text-align:left; font-weight:600; padding:3px 12px 3px 0; white-space:nowrap; text-transform:none; letter-spacing:0; font-size:.92rem; background:none; border:0; }
+.j-urlaub td{ padding:3px 8px 3px 0; border:0; }
+.j-in{ width:80px; text-align:right; }
+.j-hint{ font-size:.82rem; color:var(--muted); }
+.j-saldo td.num{ font-weight:700; } .j-saldo td.minus{ color:#b42318; }
+.j-druck{ display:none; }
+#jTable td.wk button{ background:none; border:0; padding:0; color:inherit; text-decoration:underline; cursor:pointer; font:inherit; }
+#jTable tr.leer td{ color:var(--muted); }
+#jTable tbody tr.klick{ cursor:pointer; }
+@media print{ .j-in{ display:none; } .j-druck{ display:inline; } #jKopf .no-print{ display:none; } }
 .km-knoepfe{ display:flex; gap:8px; }
 .km-neu.bearbeiten{ outline:2px solid var(--sel-line, #6aa3e6); background:var(--sel, #e8f1fc); }
 tr.km-edit td{ background:var(--sel, #e8f1fc) !important; }
@@ -315,6 +330,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
         <button class="tab" role="tab" data-view="konto">Mein Konto</button>
         <button class="aktiv-tab" type="button" id="aktivBtn" aria-controls="aktivPanel">Aktivitäten</button>
         <button class="tab tab-lohn" role="tab" data-view="lohn" data-min="admin">Lohnvorbereitungsliste</button>
+        <button class="tab" role="tab" data-view="jahr" data-min="admin">Jahreszusammenstellung</button>
       </nav>
     </div>
   </header>
@@ -527,6 +543,44 @@ tr.km-ueber td{ background:#fde2e2 !important; }
       </div>
     </section>
 
+    <section data-pane="jahr" class="hidden">
+      <div class="head"><h1 id="jTitel">Jahreszusammenstellung</h1><span class="sp"></span>
+        <button class="btn" id="jReload">Aktualisieren</button>
+        <button class="btn print" data-print="Jahreszusammenstellung">Drucken</button>
+      </div>
+      <div class="panel no-print">
+        <div class="filters">
+          <div class="f"><span>Jahr</span><div class="a-nav">
+            <button class="btn" type="button" id="jPrev" aria-label="Voriges Jahr">◀</button>
+            <b id="jLabel" class="num"></b>
+            <button class="btn" type="button" id="jNext" aria-label="Nächstes Jahr">▶</button>
+          </div></div>
+          <label class="f">Mitarbeiter<select id="jMa"><option value="">Alle – Übersicht</option></select></label>
+          <label class="f">Nachweise<select id="jNur"><option value="alle">Alle eingereichten</option><option value="freigegeben">Nur freigegebene</option></select></label>
+        </div>
+      </div>
+      <div class="panel hidden" id="jKopf">
+        <div class="j-kopf">
+          <div class="j-name"><div class="j-jahr" id="jKopfJahr"></div><div class="j-ma" id="jKopfName"></div></div>
+          <table class="j-urlaub"><tbody>
+            <tr><th>Urlaub Vorjahr</th><td><input type="text" inputmode="decimal" id="jVorjahr" class="j-in"><span class="j-druck" id="jVorjahrD"></span></td><td class="j-hint" id="jVorjahrHint"></td></tr>
+            <tr><th>Anspruch</th><td><input type="text" inputmode="decimal" id="jAnspruch" class="j-in"><span class="j-druck" id="jAnspruchD"></span></td><td class="j-hint">Tage</td></tr>
+            <tr><th>Verbrauch</th><td class="num" id="jVerbrauch"></td><td class="j-hint">aus den Nachweisen</td></tr>
+            <tr class="j-saldo"><th>Guth. / Rückst.</th><td class="num" id="jSaldo"></td><td class="j-hint" id="jSaldoHint"></td></tr>
+          </tbody></table>
+          <table class="j-urlaub j-soll no-print"><tbody>
+            <tr><th>Std. pro Tag Mo–Do</th><td><input type="text" inputmode="decimal" id="jStdMoDo" class="j-in"></td></tr>
+            <tr><th>Std. Freitag</th><td><input type="text" inputmode="decimal" id="jStdFr" class="j-in"></td></tr>
+            <tr><td colspan="2" class="j-hint">Für Urlaub, Feiertag, Krank und Schule in den Ges.‑Std.</td></tr>
+          </tbody></table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="tw"><table id="jTable"><thead id="jHead"></thead><tbody id="jBody"></tbody><tfoot id="jFoot"></tfoot></table></div>
+        <p class="a-hinweis no-print" id="jHinweis"></p>
+      </div>
+    </section>
+
     <section data-pane="mitarbeiter" class="hidden">
       <div class="head"><h1>Mitarbeiter</h1><span class="sp"></span><button class="btn print" data-print="Mitarbeiterliste">Drucken</button></div>
       <div class="panel pad no-print" style="margin-bottom:14px" id="maAnlegen">
@@ -665,6 +719,7 @@ function show(view, vonTab){
   if(view === "auswertung") loadAuswertung();
   if(view === "mitarbeiter") renderMitarbeiter();
   if(view === "km") kmLaden();
+  if(view === "jahr"){ if(jDaten && !vonTab) jZeigen(); else jLaden(); }
   if(view === "service"){ closeService(); loadService(); }
 }
 document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click", function(){ show(t.getAttribute("data-view"), true); }); });
@@ -1813,7 +1868,7 @@ function aBerechnen(){
     .filter(function(r){ return r.nachweise || r.zeit || r.regie || r.werk || r.krank || r.urlaub || r.schule || r.feiertag || r.fortz || r.zulage || profiles.some(function(p){ return nameKey(p.name) === nameKey(r.name) && p.aktiv !== false; }); })
     .sort(function(a, b){ return a.name.localeCompare(b.name, "de"); });
   // Mitarbeiter-Auswahl
-  var sel = $("aMa"), vorher = sel.value;
+  var sel = $("aMa"), vorher = aMaVorwahl || sel.value; aMaVorwahl = null;
   sel.replaceChildren(el("option", { value:"", text:"Alle (Übersicht)" }));
   aRows.forEach(function(r){ sel.appendChild(el("option", { value:nameKey(r.name), text:r.name })); });
   sel.value = aRows.some(function(r){ return nameKey(r.name) === vorher; }) ? vorher : "";
@@ -1838,7 +1893,12 @@ function aZeigen(){
       aMarkieren ? el("span", { text:"Markiert: Tage, aus denen der Wert stammt" }) : null
     ]));
   }
-  if(!ma){ ausLohnliste = false; aMarkieren = null; }
+  if(ma && ausJahr && !ausLohnliste){
+    $("aTage").insertAdjacentElement("beforebegin", el("div", { id:"aZurueckLohn", cls:"zurueck-lohn no-print" }, [
+      el("button", { cls:"btn", type:"button", text:"← Zurück zur Jahreszusammenstellung", onclick:function(){ ausJahr = false; show("jahr"); } })
+    ]));
+  }
+  if(!ma){ ausLohnliste = false; aMarkieren = null; ausJahr = false; }
   $("aHinweis").textContent = ma ? "Nur Anzeige: Alle Werte kommen aus den Nachweisen. Zum Ändern den unterstrichenen Wert anklicken – der Beleg öffnet sich und wird dort geändert. „Büro:“ = früherer Eintrag des Büros." :
     "Übersicht: Zeile anklicken, um die Tage eines Mitarbeiters zu sehen. Alle Werte kommen aus den Nachweisen und können nur über den Beleg geändert werden (Zuordnung über den eingetragenen Namen).";
   var t = document.querySelector('section[data-pane="auswertung"] [data-print]'), basis = t.getAttribute("data-print").replace(/ · .*$/, "");
@@ -2141,6 +2201,158 @@ function kSetzeKm(km, text){
       var d = $("kDatum").value, z = kZeitraum(); if(d < z.von || d > z.bis){ kStand.modus = kStand.modus === "frei" ? "monat" : kStand.modus; kStand.ref = new Date(d + "T12:00:00"); }
       kmLaden(); $("kNach").focus();
     });
+  });
+})();
+
+/* ---------- Jahreszusammenstellung ---------- */
+var jStand = { jahr:new Date().getFullYear() }, jDaten = null;
+function jZahl(s){ var t = String(s == null ? "" : s).trim(); if(!t) return null; var n = parseFloat(t.replace(",", ".")); return isNaN(n) ? null : n; }
+function jMontagKw1(j){ var d = new Date(j, 0, 4, 12); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+function jWochen(j){ var a = jMontagKw1(j), b = jMontagKw1(j + 1); return Math.round((b - a) / 6048e5); }
+function jWoche(tag, j){ var d = new Date(tag + "T12:00:00"), a = jMontagKw1(j); var w = Math.floor((d - a) / 6048e5) + 1; return w >= 1 && w <= jWochen(j) ? w : 0; }
+function jKonto(id){ return (jDaten.konto || []).find(function(k){ return k.mitarbeiter_id === id; }) || {}; }
+function jSoll(id, tag){
+  var k = jKonto(id), wd = new Date(tag + "T12:00:00").getDay();
+  if(wd === 0 || wd === 6) return 0;
+  return wd === 5 ? (k.std_fr != null ? Number(k.std_fr) : 4.5) : (k.std_mo_do != null ? Number(k.std_mo_do) : 8.5);
+}
+function jLaden(){
+  var j = jStand.jahr, von = iso(jMontagKw1(j)), bis = iso(new Date(jMontagKw1(j + 1).getTime() - 864e5));
+  $("jLabel").textContent = String(j);
+  $("jBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Lädt …" })])); $("jFoot").replaceChildren();
+  var q = sb.from("nachweise").select("id,datum,status,erstellt_von,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden)").gte("datum", von).lte("datum", bis);
+  if($("jNur").value === "freigegeben") q = q.eq("status", "freigegeben");
+  var vj = (j - 1) + "-01-01", vjb = (j - 1) + "-12-31";
+  Promise.all([
+    q,
+    sb.from("abwesenheiten").select("mitarbeiter_id,art,tag,menge,einheit,nachweise(datum,status)"),
+    sb.from("stunden_eintraege").select("mitarbeiter_id,tag,art,menge").gte("tag", vj).lte("tag", bis),
+    sb.from("jahres_konto").select("*").in("jahr", [j, j - 1])
+  ]).then(function(res){
+    var fehler = res[0].error || res[1].error; if(fehler){ $("jBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Fehler: " + fehler.message })])); return; }
+    if(res[3].error) toast("Urlaubskonto konnte nicht geladen werden: " + res[3].error.message, true);
+    var nur = $("jNur").value === "freigegeben";
+    var abw = (res[1].data || []).map(function(a){ return { mitarbeiter_id:a.mitarbeiter_id, art:a.art, menge:Number(a.menge) || 0, einheit:a.einheit, tag:a.tag || (a.nachweise && a.nachweise.datum), ok:!nur || !a.nachweise || a.nachweise.status === "freigegeben" }; })
+      .filter(function(a){ return a.ok && a.tag; });
+    var ein = res[2].error ? [] : (res[2].data || []);
+    jDaten = { jahr:j, von:von, bis:bis, nachweise:res[0].data || [], abw:abw, eintraege:ein, konto:(res[3].data || []).filter(function(k){ return k.jahr === j; }), kontoVJ:(res[3].data || []).filter(function(k){ return k.jahr === j - 1; }) };
+    var s = $("jMa"), v = s.value; s.replaceChildren(el("option", { value:"", text:"Alle – Übersicht" }));
+    jLeute().forEach(function(p){ s.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
+    s.value = jLeute().some(function(p){ return p.id === v; }) ? v : "";
+    jZeigen();
+  });
+}
+function jLeute(){ return profiles.filter(function(p){ return !istGeloescht(p) && p.aktiv !== false; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name), "de"); }); }
+function jRechnen(p){
+  var j = jDaten.jahr, n = jWochen(j), key = nameKey(p.name), W = [];
+  for(var i = 0; i <= n; i++) W.push({ prod:0, unprod:0, zulage:0, schule:0, fortz:0, urlaub:0, feiertag:0, krank:0, absH:0 });
+  function wo(tag){ return jWoche(tag, j); }
+  jDaten.nachweise.forEach(function(nw){
+    var w = wo(nw.datum); if(!w) return; var creator = profName(nw.erstellt_von);
+    (nw.zeiten || []).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === key) W[w].prod += Number(x.stunden) || 0; });
+    (nw.regiestunden || []).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === key) W[w].prod += Number(x.stunden) || 0; });
+    (nw.werkstattstunden || []).forEach(function(x){ if(nameKey(x.mitarbeiter_name || creator) === key) W[w].unprod += Number(x.stunden) || 0; });
+  });
+  var TAGE = { urlaub:"urlaub", feiertag:"feiertag", krankenstand:"krank", schule:"schule" };
+  function abwesend(art, tag, menge, einheit){
+    var w = wo(tag); if(!w) return;
+    if(TAGE[art]){ var t = einheit === "std" ? 0 : (menge || 1); W[w][TAGE[art]] += t; W[w].absH += einheit === "std" ? menge : t * jSoll(p.id, tag); }
+    else if(art === "fortzahlung") W[w].fortz += menge;
+    else if(art === "zulage") W[w].zulage += menge || 1;
+    else if(art === "werkstatt") W[w].unprod += menge;
+  }
+  jDaten.abw.forEach(function(a){ if(a.mitarbeiter_id === p.id) abwesend(a.art, a.tag, a.menge, a.einheit); });
+  jDaten.eintraege.forEach(function(e){ if(e.mitarbeiter_id === p.id && e.tag >= jDaten.von && e.tag <= jDaten.bis) abwesend(e.art, e.tag, Number(e.menge) || 0, e.art === "fortzahlung" || e.art === "werkstatt" ? "std" : "tag"); });
+  W.forEach(function(x){ x.schuleH = 0; x.ges = x.prod + x.unprod + x.fortz + x.absH; });
+  var sum = { prod:0, unprod:0, zulage:0, schule:0, fortz:0, urlaub:0, feiertag:0, krank:0, ges:0 };
+  W.slice(1).forEach(function(x){ Object.keys(sum).forEach(function(k){ sum[k] += x[k]; }); });
+  // Urlaubskonto
+  var k = jKonto(p.id), anspruch = k.urlaub_anspruch != null ? Number(k.urlaub_anspruch) : 30, vorjahr = k.urlaub_vorjahr != null ? Number(k.urlaub_vorjahr) : null, vjAuto = false;
+  if(vorjahr == null){
+    var kv = jDaten.kontoVJ.find(function(x){ return x.mitarbeiter_id === p.id; });
+    if(kv){
+      var vb = 0, vjv = (j - 1) + "-01-01", vjb = (j - 1) + "-12-31";
+      jDaten.abw.forEach(function(a){ if(a.mitarbeiter_id === p.id && a.art === "urlaub" && a.tag >= vjv && a.tag <= vjb) vb += a.menge || 1; });
+      jDaten.eintraege.forEach(function(e){ if(e.mitarbeiter_id === p.id && e.art === "urlaub" && e.tag >= vjv && e.tag <= vjb) vb += Number(e.menge) || 1; });
+      vorjahr = (Number(kv.urlaub_vorjahr) || 0) + (kv.urlaub_anspruch != null ? Number(kv.urlaub_anspruch) : 30) - vb; vjAuto = true;
+    }
+  }
+  var verbrauch = 0; jDaten.abw.forEach(function(a){ if(a.mitarbeiter_id === p.id && a.art === "urlaub" && String(a.tag).slice(0, 4) === String(j)) verbrauch += a.menge || 1; });
+  jDaten.eintraege.forEach(function(e){ if(e.mitarbeiter_id === p.id && e.art === "urlaub" && String(e.tag).slice(0, 4) === String(j)) verbrauch += Number(e.menge) || 1; });
+  return { W:W, sum:sum, vorjahr:vorjahr, vjAuto:vjAuto, anspruch:anspruch, verbrauch:verbrauch, saldo:(vorjahr || 0) + anspruch - verbrauch, konto:k };
+}
+var J_SP = [["ges","Ges.Std.",1],["prod","prod.Std.",1],["unprod","unprod.Std.",1],["zulage","Zulagen",0],["schule","Schule",0],["fortz","and.Fortz.",1],["urlaub","Urlaub",0],["feiertag","Feiertag",0],["krank","krank",0]];
+function jWert(v, std){ return v ? (std ? fmtH(v) : fmtN(v)) : ""; }
+function jZeigen(){
+  var id = $("jMa").value, j = jDaten.jahr, pane = document.querySelector('section[data-pane="jahr"] [data-print]');
+  $("jKopf").classList.toggle("hidden", !id);
+  var head = $("jHead"), body = $("jBody"), foot = $("jFoot"); body.replaceChildren(); foot.replaceChildren();
+  if(!id){
+    $("jTitel").textContent = "Jahreszusammenstellung " + j;
+    pane.setAttribute("data-print", "Jahreszusammenstellung " + j + " – Übersicht");
+    head.replaceChildren(el("tr", null, [el("th", { text:"Mitarbeiter" })].concat(J_SP.map(function(s){ return el("th", { cls:"r", text:s[1] }); }))
+      .concat([el("th", { cls:"r", text:"Urlaub Vorjahr" }), el("th", { cls:"r", text:"Anspruch" }), el("th", { cls:"r", text:"Verbrauch" }), el("th", { cls:"r", text:"Guth./Rückst." })])));
+    var tot = {};
+    jLeute().forEach(function(p){
+      var r = jRechnen(p);
+      J_SP.forEach(function(s){ tot[s[0]] = (tot[s[0]] || 0) + r.sum[s[0]]; });
+      var tr = el("tr", { cls:"klick", title:"Jahresblatt öffnen" }, [el("td", { text:p.name || p.email })].concat(J_SP.map(function(s){ return el("td", { cls:"r num", text:jWert(r.sum[s[0]], s[2]) }); }))
+        .concat([el("td", { cls:"r num", text:r.vorjahr == null ? "" : fmtN(r.vorjahr) }), el("td", { cls:"r num", text:fmtN(r.anspruch) }), el("td", { cls:"r num", text:fmtN(r.verbrauch) }),
+          el("td", { cls:"r num" + (r.saldo < 0 ? " minus" : ""), text:fmtN(r.saldo) })]));
+      tr.addEventListener("click", function(){ $("jMa").value = p.id; jZeigen(); });
+      body.appendChild(tr);
+    });
+    foot.appendChild(el("tr", null, [el("td", { text:"Summe" })].concat(J_SP.map(function(s){ return el("td", { cls:"r num", text:jWert(tot[s[0]], s[2]) }); })).concat([el("td"), el("td"), el("td"), el("td")])));
+    $("jHinweis").textContent = "Zeile anklicken = Jahresblatt des Mitarbeiters mit allen Wochen. Ges.Std. = prod. + unprod. + andere Fortzahlung + Urlaub, Feiertag, Krank und Schule mit den Sollstunden des Tages. Urlaubsanspruch ohne Eintrag = 30 Tage.";
+    return;
+  }
+  var p = profiles.find(function(x){ return x.id === id; }), r = jRechnen(p);
+  $("jTitel").textContent = "Jahreszusammenstellung " + j;
+  $("jKopfJahr").textContent = "Jahreszusammenstellung " + j; $("jKopfName").textContent = p.name || p.email;
+  $("jVorjahr").value = r.konto.urlaub_vorjahr != null ? String(Number(r.konto.urlaub_vorjahr)).replace(".", ",") : "";
+  $("jVorjahr").placeholder = r.vjAuto ? String(r.vorjahr).replace(".", ",") : "0";
+  $("jVorjahrHint").textContent = r.konto.urlaub_vorjahr != null ? "Tage (eingetragen)" : r.vjAuto ? "Tage (automatisch aus " + (j - 1) + ")" : "Tage";
+  $("jVorjahrD").textContent = r.vorjahr == null ? "0" : fmtN(r.vorjahr);
+  $("jAnspruch").value = r.konto.urlaub_anspruch != null ? String(Number(r.konto.urlaub_anspruch)).replace(".", ",") : ""; $("jAnspruch").placeholder = "30"; $("jAnspruchD").textContent = fmtN(r.anspruch);
+  $("jVerbrauch").textContent = fmtN(r.verbrauch);
+  $("jSaldo").textContent = fmtN(r.saldo); $("jSaldo").classList.toggle("minus", r.saldo < 0); $("jSaldoHint").textContent = r.saldo < 0 ? "Rückstand" : "Guthaben";
+  $("jStdMoDo").value = r.konto.std_mo_do != null ? String(Number(r.konto.std_mo_do)).replace(".", ",") : ""; $("jStdMoDo").placeholder = "8,5";
+  $("jStdFr").value = r.konto.std_fr != null ? String(Number(r.konto.std_fr)).replace(".", ",") : ""; $("jStdFr").placeholder = "4,5";
+  pane.setAttribute("data-print", "Jahreszusammenstellung " + j + " · " + (p.name || p.email) + " · Urlaub: Vorjahr " + fmtN(r.vorjahr || 0) + ", Anspruch " + fmtN(r.anspruch) + ", Verbrauch " + fmtN(r.verbrauch) + ", " + (r.saldo < 0 ? "Rückstand " : "Guthaben ") + fmtN(r.saldo));
+  head.replaceChildren(el("tr", null, [el("th", { text:"Woche" })].concat(J_SP.map(function(s){ return el("th", { cls:"r", text:s[1] }); }))));
+  for(var w = 1; w < r.W.length; w++){ (function(w){
+    var x = r.W[w], leer = !J_SP.some(function(s){ return x[s[0]]; });
+    var b = el("button", { type:"button", text:String(w), title:"KW " + w + " in der Stundenauswertung öffnen" });
+    b.addEventListener("click", function(){ jZurWoche(p, w); });
+    body.appendChild(el("tr", { cls: leer ? "leer" : "" }, [el("td", { cls:"num wk" }, [b])].concat(J_SP.map(function(s){ return el("td", { cls:"r num", text:jWert(x[s[0]], s[2]) }); }))));
+  })(w); }
+  foot.appendChild(el("tr", null, [el("td", { text:"Ges." })].concat(J_SP.map(function(s){ return el("td", { cls:"r num", text:jWert(r.sum[s[0]], s[2]) }); }))));
+  $("jHinweis").textContent = "Wochennummer anklicken = diese Woche in der Stundenauswertung (dort weiter zum Beleg). Werte nur über den Beleg änderbar. Urlaub Vorjahr leer = automatisch aus dem Vorjahr (wenn dort ein Konto geführt wurde).";
+}
+var aMaVorwahl = null, ausJahr = false;
+function jZurWoche(p, w){
+  var mo = jMontagKw1(jDaten.jahr); mo.setDate(mo.getDate() + (w - 1) * 7);
+  aStand.modus = "woche"; aStand.ref = mo; aStand.lohn = false; ausLohnliste = false; aMarkieren = null;
+  aMaVorwahl = nameKey(p.name); ausJahr = true; $("aTitel").textContent = "Stundenauswertung";
+  show("auswertung");   // ohne Zurücksetzen, lädt die Woche
+}
+function jSpeichern(feld, wert){
+  var id = $("jMa").value; if(!id) return;
+  var k = jKonto(id), row = { jahr:jDaten.jahr, mitarbeiter_id:id, urlaub_vorjahr:k.urlaub_vorjahr != null ? k.urlaub_vorjahr : null, urlaub_anspruch:k.urlaub_anspruch != null ? k.urlaub_anspruch : null,
+    std_mo_do:k.std_mo_do != null ? k.std_mo_do : null, std_fr:k.std_fr != null ? k.std_fr : null, updated_at:new Date().toISOString() };
+  row[feld] = wert;
+  sb.from("jahres_konto").upsert(row, { onConflict:"jahr,mitarbeiter_id" }).select().single().then(function(r){
+    if(r.error){ toast("Speichern fehlgeschlagen: " + r.error.message, true); return; }
+    jDaten.konto = jDaten.konto.filter(function(x){ return x.mitarbeiter_id !== id; }).concat([r.data]); toast("Gespeichert"); jZeigen();
+  });
+}
+(function jInit(){
+  $("jPrev").addEventListener("click", function(){ jStand.jahr--; jLaden(); });
+  $("jNext").addEventListener("click", function(){ jStand.jahr++; jLaden(); });
+  $("jReload").addEventListener("click", jLaden); $("jNur").addEventListener("change", jLaden);
+  $("jMa").addEventListener("change", function(){ jZeigen(); });
+  [["jVorjahr","urlaub_vorjahr",-400,400],["jAnspruch","urlaub_anspruch",0,400],["jStdMoDo","std_mo_do",0,24],["jStdFr","std_fr",0,24]].forEach(function(d){
+    $(d[0]).addEventListener("change", function(){ var v = jZahl($(d[0]).value); if(v != null && (v < d[2] || v > d[3])){ toast("Ungültiger Wert.", true); jZeigen(); return; } jSpeichern(d[1], v); });
   });
 })();
 
