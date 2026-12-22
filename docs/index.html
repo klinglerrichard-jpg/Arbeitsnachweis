@@ -277,6 +277,7 @@ tr.ausgewaehlt td{background:var(--sel)}
 .km-zahl input,.km-zahl select{ width:90px; } .km-zweck input{ min-width:220px; }
 .km-route{ font-size:.9rem; margin-top:8px; min-height:1.2em; color:var(--ink); }
 .km-route.fehler{ color:#b42318; }
+.tabs .tab-lohn{ margin-left:auto; }
 .km-knoepfe{ display:flex; gap:8px; }
 .km-neu.bearbeiten{ outline:2px solid var(--sel-line, #6aa3e6); background:var(--sel, #e8f1fc); }
 tr.km-edit td{ background:var(--sel, #e8f1fc) !important; }
@@ -313,6 +314,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
         <button class="tab" role="tab" data-view="mitarbeiter" data-min="verwaltung">Mitarbeiter</button>
         <button class="tab" role="tab" data-view="konto">Mein Konto</button>
         <button class="aktiv-tab" type="button" id="aktivBtn" aria-controls="aktivPanel">Aktivitäten</button>
+        <button class="tab tab-lohn" role="tab" data-view="lohn" data-min="admin">Lohnvorbereitungsliste</button>
       </nav>
     </div>
   </header>
@@ -427,7 +429,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
     <!-- AUSWERTUNG -->
     <section data-pane="auswertung" class="hidden">
       <div class="head"><h1 id="aTitel">Stundenauswertung</h1><span class="sp"></span>
-        <button class="btn" id="aLohnBtn" aria-pressed="false">Lohnvorbereitungsliste</button>
+        <button class="btn hidden" id="aLohnBtn" aria-pressed="false" hidden>Lohnvorbereitungsliste</button>
         <button class="btn" id="aReload">Aktualisieren</button>
         <button class="btn print" data-print="Stundenauswertung">Drucken</button>
       </div>
@@ -643,25 +645,29 @@ function start(){
       profiles.forEach(function(p){ sel.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
       initFilters();
       sortKoepfe("listHead", "list", renderList); sortKoepfe("saHead", "sa", renderSaRows); aktivInit();
-      show(location.hash.replace("#","") || "nachweise");
+      show(location.hash.replace("#","") || "nachweise", true);
     });
   });
 }
 
 /* ---------- Reiter ---------- */
-function show(view){
+function show(view, vonTab){
   var tab = document.querySelector('.tab[data-view="'+view+'"]');
   if(!tab || tab.classList.contains("hidden")) view = "nachweise";
   document.querySelectorAll(".tab").forEach(function(t){ t.setAttribute("aria-selected", t.getAttribute("data-view") === view ? "true" : "false"); });
-  document.querySelectorAll("[data-pane]").forEach(function(p){ p.classList.toggle("hidden", p.getAttribute("data-pane") !== view); });
+  var pane = view === "lohn" ? "auswertung" : view;   // Lohnvorbereitungsliste nutzt die Daten der Stundenauswertung
+  document.querySelectorAll("[data-pane]").forEach(function(p){ p.classList.toggle("hidden", p.getAttribute("data-pane") !== pane); });
   history.replaceState(null, "", "#" + view);
+  if(view === "lohn" && !vonTab){ $("aTitel").textContent = "Lohnvorbereitungsliste"; loadAuswertung(); return; }
+  if(view === "lohn"){ aStand.lohn = true; aStand.modus = "monat"; ausLohnliste = false; aMarkieren = null; $("aMa").value = ""; $("aTitel").textContent = "Lohnvorbereitungsliste"; loadAuswertung(); return; }
+  if(view === "auswertung" && vonTab){ aStand.lohn = false; ausLohnliste = false; aMarkieren = null; $("aTitel").textContent = "Stundenauswertung"; }
   if(view === "nachweise"){ closeDetail(); loadList(); }
   if(view === "auswertung") loadAuswertung();
   if(view === "mitarbeiter") renderMitarbeiter();
   if(view === "km") kmLaden();
   if(view === "service"){ closeService(); loadService(); }
 }
-document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click", function(){ show(t.getAttribute("data-view")); }); });
+document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click", function(){ show(t.getAttribute("data-view"), true); }); });
 document.querySelectorAll("[data-print]").forEach(function(b){
   exportMenu(b);
 });
@@ -718,7 +724,8 @@ function loadList(){
 }
 
 var belegHerkunft = null;
-function belegOeffnen(id){ belegHerkunft = "auswertung"; show("nachweise"); openDetail(id); }
+var belegTab = "auswertung";
+function belegOeffnen(id){ var akt = document.querySelector('.tab[aria-selected="true"]'); belegTab = akt && akt.getAttribute("data-view") === "lohn" ? "lohn" : "auswertung"; belegHerkunft = "auswertung"; show("nachweise"); openDetail(id); }
 function closeDetail(){ $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
 function openDetail(id){
   sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*), serviceauftraege(id,nummer,kunde)").eq("id", id).single().then(function(r){
@@ -742,7 +749,7 @@ function renderDetail(){
   $("listWrap").classList.add("hidden"); w.classList.remove("hidden"); w.replaceChildren();
   var head = el("div", { cls:"head" }, [
     belegHerkunft === "auswertung"
-      ? el("button", { cls:"btn no-print", text:"← Zurück zur Stundenauswertung", onclick:function(){ belegHerkunft = null; closeDetail(); show("auswertung"); } })
+      ? el("button", { cls:"btn no-print", text: belegTab === "lohn" ? "← Zurück zur Lohnvorbereitungsliste" : "← Zurück zur Stundenauswertung", onclick:function(){ belegHerkunft = null; closeDetail(); show(belegTab); } })
       : el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeDetail(); } }),
     el("h1", { text:"Arbeitsnachweis vom " + fmtDate(n.datum) }), npill(n), el("span", { cls:"sp" }),
     can("verwaltung") ? el("button", { cls:"btn primary no-print", text:"Bearbeiten", onclick:function(){ renderEdit(); } }) : null,
