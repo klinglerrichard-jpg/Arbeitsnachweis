@@ -786,7 +786,7 @@ function initFilters(){
 }
 var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,korrigiert_am,regiestunden(stunden),zeiten(stunden)";
 function loadList(){
-  var q = sb.from("nachweise").select(SELECT_LIST).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(500);
+  var q = sb.from("nachweise").select(SELECT_LIST).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(1000);
   if($("fVon").value) q = q.gte("datum", $("fVon").value);
   if($("fBis").value) q = q.lte("datum", $("fBis").value);
   if($("fMa").value) q = q.eq("erstellt_von", $("fMa").value);
@@ -795,6 +795,7 @@ function loadList(){
   q.then(function(r){
     if(r.error){ toast("Nachweise konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
     var alle = r.data || [];
+    if(alle.length >= 1000) toast("Es werden nur die neuesten 1000 Nachweise im Zeitraum angezeigt – bitte den Zeitraum einschränken.", true);
     function regieH(x){ return sum(x.regiestunden, function(y){ return y.stunden; }); }
     var passt = {
       "": function(){ return true; },
