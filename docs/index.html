@@ -2424,7 +2424,7 @@ function jZeigen(){
   for(var w = 1; w < r.W.length; w++){ (function(w){
     var x = r.W[w], leer = !J_SP.some(function(s){ return x[s[0]]; });
     var z = jDaten.zeilen.zeilen[w - 1];
-    var b = el("button", { type:"button", text:z.label, title:"KW " + z.woche + (z.teil ? " – in " + j + " nur " + fmtDate(z.von) + " bis " + fmtDate(z.bis) : "") + " in der Stundenauswertung öffnen" });
+    var b = el("button", { type:"button", cls:"j-wk", text:z.label, title:"KW " + z.woche + (z.teil ? " – in " + j + " nur " + fmtDate(z.von) + " bis " + fmtDate(z.bis) : "") + " in der Stundenauswertung öffnen" });
     b.addEventListener("click", function(){ jZurWoche(p, z); });
     body.appendChild(el("tr", { cls: leer ? "leer" : "" }, [el("td", { cls:"num wk" }, [b])].concat(J_SP.map(function(s){ return el("td", { cls:"r num", text:jWert(x[s[0]], s[2]) }); }))));
   })(w); }
@@ -2571,7 +2571,7 @@ function zellText(td){
   var f = td.querySelector("select"); if(f) return f.options[f.selectedIndex] ? f.options[f.selectedIndex].text : "";
   f = td.querySelector("input:not([type=checkbox]):not([type=password]):not([type=file])"); if(f) return f.value;
   f = td.querySelector("input[type=checkbox]"); if(f) return f.checked ? "ja" : "nein";
-  var c = td.cloneNode(true); c.querySelectorAll(".beleg-menu, .beleg-anz, button:not(.beleg-link):not(.lohn-name)").forEach(function(x){ x.remove(); });
+  var c = td.cloneNode(true); c.querySelectorAll(".beleg-menu, .beleg-anz, button:not(.beleg-link):not(.lohn-name):not(.j-wk)").forEach(function(x){ x.remove(); });
   return c.textContent.replace(/[▲▼]/g, "").replace(/\s+/g, " ").trim();
 }
 function tabelleLesen(btn){
@@ -2652,8 +2652,13 @@ function exportPdf(btn, titel){
       alternateRowStyles:{ fillColor:[247,249,250] }, columnStyles: cs,
       didParseCell:function(d){ if((d.section === "head" || d.section === "foot") && rechts[d.column.index]) d.cell.styles.halign = "right"; },
       didDrawPage:function(d){
-        if(logo){ var lh = 11, lw = lh * logo.w / logo.h; doc.addImage(logo.data, "JPEG", 12, 8, lw, lh); }
-        doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(13,44,62); doc.text(titel, W - 12, 13, { align:"right" });
+        var lw = 0; if(logo){ var lh = 11; lw = lh * logo.w / logo.h; doc.addImage(logo.data, "JPEG", 12, 8, lw, lh); }
+        // Titel neben dem Logo: verkleinern, damit er nicht ins Logo läuft
+        var platz = W - 24 - lw - 6, gr = 14;
+        doc.setFont("helvetica", "bold"); doc.setTextColor(13,44,62);
+        doc.setFontSize(gr); while(gr > 9 && doc.getTextWidth(titel) > platz){ gr -= 0.5; doc.setFontSize(gr); }
+        if(doc.getTextWidth(titel) > platz){ var zl = doc.splitTextToSize(titel, platz).slice(0, 2); doc.text(zl, W - 12, 10.5, { align:"right" }); }
+        else doc.text(titel, W - 12, 13, { align:"right" });
         doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(90);
         doc.text("Klingler Installationen GmbH  |  erstellt am " + fmtDate(iso(new Date())) + (me && me.name ? " von " + me.name : ""), W - 12, 18.5, { align:"right" });
         doc.setDrawColor(13,44,62); doc.setLineWidth(.5); doc.line(12, 22, W - 12, 22);
