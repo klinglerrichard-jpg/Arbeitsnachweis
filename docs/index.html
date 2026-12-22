@@ -477,8 +477,9 @@ tr.km-ueber td{ background:#fde2e2 !important; }
         <form id="kForm" class="filters" autocomplete="off">
           <label class="f">Mitarbeiter<select id="kMa" required><option value="">– wählen –</option></select></label>
           <label class="f">Datum<input type="date" id="kDatum" required></label>
-          <label class="f">Von<input type="text" id="kVon" placeholder="z. B. Oberau"></label>
-          <label class="f">Nach<input type="text" id="kNach" placeholder="z. B. Kufstein"></label>
+          <label class="f">Von<input type="text" id="kVon" list="kOrte" placeholder="Ort wählen oder tippen"></label>
+          <label class="f">Nach<input type="text" id="kNach" list="kOrte" placeholder="Ort wählen oder tippen"></label>
+          <datalist id="kOrte"><option value="Oberau (Wildschönau)"><option value="Niederau (Wildschönau)"><option value="Auffach (Wildschönau)"><option value="Thierbach (Wildschönau)"><option value="Mühltal (Wildschönau)"><option value="Alpbach"><option value="Angath"><option value="Angerberg"><option value="Bad Häring"><option value="Brandenberg"><option value="Breitenbach am Inn"><option value="Brixen im Thale"><option value="Brixlegg"><option value="Hopfgarten im Brixental"><option value="Itter"><option value="Kelchsau"><option value="Kirchbichl"><option value="Kramsach"><option value="Kufstein"><option value="Kundl"><option value="Langkampfen"><option value="Mariastein"><option value="Münster"><option value="Radfeld"><option value="Rattenberg"><option value="Reith im Alpbachtal"><option value="Scheffau am Wilden Kaiser"><option value="Schwoich"><option value="Söll"><option value="Westendorf"><option value="Wiesing"><option value="Wörgl"></datalist>
           <label class="f km-zweck">Zweck / Auftrag<input type="text" id="kZweck" placeholder="z. B. Baustelle Hotel Post"></label>
           <label class="f km-zahl">km<input type="text" id="kKm" inputmode="decimal" required placeholder="0"></label>
           <label class="f km-zahl">Hin + zurück<select id="kHinZur"><option value="1">nein</option><option value="2">ja (×2)</option></select></label>
