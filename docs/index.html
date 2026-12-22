@@ -275,6 +275,8 @@ tr.ausgewaehlt td{background:var(--sel)}
 .panel + .panel{ margin-top:14px; }
 .km-neu .filters{ align-items:flex-end; }
 .km-zahl input,.km-zahl select{ width:90px; } .km-zweck input{ min-width:220px; }
+.km-route{ font-size:.9rem; margin-top:8px; min-height:1.2em; color:var(--ink); }
+.km-route.fehler{ color:#b42318; }
 .km-vorschau{ font-size:.9rem; color:var(--muted); margin-top:6px; min-height:1.2em; }
 #kTable td.km-del{ width:1%; white-space:nowrap; }
 tr.km-ueber td{ background:#fde2e2 !important; }
@@ -487,6 +489,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
           <label class="f km-zahl">€/km<input type="text" id="kSatz" inputmode="decimal" value="0,50"></label>
           <div class="f"><span>&nbsp;</span><button class="btn primary" type="submit" id="kAdd">Hinzufügen</button></div>
         </form>
+        <div class="km-route" id="kRoute"></div>
         <div class="km-vorschau" id="kVorschau"></div>
       </div>
       <div class="panel">
@@ -1964,6 +1967,7 @@ function kVorschau(){
 function kmLaden(){
   kMaListe();
   if(!$("kDatum").value) $("kDatum").value = iso(new Date());
+  if(!$("kVon").value) $("kVon").value = "Oberau (Wildschönau)";
   var z = kZeitraum();
   $("kLabel").textContent = z.label;
   document.querySelectorAll("[data-kmodus]").forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-kmodus") === kStand.modus ? "true" : "false"); });
@@ -2023,7 +2027,57 @@ function kZeigen(){
   if(!sb2.children.length) sb2.appendChild(el("tr", null, [el("td", { colspan:5, cls:"empty", text:"–" })]));
   $("kSumFoot").replaceChildren(el("tr", null, [el("td", { text:"Summe" }), el("td", { cls:"r num", text:String(t.n) }), el("td", { cls:"r num", text:fmtN(t.km) }), el("td", { cls:"r num", text:fmtEuro(t.b) }), el("td")]));
 }
+/* Kilometer automatisch: Ort → Koordinaten (OpenStreetMap Nominatim), Strecke → Straßen-km (OSRM) */
+var kGeoCache = {}; try{ kGeoCache = JSON.parse(localStorage.getItem("km-geo") || "{}"); }catch(e){}
+var kKmVonHand = false, kRouteNr = 0;
+function kOrtAnfrage(ort){
+  var m = /^(.+?)\s*\((.+)\)$/.exec(ort.trim());   // „Oberau (Wildschönau)“ → „Oberau, Wildschönau“
+  var q = m ? m[1] + ", " + m[2] : ort.trim();
+  return /österreich|austria/i.test(q) ? q : q + ", Tirol, Österreich";
+}
+function kGeo(ort){
+  var key = ort.trim().toLowerCase();
+  if(kGeoCache[key]) return Promise.resolve(kGeoCache[key]);
+  var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=at&accept-language=de&viewbox=11.6,47.7,12.5,47.2&q=" + encodeURIComponent(kOrtAnfrage(ort));
+  return fetch(url, { headers:{ "Accept":"application/json" } }).then(function(r){ if(!r.ok) throw new Error("Ortssuche " + r.status); return r.json(); }).then(function(j){
+    if(!j || !j.length) throw new Error("Ort „" + ort + "“ nicht gefunden");
+    var p = { lat:Number(j[0].lat), lon:Number(j[0].lon) }; kGeoCache[key] = p;
+    try{ localStorage.setItem("km-geo", JSON.stringify(kGeoCache)); }catch(e){}
+    return p;
+  });
+}
+function kLuftlinie(a, b){ var R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r;
+  var h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return 2 * R * Math.asin(Math.sqrt(h)); }
+function kRouteBerechnen(){
+  var von = $("kVon").value.trim(), nach = $("kNach").value.trim(), box = $("kRoute"), nr = ++kRouteNr;
+  box.classList.remove("fehler");
+  if(!von || !nach){ box.textContent = ""; return; }
+  if(von.toLowerCase() === nach.toLowerCase()){ box.textContent = "Von und Nach sind gleich."; return; }
+  box.textContent = "Kilometer werden ermittelt …";
+  var A, B;
+  kGeo(von).then(function(a){ A = a; return kGeo(nach); }).then(function(b){
+    B = b;
+    return fetch("https://router.project-osrm.org/route/v1/driving/" + A.lon + "," + A.lat + ";" + B.lon + "," + B.lat + "?overview=false").then(function(r){ if(!r.ok) throw new Error("Route " + r.status); return r.json(); });
+  }).then(function(j){
+    if(nr !== kRouteNr) return;
+    if(!j.routes || !j.routes.length) throw new Error("keine Route");
+    var km = Math.round(j.routes[0].distance / 100) / 10, min = Math.round(j.routes[0].duration / 60);
+    kSetzeKm(km, von + " → " + nach + ": " + fmtN(km) + " km Straße (einfach, ca. " + min + " Min.)" + (Number($("kHinZur").value) === 2 ? " – hin + zurück " + fmtN(km * 2) + " km" : ""));
+  }).catch(function(e){
+    if(nr !== kRouteNr) return;
+    if(A && B){ var s = Math.round(kLuftlinie(A, B) * 1.3 * 10) / 10;
+      kSetzeKm(s, "Straßenroute nicht erreichbar – geschätzt " + fmtN(s) + " km (Luftlinie × 1,3). Bitte prüfen."); box.classList.add("fehler"); return; }
+    box.textContent = "Kilometer konnten nicht ermittelt werden (" + e.message + ") – bitte von Hand eintragen."; box.classList.add("fehler");
+  });
+}
+function kSetzeKm(km, text){
+  $("kRoute").textContent = text + (kKmVonHand ? " · Ihr Wert im Feld km bleibt – zum Übernehmen das Feld leeren." : "");
+  if(!kKmVonHand){ $("kKm").value = String(km).replace(".", ","); kVorschau(); }
+}
 (function kInit(){
+  ["kVon","kNach"].forEach(function(id){ $(id).addEventListener("change", kRouteBerechnen); });
+  $("kKm").addEventListener("input", function(){ kKmVonHand = $("kKm").value.trim() !== ""; if(!kKmVonHand) kRouteBerechnen(); });
+  $("kHinZur").addEventListener("change", function(){ if($("kVon").value && $("kNach").value && !kKmVonHand) kRouteBerechnen(); });
   document.querySelectorAll("[data-kmodus]").forEach(function(b){ b.addEventListener("click", function(){
     var alt = kZeitraum(); kStand.modus = b.getAttribute("data-kmodus");
     if(kStand.modus === "frei"){ kStand.von = $("kZVon").value || alt.von; kStand.bis = $("kZBis").value || alt.bis; $("kZVon").value = kStand.von; $("kZBis").value = kStand.bis; }
@@ -2049,9 +2103,9 @@ function kZeigen(){
       $("kAdd").disabled = false;
       if(r.error){ toast("Speichern fehlgeschlagen: " + r.error.message, true); return; }
       toast("Fahrt gespeichert: " + fmtN(km) + " km = " + fmtEuro(r.data.betrag) + " €");
-      ["kVon","kNach","kZweck","kKm"].forEach(function(id){ $(id).value = ""; }); $("kMit").value = "0"; $("kHinZur").value = "1"; kVorschau();
+      ["kNach","kZweck","kKm"].forEach(function(id){ $(id).value = ""; }); kKmVonHand = false; $("kRoute").textContent = ""; $("kMit").value = "0"; $("kHinZur").value = "1"; kVorschau();
       var d = $("kDatum").value, z = kZeitraum(); if(d < z.von || d > z.bis){ kStand.modus = kStand.modus === "frei" ? "monat" : kStand.modus; kStand.ref = new Date(d + "T12:00:00"); }
-      kmLaden(); $("kVon").focus();
+      kmLaden(); $("kNach").focus();
     });
   });
 })();
