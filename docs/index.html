@@ -1891,9 +1891,9 @@ function loadAuswertung(){
   aStand.von = z.von; aStand.bis = z.bis;
   var titel = modus === "woche" ? "Wochenauswertung " + z.label : modus === "monat" ? "Monatsauswertung " + z.label : "Stundenauswertung " + fmtDate(z.von) + " – " + fmtDate(z.bis);
   document.querySelector('section[data-pane="auswertung"] [data-print]').setAttribute("data-print", titel);
-  var q = sb.from("nachweise").select("id,datum,status,erstellt_von,auftraggeber,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden,beschreibung)").gte("datum", z.von).lte("datum", z.bis);
-  if($("aNur").value === "freigegeben") q = q.eq("status", "freigegeben");
-  var qa = sb.from("abwesenheiten").select("mitarbeiter_id,art,tag,menge,einheit,nachweis_id,nachweise(datum,status,auftraggeber)");
+  var nurFrei = $("aNur").value === "freigegeben";
+  var q = alleZeilen(function(){ var x = sb.from("nachweise").select("id,datum,status,erstellt_von,auftraggeber,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden,beschreibung)").gte("datum", z.von).lte("datum", z.bis); return nurFrei ? x.eq("status", "freigegeben") : x; });
+  var qa = alleZeilen(function(){ return sb.from("abwesenheiten").select("id,mitarbeiter_id,art,tag,menge,einheit,nachweis_id,nachweise(datum,status,auftraggeber)").or("tag.is.null,and(tag.gte." + z.von + ",tag.lte." + z.bis + ")"); });
   var qe = sb.from("stunden_eintraege").select("id,mitarbeiter_id,tag,art,menge,bemerkung").gte("tag", z.von).lte("tag", z.bis);
   var ql = aStand.lohn ? sb.from("lohn_vorbereitung").select("*").eq("monat", z.von) : Promise.resolve({ data:[] });
   var qk = aStand.lohn ? sb.from("km_geld").select("mitarbeiter_id,betrag").gte("datum", z.von).lte("datum", z.bis) : Promise.resolve({ data:[] });
@@ -2269,6 +2269,18 @@ function kSetzeKm(km, text){
   });
 })();
 
+/* Alle Zeilen holen – die Datenbank liefert pro Abfrage höchstens 1000 Zeilen */
+function alleZeilen(baue){
+  var alle = [], SEITE = 1000;
+  function seite(ab){
+    return baue().order("id").range(ab, ab + SEITE - 1).then(function(r){
+      if(r.error) return { data:null, error:r.error };
+      alle = alle.concat(r.data || []);
+      return (r.data || []).length === SEITE ? seite(ab + SEITE) : { data:alle, error:null };
+    });
+  }
+  return seite(0);
+}
 /* ---------- Jahreszusammenstellung ---------- */
 var jStand = { jahr:new Date().getFullYear() }, jDaten = null;
 function jZahl(s){ var t = String(s == null ? "" : s).trim(); if(!t) return null; var n = parseFloat(t.replace(",", ".")); return isNaN(n) ? null : n; }
@@ -2285,13 +2297,13 @@ function jLaden(){
   var j = jStand.jahr, von = iso(jMontagKw1(j)), bis = iso(new Date(jMontagKw1(j + 1).getTime() - 864e5));
   $("jLabel").textContent = String(j);
   $("jBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Lädt …" })])); $("jFoot").replaceChildren();
-  var q = sb.from("nachweise").select("id,datum,status,erstellt_von,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden)").gte("datum", von).lte("datum", bis);
-  if($("jNur").value === "freigegeben") q = q.eq("status", "freigegeben");
+  var nurFrei = $("jNur").value === "freigegeben";
+  var q = alleZeilen(function(){ var x = sb.from("nachweise").select("id,datum,status,erstellt_von,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden)").gte("datum", von).lte("datum", bis); return nurFrei ? x.eq("status", "freigegeben") : x; });
   var vj = (j - 1) + "-01-01", vjb = (j - 1) + "-12-31";
   Promise.all([
     q,
-    sb.from("abwesenheiten").select("mitarbeiter_id,art,tag,menge,einheit,nachweise(datum,status)"),
-    sb.from("stunden_eintraege").select("mitarbeiter_id,tag,art,menge").gte("tag", vj).lte("tag", bis),
+    alleZeilen(function(){ return sb.from("abwesenheiten").select("id,mitarbeiter_id,art,tag,menge,einheit,nachweise(datum,status)").or("tag.is.null,and(tag.gte." + vj + ",tag.lte." + bis + ")"); }),
+    alleZeilen(function(){ return sb.from("stunden_eintraege").select("id,mitarbeiter_id,tag,art,menge").gte("tag", vj).lte("tag", bis); }),
     sb.from("jahres_konto").select("*").in("jahr", [j, j - 1])
   ]).then(function(res){
     var fehler = res[0].error || res[1].error; if(fehler){ $("jBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Fehler: " + fehler.message })])); return; }
