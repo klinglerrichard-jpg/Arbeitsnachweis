@@ -791,12 +791,19 @@ function initFilters(){
 var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,korrigiert_am,regiestunden(stunden),zeiten(stunden)";
 function loadList(){
   var q = sb.from("nachweise").select(SELECT_LIST).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(1000);
-  if($("fVon").value) q = q.gte("datum", $("fVon").value);
-  if($("fBis").value) q = q.lte("datum", $("fBis").value);
+  // Scans zum Prüfen immer vollständig zeigen – unabhängig vom Zeitraum (Zettel können älter sein)
+  var nurScan = $("fStatus").value === "scan";
+  if(nurScan) q = q.eq("status", "scan");
+  else {
+    if($("fVon").value) q = q.gte("datum", $("fVon").value);
+    if($("fBis").value) q = q.lte("datum", $("fBis").value);
+  }
+  var qScan = sb.from("nachweise").select("id", { count:"exact", head:true }).eq("status", "scan");
   if($("fMa").value) q = q.eq("erstellt_von", $("fMa").value);
   var body = $("listBody");
   body.replaceChildren(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Lädt …" })]));
-  q.then(function(r){
+  Promise.all([q, qScan]).then(function(res){
+    var r = res[0], scanGesamt = res[1] && !res[1].error ? (res[1].count || 0) : null;
     if(r.error){ toast("Nachweise konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
     var alle = r.data || [];
     if(alle.length >= 1000) toast("Es werden nur die neuesten 1000 Nachweise im Zeitraum angezeigt – bitte den Zeitraum einschränken.", true);
@@ -816,7 +823,7 @@ function loadList(){
      ["Offen", "eingereicht", alle.filter(passt.eingereicht).length],
      ["Zur Korrektur", "korrektur", alle.filter(passt.korrektur).length],
      ["Korrigiert zurück", "korrigiert", alle.filter(passt.korrigiert).length],
-     ["Vom Scan – prüfen", "scan", alle.filter(passt.scan).length],
+     ["Vom Scan – prüfen", "scan", scanGesamt != null ? scanGesamt : alle.filter(passt.scan).length],
      ["Regiestunden", "regie", fmtH(sum(alle, regieH))]]
       .forEach(function(s){
         st.appendChild(el("div", { cls:"stat click", role:"button", tabindex:"0", title: s[1] ? "Nur diese anzeigen – nochmal klicken zeigt alle" : "Alle anzeigen",
