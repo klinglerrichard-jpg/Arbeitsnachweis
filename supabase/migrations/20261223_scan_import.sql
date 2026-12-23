@@ -229,6 +229,7 @@ declare
   v_zeit jsonb := '[]'; v_regie jsonb := '[]'; v_ws jsonb := '[]'; v_abw jsonb := '{}';
   v_name text; v_kn text; v_std numeric; v_b time; v_e time; v_p int; v_datum date;
   v_unsicher jsonb := coalesce(p->'unsicher', '[]');
+  v_ohne_uhr boolean := false;
 begin
   if coalesce(v_msg, '') = '' then raise exception 'message_id fehlt'; end if;
   select nachweis_id into v_vorh from public.scan_eingang where message_id = v_msg and teil = v_teil;
@@ -264,7 +265,11 @@ begin
     end if;
     insert into public.zeiten (nachweis_id, position, mitarbeiter_name, beginn, ende, pause_min, stunden)
       values (v_id, 'Mitarbeiter', v_kn, v_b, v_e, v_p, v_std);
-    if i < 8 then v_zeit := v_zeit || jsonb_build_object('beginn', coalesce(to_char(v_b,'HH24:MI'),''), 'ende', coalesce(to_char(v_e,'HH24:MI'),''), 'pause', case when v_p > 0 then v_p::text else '' end, 'name', coalesce(v_kn,'')); end if;
+    -- Nur Stunden auf dem Zettel: für das App-Formular Uhrzeiten ab 07:00 vorschlagen (Mitarbeiter korrigiert beim Prüfen)
+    if v_b is null and v_e is null and v_std is not null and v_std > 0 then
+      v_ohne_uhr := true;
+      if i < 8 then v_zeit := v_zeit || jsonb_build_object('beginn', '07:00', 'ende', to_char(time '07:00' + make_interval(mins => round(v_std * 60)::int), 'HH24:MI'), 'pause', '', 'name', coalesce(v_kn,'')); end if;
+    elsif i < 8 then v_zeit := v_zeit || jsonb_build_object('beginn', coalesce(to_char(v_b,'HH24:MI'),''), 'ende', coalesce(to_char(v_e,'HH24:MI'),''), 'pause', case when v_p > 0 then v_p::text else '' end, 'name', coalesce(v_kn,'')); end if;
     i := i + 1;
   end loop;
   i := 0;
@@ -290,6 +295,7 @@ begin
               case when r->>'art' = 'fortzahlung' then coalesce(nullif(r->>'stunden','')::numeric, 8) else 1 end,
               case when r->>'art' = 'fortzahlung' then 'std' else 'tag' end);
   end loop;
+  if v_ohne_uhr then v_unsicher := v_unsicher || to_jsonb('Auf dem Zettel stehen nur Stunden – Uhrzeiten ab 07:00 vorgeschlagen, bitte richtige Zeiten eintragen'::text); end if;
   -- Abwesenheiten für das App-Formular (von–bis je Art)
   select coalesce(jsonb_object_agg(k, v), '{}') into v_abw from (
     select 'abw' || s.k || 'An' k, to_jsonb(true) v from (values ('urlaub','Url'),('krankenstand','Kr'),('schule','Sc')) s(art,k)
