@@ -333,6 +333,7 @@ tr.km-edit td{ background:var(--sel, #e8f1fc) !important; }
 .km-vorschau{ font-size:.9rem; color:var(--muted); margin-top:6px; min-height:1.2em; }
 #kTable td.km-del{ width:1%; white-space:nowrap; }
 tr.km-ueber td{ background:#fde2e2 !important; }
+.sub-pers{font-size:.78rem;color:var(--muted);font-weight:400;line-height:1.25;margin-top:2px}
 </style>
 </head>
 <body>
@@ -788,7 +789,7 @@ function initFilters(){
   $("reloadBtn").addEventListener("click", loadList);
   stundenInit();
 }
-var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,korrigiert_am,regiestunden(stunden),zeiten(stunden)";
+var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,korrigiert_am,regiestunden(stunden,mitarbeiter_name),zeiten(stunden,mitarbeiter_name)";
 function loadList(){
   var q = sb.from("nachweise").select(SELECT_LIST).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(1000);
   // Scans zum Prüfen immer vollständig zeigen – unabhängig vom Zeitraum (Zettel können älter sein)
@@ -1678,14 +1679,37 @@ function renderList(){
   sortieren(zeilen, LIST_GET, SORT.list).forEach(function(n){
     body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openDetail(n.id); }, onkeydown:function(e){ if(e.key === "Enter") openDetail(n.id); } }, [
       el("td", { cls:"num", text: fmtDate(n.datum) }),
-      el("td", { text: profName(n.erstellt_von) }),
+      monteurZelle(n),
       el("td", { text: n.auftraggeber || "" }),
       el("td", { text: [n.baustelle, n.auftragsnummer].filter(Boolean).join(" · ") }),
-      el("td", { cls:"r num", text: fmtH(sum(n.regiestunden, function(y){ return y.stunden; })) }),
-      el("td", { cls:"r num", text: fmtH(sum(n.zeiten, function(y){ return y.stunden; })) }),
+      stundenZelle(n.regiestunden),
+      stundenZelle(n.zeiten),
       el("td", null, [npill(n)])
     ]));
   });
+}
+/* Mehrere Personen auf einem Nachweis: Mitarbeiter und Stunden je Person sichtbar machen */
+function personenStunden(rows){
+  var m = {}, reihe = [];
+  (rows || []).forEach(function(z){ var k = (z.mitarbeiter_name || "").trim() || "ohne Name"; if(!(k in m)){ m[k] = 0; reihe.push(k); } m[k] += Number(z.stunden) || 0; });
+  return reihe.map(function(k){ return { name:k, h:m[k] }; }).filter(function(x){ return x.h > 0 || reihe.length === 1; });
+}
+function monteurZelle(n){
+  var wer = profName(n.erstellt_von), andere = [];
+  personenStunden((n.zeiten || []).concat(n.regiestunden || [])).forEach(function(x){ if(nameKey(x.name) !== nameKey(wer) && x.name !== "ohne Name" && andere.indexOf(x.name) < 0) andere.push(x.name); });
+  var td = el("td", null, [el("div", { text:wer })]);
+  if(andere.length) td.appendChild(el("div", { cls:"sub-pers", text:"mit " + andere.join(", ") }));
+  return td;
+}
+function stundenZelle(rows){
+  var pp = personenStunden(rows), ges = sum(rows, function(y){ return y.stunden; });
+  var td = el("td", { cls:"r num", text: fmtH(ges) });
+  if(pp.length > 1){
+    td.title = pp.map(function(x){ return x.name + ": " + fmtH(x.h) + " h"; }).join("\n");
+    var gleich = pp.every(function(x){ return Math.abs(x.h - pp[0].h) < 0.001; });
+    td.appendChild(el("div", { cls:"sub-pers", text: pp.length + " Pers." + (gleich ? " · je " + fmtH(pp[0].h) : "") }));
+  }
+  return td;
 }
 function renderSaRows(){
   var body = $("saBody"); body.replaceChildren();
