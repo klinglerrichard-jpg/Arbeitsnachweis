@@ -1207,3 +1207,186 @@
     knopf.disabled = false; knopf.classList.remove("laeuft");
   });
 })();
+
+/* ===== v5.26 Oberfläche: Kopfzeile, Regie bei Zeiten, Datum-Hinweis, Häkchen, Vorschläge, Weiter-Knöpfe ===== */
+(function(){
+  function $i(id){ return document.getElementById(id); }
+  function mk(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
+  function heuteIso(){ var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+  function zahl(t){ var m = String(t || "").replace(",", ".").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; }
+  function fmt(h){ return (Math.round(h * 100) / 100).toLocaleString("de-AT", { minimumFractionDigits:1, maximumFractionDigits:2 }); }
+  var aktuell = "auftrag";
+
+  /* 1) Kopfzeile ohne Namen, Leiste „Regiestunden“ unten weg */
+  document.body.classList.add("ui526");
+
+  /* 2) Regie in den Reiter Zeiten verschieben */
+  var zeitScr = document.querySelector('[data-screen="zeiten"]'), regieScr = document.querySelector('[data-screen="regie"]');
+  var regieTab = document.querySelector('.tab[data-target="regie"]');
+  var regieBox = mk("div", "regie-box"), regieKnopf = mk("button", "regie-knopf"); regieKnopf.type = "button";
+  var regieInhalt = mk("div", "regie-inhalt"); regieInhalt.hidden = true;
+  if(zeitScr && regieScr){
+    Array.prototype.slice.call(regieScr.children).forEach(function(c){ if(!c.classList.contains("screen-title")) regieInhalt.appendChild(c); });
+    regieBox.appendChild(regieKnopf); regieBox.appendChild(regieInhalt); zeitScr.appendChild(regieBox);
+    /* Werkstatt bleibt immer sichtbar (nicht unter dem Regie-Knopf) */
+    var wsL = document.getElementById("wsList"), wsB = document.getElementById("addWsRow");
+    if(wsL && regieInhalt.contains(wsL)){ var wsBox = mk("div", "ws-box"); wsBox.appendChild(wsL); if(wsB) wsBox.appendChild(wsB); zeitScr.appendChild(wsBox); }
+    if(regieTab) regieTab.hidden = true;
+    regieKnopf.addEventListener("click", function(){ regieInhalt.hidden = !regieInhalt.hidden; regieAnzeigen(); if(!regieInhalt.hidden) regieBox.scrollIntoView({ behavior:"smooth", block:"start" }); });
+  }
+  function regieSumme(){ var s = 0; document.querySelectorAll('#regieList [id^="r"][id$="std"]').forEach(function(f){ s += zahl(f.value); }); return s; }
+  function regieGefuelltIrgendwo(){ var g = regieSumme() > 0 || !!(($i("beschreibung") || {}).value || "").trim(); return g; }
+  function regieAnzeigen(){
+    var s = regieSumme(), g = regieGefuelltIrgendwo();
+    if(g && regieInhalt.hidden && regieBox.dataset.auto !== "1"){ regieInhalt.hidden = false; regieBox.dataset.auto = "1"; }
+    regieKnopf.textContent = regieInhalt.hidden ? (g ? "Regiestunden: " + fmt(s) + " Std. – anzeigen ▾" : "＋ Regiestunden eintragen") : "Regiestunden" + (s > 0 ? ": " + fmt(s) + " Std." : "") + " – ausblenden ▴";
+    regieKnopf.classList.toggle("hat", g);
+  }
+
+  /* 3) Geschoss / Raum einklappbar */
+  var gFeld = $i("geschoss"), gGrid = gFeld ? gFeld.closest(".grid2") : null, gKnopf = mk("button", "mehr-knopf", "＋ Geschoss / Raum angeben"); gKnopf.type = "button";
+  if(gGrid){ gGrid.parentNode.insertBefore(gKnopf, gGrid); gKnopf.addEventListener("click", function(){ gGrid.hidden = false; gKnopf.hidden = true; gFeld.focus(); }); }
+  function geschossAnzeigen(){ if(!gGrid) return; var voll = !!(gFeld.value.trim() || ($i("raum") || {}).value.trim()); if(voll){ gGrid.hidden = false; gKnopf.hidden = true; } else if(document.activeElement !== gFeld && document.activeElement !== $i("raum")){ gGrid.hidden = true; gKnopf.hidden = false; } }
+
+  /* 4) Datum-Hinweis, wenn nicht heute */
+  var dFeld = $i("datum"), dHin = mk("div", "datum-hinweis"); dHin.hidden = true;
+  var dTxt = mk("span"), dBtn = mk("button", null, "Heute eintragen"); dBtn.type = "button"; dHin.appendChild(dTxt); dHin.appendChild(dBtn);
+  if(dFeld){ var dGrid = dFeld.closest(".grid2") || dFeld.closest(".field"); dGrid.parentNode.insertBefore(dHin, dGrid.nextSibling); }
+  dBtn.addEventListener("click", function(){ dFeld.value = heuteIso(); dFeld.dispatchEvent(new Event("input", { bubbles:true })); dFeld.dispatchEvent(new Event("change", { bubbles:true })); datumPruefen(); });
+  function datumPruefen(){
+    if(!dFeld) return; var v = dFeld.value, h = heuteIso();
+    if(!v || v === h){ dHin.hidden = true; return; }
+    var p = v.split("-"), wt = new Date(+p[0], p[1]-1, +p[2]).toLocaleDateString("de-AT", { weekday:"long" });
+    dTxt.textContent = "Datum ist nicht heute (" + wt + ", " + p[2] + "." + p[1] + "." + p[0] + ") – stimmt das?"; dHin.hidden = false;
+  }
+
+  /* 5) Diktieren: Mikrofon, wo der Browser es kann – sonst Hinweis auf die Tastatur */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  ["leistung", "beschreibung"].forEach(function(id){
+    var ta = $i(id); if(!ta) return;
+    var zeile = mk("div", "diktat");
+    if(SR){
+      var mb = mk("button", "diktat-btn", "🎤 Diktieren"); mb.type = "button"; zeile.appendChild(mb);
+      var rec = null;
+      mb.addEventListener("click", function(){
+        if(rec){ rec.stop(); return; }
+        try{ rec = new SR(); }catch(e){ toast("Diktieren ist hier nicht möglich – Mikrofon der Tastatur verwenden."); return; }
+        rec.lang = "de-AT"; rec.interimResults = false; rec.continuous = true;
+        rec.onresult = function(ev){ var t = ""; for(var i = ev.resultIndex; i < ev.results.length; i++) if(ev.results[i].isFinal) t += ev.results[i][0].transcript; if(t){ ta.value = (ta.value.trim() ? ta.value.trim() + " " : "") + t.trim(); ta.dispatchEvent(new Event("input", { bubbles:true })); } };
+        rec.onend = function(){ rec = null; mb.textContent = "🎤 Diktieren"; mb.classList.remove("an"); };
+        rec.onerror = function(ev){ if(ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Mikrofon nicht erlaubt – bitte das Mikrofon der Tastatur verwenden."); };
+        try{ rec.start(); mb.textContent = "■ Diktat beenden"; mb.classList.add("an"); }catch(e){ rec = null; toast("Diktieren nicht möglich – Mikrofon der Tastatur verwenden."); }
+      });
+    } else {
+      zeile.appendChild(mk("span", "diktat-tipp", "Tipp: Zum Diktieren das 🎤 auf der Handy-Tastatur antippen."));
+    }
+    ta.parentNode.insertBefore(zeile, ta.nextSibling);
+  });
+
+  /* 6) Auftraggeber-Vorschläge: offene Aufträge + eigene frühere Kunden */
+  var aFeld = $i("auftraggeber"), vorschl = mk("div", "vorschlaege"); vorschl.hidden = true;
+  var vDaten = null, vLaedt = false;
+  if(aFeld){ var huelle = mk("div", "vorschlag-huelle"); aFeld.parentNode.insertBefore(huelle, aFeld); huelle.appendChild(aFeld); huelle.appendChild(vorschl); }
+  function vLaden(){
+    if(vDaten || vLaedt || !sbc || !account.user) return; vLaedt = true;
+    Promise.all([
+      sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,status").eq("monteur_id", account.user.id).in("status", ["offen","in_bearbeitung"]).limit(50),
+      sbc.from("nachweise").select("auftraggeber,baustelle,datum").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).limit(300)
+    ]).then(function(res){
+      vLaedt = false; var sa = (res[0] && res[0].data) || [], nw = (res[1] && res[1].data) || [], ges = {}, kunden = [];
+      nw.forEach(function(n){ var k = (n.auftraggeber || "").trim(); if(!k || k.length < 2) return; var key = k.toLowerCase(); if(ges[key]) return; ges[key] = 1; kunden.push({ kunde:k, adresse:(n.baustelle || "").split(" · ")[0] }); });
+      vDaten = { sa:sa, kunden:kunden }; vZeigen();
+    }, function(){ vLaedt = false; });
+  }
+  function vZeigen(){
+    if(!vDaten || document.activeElement !== aFeld){ vorschl.hidden = true; return; }
+    var q = aFeld.value.trim().toLowerCase(), treffer = [];
+    vDaten.sa.forEach(function(a){ if(!q || (a.kunde + " " + a.nummer + " " + (a.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ sa:a }); });
+    vDaten.kunden.forEach(function(k){ if(q && k.kunde.toLowerCase() === q) return; if(!q || k.kunde.toLowerCase().indexOf(q) >= 0) treffer.push({ k:k }); });
+    treffer = treffer.slice(0, 8); vorschl.replaceChildren();
+    if(!treffer.length){ vorschl.hidden = true; return; }
+    treffer.forEach(function(t){
+      var b = mk("button", "vorschlag" + (t.sa ? " sa" : "")); b.type = "button";
+      b.appendChild(mk("b", null, t.sa ? t.sa.kunde : t.k.kunde));
+      var u = t.sa ? "Auftrag " + t.sa.nummer + (t.sa.adresse ? " · " + t.sa.adresse : "") : (t.k.adresse || "früherer Kunde");
+      b.appendChild(mk("small", null, u));
+      b.addEventListener("mousedown", function(e){ e.preventDefault(); });
+      b.addEventListener("click", function(){
+        vorschl.hidden = true;
+        if(t.sa){ aFeld.blur(); auftragUebernehmen(t.sa); return; }
+        aFeld.value = t.k.kunde; aFeld.dispatchEvent(new Event("input", { bubbles:true }));
+        var ad = $i("adresse"); if(ad && !ad.value.trim() && t.k.adresse){ ad.value = t.k.adresse; ad.dispatchEvent(new Event("input", { bubbles:true })); }
+        aFeld.blur();
+      });
+      vorschl.appendChild(b);
+    });
+    vorschl.hidden = false;
+  }
+  if(aFeld){
+    aFeld.setAttribute("autocomplete", "off");
+    aFeld.addEventListener("focus", function(){ vLaden(); vZeigen(); });
+    aFeld.addEventListener("input", vZeigen);
+    aFeld.addEventListener("blur", function(){ setTimeout(function(){ vorschl.hidden = true; }, 150); });
+  }
+
+  /* 7) „Formular zurücksetzen“ ins Menü ⋯ */
+  var bar = $i("acctBar"), reset = $i("resetBtn");
+  var menuBtn = mk("button", "menu-btn", "⋯"); menuBtn.type = "button"; menuBtn.id = "menuBtn"; menuBtn.setAttribute("aria-label", "Weitere Funktionen");
+  var menuSheet = mk("div", "sheet-backdrop"); menuSheet.id = "menuSheet"; menuSheet.hidden = true;
+  var ms = mk("div", "sheet"); ms.setAttribute("role", "dialog"); menuSheet.appendChild(ms);
+  ms.appendChild(mk("div", "sheet-title", "Formular"));
+  ms.appendChild(mk("div", "sheet-sub", "Löscht alle Eingaben dieses Nachweises auf dem Handy. Gesendete Nachweise bleiben erhalten."));
+  var menuZu = mk("button", "ghost-btn", "Schließen"); menuZu.type = "button";
+  if(bar && reset){
+    reset.classList.add("reset-im-menue"); ms.appendChild(reset); ms.appendChild(menuZu);
+    document.querySelector(".phone").appendChild(menuSheet);
+    var updB = $i("updBarBtn"); bar.insertBefore(menuBtn, updB && updB.parentNode === bar ? updB : null);
+    menuBtn.addEventListener("click", function(){ menuSheet.hidden = false; });
+    menuZu.addEventListener("click", function(){ menuSheet.hidden = true; });
+    menuSheet.addEventListener("click", function(e){ if(e.target === menuSheet) menuSheet.hidden = true; });
+    reset.addEventListener("click", function(){ setTimeout(function(){ if(reset.getAttribute("data-armed") !== "1"){ menuSheet.hidden = true; } }, 50); });
+  }
+
+  /* 8) Weiter-Knöpfe */
+  function sichtbareTabs(){ return Array.prototype.slice.call(document.querySelectorAll(".tabbar .tab")).filter(function(t){ return !t.hidden; }); }
+  ["auftrag", "zeiten", "sonstiges"].forEach(function(name){
+    var scr = document.querySelector('[data-screen="' + name + '"]'); if(!scr) return;
+    var b = mk("button", "weiter-btn"); b.type = "button"; b.setAttribute("data-weiter", name);
+    b.addEventListener("click", function(){ var ts = sichtbareTabs(), i = ts.findIndex(function(t){ return t.getAttribute("data-target") === name; }); if(i >= 0 && ts[i+1]) showScreen(ts[i+1].getAttribute("data-target")); });
+    scr.appendChild(b);
+  });
+  function weiterBeschriften(){
+    var ts = sichtbareTabs();
+    document.querySelectorAll(".weiter-btn").forEach(function(b){ var i = ts.findIndex(function(t){ return t.getAttribute("data-target") === b.getAttribute("data-weiter"); }); var n = ts[i+1]; b.hidden = !n; if(n) b.textContent = "Weiter zu " + n.querySelector(".lbl").textContent + " →"; });
+  }
+
+  /* 9) Häkchen / roter Punkt an den Reitern */
+  function tabMark(name, zustand){
+    var t = document.querySelector('.tab[data-target="' + name + '"]'); if(!t) return;
+    var m = t.querySelector(".tab-mark"); if(!m){ m = mk("span", "tab-mark"); t.appendChild(m); }
+    m.className = "tab-mark" + (zustand ? " " + zustand : ""); m.textContent = zustand === "ok" ? "✓" : zustand === "fehlt" ? "!" : "";
+  }
+  function zeitSumme(){ var s = 0; document.querySelectorAll('[id^="z"][id$="total"]').forEach(function(e){ s += zahl(e.textContent); }); return s; }
+  function abwGesetzt(){ var scr = document.querySelector('[data-screen="sonstiges"]'); if(!scr) return false; var j = false; scr.querySelectorAll('input[type="checkbox"]').forEach(function(c){ if(c.checked) j = true; }); scr.querySelectorAll('input[type="number"],input[type="time"]').forEach(function(f){ if(zahl(f.value) > 0 || (f.type === "time" && f.value)) j = true; }); return j; }
+  function status(){
+    var auf = ["auftraggeber", "adresse", "auftragsnr", "leistung"].some(function(id){ var e = $i(id); return e && e.value.trim(); });
+    var zeit = zeitSumme() > 0 || regieSumme() > 0, abw = abwGesetzt(), sig = !!(($i("sigName") || {}).value || "").trim();
+    tabMark("auftrag", auf ? "ok" : "");
+    tabMark("zeiten", zeit ? "ok" : (abw ? "" : (auf ? "fehlt" : "")));
+    tabMark("sonstiges", abw ? "ok" : "");
+    tabMark("unterschrift", sig ? "ok" : "");
+    regieAnzeigen(); datumPruefen(); geschossAnzeigen(); weiterBeschriften();
+  }
+  var tmr = null; function bald(){ clearTimeout(tmr); tmr = setTimeout(status, 120); }
+  document.addEventListener("input", bald, true); document.addEventListener("change", bald, true); document.addEventListener("click", bald, true);
+
+  /* showScreen erweitern: alte Ziele „regie“ landen bei Zeiten */
+  var showBasis = showScreen;
+  showScreen = function(name){
+    if(name === "regie"){ name = "zeiten"; regieInhalt.hidden = false; }
+    aktuell = name; showBasis(name); status();
+    if(name === "zeiten" && !regieInhalt.hidden && arguments[0] === "regie") setTimeout(function(){ regieBox.scrollIntoView({ block:"start" }); }, 30);
+  };
+  var rdBasis = restoreDraft; restoreDraft = function(){ var r = rdBasis.apply(this, arguments); regieBox.dataset.auto = ""; regieInhalt.hidden = true; setTimeout(status, 0); return r; };
+  setTimeout(status, 0); setTimeout(status, 800);
+})();
