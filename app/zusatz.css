@@ -132,7 +132,8 @@
   /* v5.26 */
   .ui526 #acctWho, .ui526 #resetBtnAuftrag{ display:none !important; }
   .ws-box{ display:flex; flex-direction:column; gap:10px; margin-top:12px; }
-  .ui526 .totalbar{ display:none !important; }
+  .ui526 .totalbar, .ui526 [data-screen="unterschrift"] .stat-row{ display:none !important; }
+  .zulage-karte{ margin-top:6px; } .zulage-karte b{ display:block; }
   .menu-btn{ font-size:1.25rem !important; line-height:1; padding:4px 12px !important; letter-spacing:1px; }
   .reset-im-menue{ color:#b3261e !important; border-color:#e8b4b0 !important; }
   .regie-box{ margin-top:14px; border-top:1px dashed var(--line); padding-top:12px; display:flex; flex-direction:column; gap:10px; }

@@ -1260,29 +1260,6 @@
     dTxt.textContent = "Datum ist nicht heute (" + wt + ", " + p[2] + "." + p[1] + "." + p[0] + ") – stimmt das?"; dHin.hidden = false;
   }
 
-  /* 5) Diktieren: Mikrofon, wo der Browser es kann – sonst Hinweis auf die Tastatur */
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  ["leistung", "beschreibung"].forEach(function(id){
-    var ta = $i(id); if(!ta) return;
-    var zeile = mk("div", "diktat");
-    if(SR){
-      var mb = mk("button", "diktat-btn", "🎤 Diktieren"); mb.type = "button"; zeile.appendChild(mb);
-      var rec = null;
-      mb.addEventListener("click", function(){
-        if(rec){ rec.stop(); return; }
-        try{ rec = new SR(); }catch(e){ toast("Diktieren ist hier nicht möglich – Mikrofon der Tastatur verwenden."); return; }
-        rec.lang = "de-AT"; rec.interimResults = false; rec.continuous = true;
-        rec.onresult = function(ev){ var t = ""; for(var i = ev.resultIndex; i < ev.results.length; i++) if(ev.results[i].isFinal) t += ev.results[i][0].transcript; if(t){ ta.value = (ta.value.trim() ? ta.value.trim() + " " : "") + t.trim(); ta.dispatchEvent(new Event("input", { bubbles:true })); } };
-        rec.onend = function(){ rec = null; mb.textContent = "🎤 Diktieren"; mb.classList.remove("an"); };
-        rec.onerror = function(ev){ if(ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Mikrofon nicht erlaubt – bitte das Mikrofon der Tastatur verwenden."); };
-        try{ rec.start(); mb.textContent = "■ Diktat beenden"; mb.classList.add("an"); }catch(e){ rec = null; toast("Diktieren nicht möglich – Mikrofon der Tastatur verwenden."); }
-      });
-    } else {
-      zeile.appendChild(mk("span", "diktat-tipp", "Tipp: Zum Diktieren das 🎤 auf der Handy-Tastatur antippen."));
-    }
-    ta.parentNode.insertBefore(zeile, ta.nextSibling);
-  });
-
   /* 6) Auftraggeber-Vorschläge: offene Aufträge + eigene frühere Kunden */
   var aFeld = $i("auftraggeber"), vorschl = mk("div", "vorschlaege"); vorschl.hidden = true;
   var vDaten = null, vLaedt = false;
@@ -1347,6 +1324,13 @@
     reset.addEventListener("click", function(){ setTimeout(function(){ if(reset.getAttribute("data-armed") !== "1"){ menuSheet.hidden = true; } }, 50); });
   }
 
+  /* Zulage als Haken im Reiter Abwesend */
+  var zul = $i("zulage"), zulKarte = zul ? zul.closest("label") : null, abwScr = document.querySelector('[data-screen="sonstiges"]');
+  if(zulKarte && abwScr){
+    var zk = mk("label", "abw-check zulage-karte"); zk.setAttribute("for", "zulage");
+    var zt = mk("span"); zt.appendChild(mk("b", null, "Zulage")); zt.appendChild(mk("small", null, "Haken setzen, wenn für diesen Tag eine Zulage zusteht"));
+    zk.appendChild(zul); zk.appendChild(zt); abwScr.appendChild(zk);
+  }
   /* 8) Weiter-Knöpfe */
   function sichtbareTabs(){ return Array.prototype.slice.call(document.querySelectorAll(".tabbar .tab")).filter(function(t){ return !t.hidden; }); }
   ["auftrag", "zeiten", "sonstiges"].forEach(function(name){
@@ -1367,13 +1351,13 @@
     m.className = "tab-mark" + (zustand ? " " + zustand : ""); m.textContent = zustand === "ok" ? "✓" : zustand === "fehlt" ? "!" : "";
   }
   function zeitSumme(){ var s = 0; document.querySelectorAll('[id^="z"][id$="total"]').forEach(function(e){ s += zahl(e.textContent); }); return s; }
-  function abwGesetzt(){ var scr = document.querySelector('[data-screen="sonstiges"]'); if(!scr) return false; var j = false; scr.querySelectorAll('input[type="checkbox"]').forEach(function(c){ if(c.checked) j = true; }); scr.querySelectorAll('input[type="number"],input[type="time"]').forEach(function(f){ if(zahl(f.value) > 0 || (f.type === "time" && f.value)) j = true; }); return j; }
+  function abwGesetzt(){ var scr = document.querySelector('[data-screen="sonstiges"]'); if(!scr) return false; var j = false; scr.querySelectorAll('input[type="checkbox"]').forEach(function(c){ if(c.checked && c.id !== "zulage") j = true; }); scr.querySelectorAll('input[type="number"],input[type="time"]').forEach(function(f){ if(zahl(f.value) > 0 || (f.type === "time" && f.value)) j = true; }); return j; }
   function status(){
     var auf = ["auftraggeber", "adresse", "auftragsnr", "leistung"].some(function(id){ var e = $i(id); return e && e.value.trim(); });
     var zeit = zeitSumme() > 0 || regieSumme() > 0, abw = abwGesetzt(), sig = !!(($i("sigName") || {}).value || "").trim();
     tabMark("auftrag", auf ? "ok" : "");
     tabMark("zeiten", zeit ? "ok" : (abw ? "" : (auf ? "fehlt" : "")));
-    tabMark("sonstiges", abw ? "ok" : "");
+    tabMark("sonstiges", abw || (($i("zulage") || {}).checked) ? "ok" : "");
     tabMark("unterschrift", sig ? "ok" : "");
     regieAnzeigen(); datumPruefen(); geschossAnzeigen(); weiterBeschriften();
   }
