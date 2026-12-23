@@ -789,7 +789,7 @@ function initFilters(){
   $("reloadBtn").addEventListener("click", loadList);
   stundenInit();
 }
-var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,korrigiert_am,regiestunden(stunden,mitarbeiter_name),zeiten(stunden,mitarbeiter_name)";
+var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,korrigiert_am,regiestunden(stunden,mitarbeiter_name),zeiten(stunden,mitarbeiter_name),werkstattstunden(stunden,mitarbeiter_name)";
 function loadList(){
   var q = sb.from("nachweise").select(SELECT_LIST).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(1000);
   // Scans zum Prüfen immer vollständig zeigen – unabhängig vom Zeitraum (Zettel können älter sein)
@@ -800,15 +800,18 @@ function loadList(){
     if($("fBis").value) q = q.lte("datum", $("fBis").value);
   }
   var qScan = sb.from("nachweise").select("id", { count:"exact", head:true }).eq("status", "scan");
-  if($("fMa").value) q = q.eq("erstellt_von", $("fMa").value);
+  var maId = $("fMa").value, maName = maId ? nameKey(profName(maId)) : "";
   var body = $("listBody");
   body.replaceChildren(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Lädt …" })]));
   Promise.all([q, qScan]).then(function(res){
     var r = res[0], scanGesamt = res[1] && !res[1].error ? (res[1].count || 0) : null;
     if(r.error){ toast("Nachweise konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
     var alle = r.data || [];
+    // Monteur-Filter: abgeschickt ODER als Person auf dem Zettel (Arbeitszeit, Regie, Werkstatt)
+    var aufZettel = function(x){ return [].concat(x.zeiten || [], x.regiestunden || [], x.werkstattstunden || []).some(function(z){ return nameKey(z.mitarbeiter_name) === maName; }); };
+    if(maId) alle = alle.filter(function(x){ return x.erstellt_von === maId || aufZettel(x); });
     if(alle.length >= 1000) toast("Es werden nur die neuesten 1000 Nachweise im Zeitraum angezeigt – bitte den Zeitraum einschränken.", true);
-    function regieH(x){ return sum(x.regiestunden, function(y){ return y.stunden; }); }
+    function regieH(x){ return sum(x.regiestunden, function(y){ return !maId || nameKey(y.mitarbeiter_name) === maName ? y.stunden : 0; }); }
     var passt = {
       "": function(){ return true; },
       eingereicht: function(x){ return x.status === "eingereicht"; },
@@ -1697,9 +1700,7 @@ function personenStunden(rows){
 function monteurZelle(n){
   var wer = profName(n.erstellt_von), andere = [];
   personenStunden((n.zeiten || []).concat(n.regiestunden || [])).forEach(function(x){ if(nameKey(x.name) !== nameKey(wer) && x.name !== "ohne Name" && andere.indexOf(x.name) < 0) andere.push(x.name); });
-  var td = el("td", null, [el("div", { text:wer })]);
-  if(andere.length) td.appendChild(el("div", { cls:"sub-pers", text:"mit " + andere.join(", ") }));
-  return td;
+  return el("td", null, [wer].concat(andere).map(function(name){ return el("div", { text:name }); }));
 }
 function stundenZelle(rows){
   var pp = personenStunden(rows), ges = sum(rows, function(y){ return y.stunden; });
