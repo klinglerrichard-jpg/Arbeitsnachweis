@@ -238,12 +238,13 @@
     var k = null; try{ k = JSON.parse(lsGet(KORR_KEY) || "null"); }catch(e){}
     document.getElementById("korrBanner").hidden = !k;
     if(!k) return;
-    var nach = k.art === "nachtrag";
-    document.getElementById("korrTitel").textContent = nach ? "Gesendeten Nachweis ändern" : "Korrektur für das Büro";
+    var nach = k.art === "nachtrag", scan = k.art === "scan";
+    document.getElementById("korrTitel").textContent = nach ? "Gesendeten Nachweis ändern" : scan ? "Zettel vom Scan prüfen" : "Korrektur für das Büro";
     document.getElementById("korrText").textContent = nach
       ? "Nachweis vom " + fmtD(k.datum) + " – änderbar bis " + fmtBis(k.bis) + ". Nach dem Ändern PDF erstellen und erneut „An Büro senden“."
+      : scan ? "Papierzettel vom " + fmtD(k.datum) + " wurde automatisch gelesen. Bitte alle Felder mit dem Zettel vergleichen, ergänzen und dann PDF erstellen und „An Büro senden“." + (k.unsicher && k.unsicher.length ? " Nicht sicher gelesen: " + k.unsicher.join("; ") + "." : "")
       : "Nachweis vom " + fmtD(k.datum) + ": " + (k.bemerkung || "bitte prüfen") + " – nach dem Ändern PDF erstellen und erneut „An Büro senden“.";
-    document.getElementById("korrCancel").textContent = nach ? "Änderung abbrechen und neues Formular" : "Korrektur abbrechen und neues Formular";
+    document.getElementById("korrCancel").textContent = nach ? "Änderung abbrechen und neues Formular" : scan ? "Prüfen später – neues Formular" : "Korrektur abbrechen und neues Formular";
   }
   document.getElementById("korrCancel").addEventListener("click", function(){ formularZuruecksetzen(); });
   function korrekturLaden(n, art){
@@ -260,11 +261,13 @@
     if(n.daten){ lsSet(STORAGE_KEY, JSON.stringify(n.daten)); restoreDraft(); }
     Object.keys(CAL_KEYS).forEach(renderCal); recalcAll();
     lsSet(CLIENT_KEY, n.client_id); lsSet(SENT_KEY, null);
-    lsSet(KORR_KEY, JSON.stringify(n.art === "nachtrag" ? { art:"nachtrag", datum:n.datum, bis:bearbeitbarBis(n).toISOString() } : { art:"korrektur", datum:n.datum, bemerkung:n.bemerkung_verwaltung || "" }));
+    lsSet(KORR_KEY, JSON.stringify(n.art === "nachtrag" ? { art:"nachtrag", datum:n.datum, bis:bearbeitbarBis(n).toISOString() }
+      : n.art === "scan" ? { art:"scan", datum:n.datum, unsicher:(n.daten && n.daten.scan && n.daten.scan.unsicher) || [] }
+      : { art:"korrektur", datum:n.datum, bemerkung:n.bemerkung_verwaltung || "" }));
     if(n.serviceauftrag_id) lsSet(SA_KEY, JSON.stringify({ id:n.serviceauftrag_id, nummer:n.auftragsnummer || "", kunde:n.auftraggeber || "", adresse:"" }));
     zeigeKorrektur(); zeigeAuftrag(); showScreen("auftrag");
     document.getElementById("mySheet").hidden = true;
-    toast(n.art === "nachtrag" ? "Nachweis zum Ändern geladen" : "Nachweis zum Korrigieren geladen");
+    toast(n.art === "nachtrag" ? "Nachweis zum Ändern geladen" : n.art === "scan" ? "Zettel vom Scan geladen – bitte prüfen" : "Nachweis zum Korrigieren geladen");
     fotosZurueckholen(n.id);
   }
   /* Fotos eines Nachweises vom Server zurück ins Formular holen (bei Korrektur) */
@@ -659,7 +662,7 @@
     try{ var d = JSON.parse(lsGet(STORAGE_KEY) || "null"); abwSetzen(d && d.abwNeu); }catch(e){ abwSetzen(null); }
     return r;
   };
-  document.getElementById("resetBtn").addEventListener("click", function(){ setTimeout(function(){ abwSetzen(null); }, 0); });
+  document.getElementById("resetBtn").addEventListener("click", function(){ if(this.getAttribute("data-armed") !== "1") abwSetzen(null); });
   var datumFeld = document.getElementById("datum"); if(datumFeld) datumFeld.addEventListener("change", abwAnzeigen);
   if(stdTab){
     stdTab.addEventListener("click", function(){ abwAnzeigen(); });
@@ -692,7 +695,7 @@
   })();
 
   /* ---------- Meine Nachweise ---------- */
-  var STATUS = { eingereicht:"Im Büro", korrektur:"Zur Korrektur", freigegeben:"Freigegeben" };
+  var STATUS = { eingereicht:"Im Büro", korrektur:"Zur Korrektur", freigegeben:"Freigegeben", scan:"Vom Scan – prüfen" };
   function eintrag(titel, datum, status, statusText, extra){
     var it = document.createElement("div"); it.className = "my-item";
     var row = document.createElement("div"); row.className = "row";
@@ -797,13 +800,19 @@
         if(res[1].error){ list.textContent = ""; var e = document.createElement("div"); e.className = "send-result err"; e.textContent = "Liste nicht erreichbar – kein Netz?"; list.appendChild(e); return; }
         (res[1].data || []).forEach(function(n){
           var extra = [];
-          if(n.status === "korrektur"){
+          if(n.status === "scan"){
+            var sh = document.createElement("div"); sh.className = "bem scan";
+            var su = (n.daten && n.daten.scan && n.daten.scan.unsicher) || [];
+            sh.textContent = "Vom gescannten Papierzettel gelesen – bitte Werte prüfen und senden." + (su.length ? " Unsicher: " + su.join("; ") : "");
+            extra.push(sh);
+            extra.push(kleinKnopf("Prüfen", "rot", function(){ korrekturLaden(n, "scan"); }));
+          } else if(n.status === "korrektur"){
             if(n.bemerkung_verwaltung){ var b = document.createElement("div"); b.className = "bem"; b.textContent = "Büro: " + n.bemerkung_verwaltung; extra.push(b); }
             extra.push(kleinKnopf("Korrigieren", "rot", function(){ korrekturLaden(n, "korrektur"); }));
           } else if(nachtragMoeglich(n)){
             extra.push(kleinKnopf("Ändern – bis " + fmtBis(bearbeitbarBis(n)), "", function(){ korrekturLaden(n, "nachtrag"); }));
           }
-          if(n.status === "korrektur" || nachtragMoeglich(n)){
+          if(n.status === "korrektur" || n.status === "scan" || nachtragMoeglich(n)){
             extra.push(loeschKnopf(function(){
               return sbc.from("nachweise").delete().eq("id", n.id).select("id").then(function(r){
                 if(r.error) throw r.error;
@@ -1005,11 +1014,11 @@
   /* Roter Zähler bei „Meine Nachweise“, wenn das Büro etwas zur Korrektur zurückgeschickt hat */
   function korrekturZahl(){
     if(!sbc || !account.user) return;
-    sbc.from("nachweise").select("id", { count:"exact", head:true }).eq("erstellt_von", account.user.id).eq("status", "korrektur").then(function(r){
+    sbc.from("nachweise").select("id", { count:"exact", head:true }).eq("erstellt_von", account.user.id).in("status", ["korrektur", "scan"]).then(function(r){
       if(r.error) return;
       var b = document.getElementById("myListBtn");
       b.textContent = "Meine Nachweise";
-      if(r.count){ var z = document.createElement("span"); z.className = "zahl rot"; z.textContent = String(r.count); z.setAttribute("aria-label", r.count + " zur Korrektur"); b.appendChild(z); }
+      if(r.count){ var z = document.createElement("span"); z.className = "zahl rot"; z.textContent = String(r.count); z.setAttribute("aria-label", r.count + " zur Korrektur oder Prüfung"); b.appendChild(z); }
     });
   }
 

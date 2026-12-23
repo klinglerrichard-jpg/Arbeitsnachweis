@@ -127,3 +127,5 @@
   .abw-info:empty{ display:none; }
   .abw-kopf small{ display:block; font-size:.78rem; color:var(--muted); font-weight:500; }
   .abw-fz{ margin-top:8px; max-width:160px; } .abw-fz[hidden]{ display:none !important; }
+  .st.scan{ background:#efe3fb; color:#5b2a86; }
+  .bem.scan{ background:#f6effc; border-left:3px solid #7a3fb0; color:var(--ink); }

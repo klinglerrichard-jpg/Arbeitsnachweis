@@ -93,6 +93,10 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .pill{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap}
 .pill.eingereicht{background:var(--warn-soft);color:var(--warn)}
 .pill.korrektur{background:var(--bad-soft);color:var(--bad)}
+.pill.scan{background:#efe3fb;color:#5b2a86}
+.note.scan{border-left-color:#7a3fb0;background:#f6effc;color:var(--ink)}
+.note.scan ul{margin:6px 0 0 18px}
+.scan-zu{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .pill.freigegeben{background:var(--ok-soft);color:var(--ok)}
 th.sortierbar{cursor:pointer;user-select:none}
 th.sortierbar:hover{color:var(--brand)}
@@ -411,7 +415,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
                 <th><input type="search" id="cfAuftr" placeholder="Filter" aria-label="Filter Auftraggeber"></th>
                 <th><input type="search" id="cfBau" placeholder="Filter" aria-label="Filter Baustelle / Auftrag"></th>
                 <th></th><th></th>
-                <th><select id="fStatus" aria-label="Filter Status"><option value="">Alle</option><option value="eingereicht">Offen</option><option value="korrigiert">Korrigiert zurück</option><option value="korrektur">Zur Korrektur</option><option value="freigegeben">Freigegeben</option><option value="regie">Mit Regiestunden</option></select></th>
+                <th><select id="fStatus" aria-label="Filter Status"><option value="">Alle</option><option value="eingereicht">Offen</option><option value="korrigiert">Korrigiert zurück</option><option value="korrektur">Zur Korrektur</option><option value="scan">Vom Scan – prüfen</option><option value="freigegeben">Freigegeben</option><option value="regie">Mit Regiestunden</option></select></th>
               </tr></thead>
             <tbody id="listBody"></tbody>
           </table></div>
@@ -668,7 +672,7 @@ var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 var RANG = { anwender:1, verwaltung:2, admin:3 };
 var ROLLENNAME = { anwender:"Anwender", verwaltung:"Verwaltung", admin:"Administrator" };
-var STATUSNAME = { eingereicht:"Offen", korrektur:"Zur Korrektur", freigegeben:"Freigegeben" };
+var STATUSNAME = { eingereicht:"Offen", korrektur:"Zur Korrektur", freigegeben:"Freigegeben", scan:"Vom Scan – prüfen" };
 var ARTNAME = { krankenstand:"Krankenstand", urlaub:"Urlaub", schule:"Schule", feiertag:"Feiertag", fortzahlung:"Andere Fortzahlung", zulage:"Zulage" };
 var me = null, profiles = [], current = null;
 
@@ -801,6 +805,7 @@ function loadList(){
       "": function(){ return true; },
       eingereicht: function(x){ return x.status === "eingereicht"; },
       korrektur: function(x){ return x.status === "korrektur"; },
+      scan: function(x){ return x.status === "scan"; },
       korrigiert: function(x){ return x.status === "eingereicht" && !!x.korrigiert_am; },
       freigegeben: function(x){ return x.status === "freigegeben"; },
       regie: function(x){ return regieH(x) > 0; }
@@ -811,6 +816,7 @@ function loadList(){
      ["Offen", "eingereicht", alle.filter(passt.eingereicht).length],
      ["Zur Korrektur", "korrektur", alle.filter(passt.korrektur).length],
      ["Korrigiert zurück", "korrigiert", alle.filter(passt.korrigiert).length],
+     ["Vom Scan – prüfen", "scan", alle.filter(passt.scan).length],
      ["Regiestunden", "regie", fmtH(sum(alle, regieH))]]
       .forEach(function(s){
         st.appendChild(el("div", { cls:"stat click", role:"button", tabindex:"0", title: s[1] ? "Nur diese anzeigen – nochmal klicken zeigt alle" : "Alle anzeigen",
@@ -863,6 +869,7 @@ function renderDetail(){
   if(n.nachgetragen_am) p.appendChild(el("div", { cls:"note korr" }, [el("b", { text:"Vom Monteur nachträglich geändert: " }), new Date(n.nachgetragen_am).toLocaleString("de-AT") + " – Unterschiede siehe „Was wurde geändert“"]));
   if(n.bearbeitet_am) p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" }, [el("b", { text:"Vom Büro bearbeitet: " }), new Date(n.bearbeitet_am).toLocaleString("de-AT") + " von " + profName(n.bearbeitet_von)]));
   if(n.status === "korrektur" && n.bemerkung_verwaltung) p.appendChild(el("div", { cls:"note" }, [el("b", { text:"Rückmeldung an den Monteur: " }), n.bemerkung_verwaltung]));
+  if(n.daten && n.daten.scan) p.appendChild(scanHinweis(n));
   var kv = [["Serviceauftrag", n.serviceauftraege ? n.serviceauftraege.nummer + " · " + n.serviceauftraege.kunde : "–"], ["Monteur", profName(n.erstellt_von)], ["Auftraggeber", n.auftraggeber], ["Baustelle", n.baustelle], ["Auftragsnummer", n.auftragsnummer],
             ["Unterschrift Kunde", n.unterschrift_name], ["Eingereicht am", n.created_at ? new Date(n.created_at).toLocaleString("de-AT") : ""],
             ["Freigegeben", n.freigegeben_am ? profName(n.freigegeben_von) + ", " + new Date(n.freigegeben_am).toLocaleString("de-AT") : "–"]];
@@ -887,7 +894,12 @@ function renderDetail(){
   if(can("verwaltung")){
     var ta = el("textarea", { placeholder:"Rückmeldung an den Monteur (bei „Zur Korrektur“ Pflicht)", "aria-label":"Rückmeldung an den Monteur" });
     var acts = el("div", { cls:"actions" }, [
-      n.status !== "freigegeben" ? el("button", { cls:"btn ok", text:"Freigeben", onclick:function(){ setStatus("freigegeben", null); } }) : null,
+      n.status === "scan" ? el("button", { cls:"btn primary", text:"Geprüft – übernehmen", title:"Werte stimmen mit dem Scan überein; zählt ab jetzt in den Auswertungen", onclick:function(){
+        if(n.daten && n.daten.scan && n.daten.scan.zuordnung){ toast("Bitte zuerst den Mitarbeiter zuordnen.", true); return; }
+        setStatus("eingereicht", null); } }) : null,
+      n.status !== "freigegeben" ? el("button", { cls:"btn ok", text:"Freigeben", onclick:function(){
+        if(n.status === "scan" && n.daten && n.daten.scan && n.daten.scan.zuordnung){ toast("Bitte zuerst den Mitarbeiter zuordnen.", true); return; }
+        setStatus("freigegeben", null); } }) : null,
       n.status !== "korrektur" ? ta : null,
       n.status !== "korrektur" ? el("button", { cls:"btn warn", text:"Zur Korrektur zurückschicken", onclick:function(){
         if(!ta.value.trim()){ ta.focus(); toast("Bitte kurz schreiben, was korrigiert werden soll.", true); return; }
@@ -897,6 +909,45 @@ function renderDetail(){
     if(can("admin")) acts.appendChild(confirmButton("Nachweis löschen", "Endgültig löschen?", deleteCurrent));
     p.appendChild(acts);
   }
+}
+/* Vom Scan gelesen: Link zum Original, unsichere Stellen, Mitarbeiter zuordnen */
+function scanHinweis(n){
+  var s = n.daten.scan || {}, box = el("div", { cls:"note scan" });
+  box.appendChild(el("b", { text: n.status === "scan" ? "Vom Scan gelesen – bitte mit dem Original vergleichen. " : "Ursprünglich vom Scan gelesen. " }));
+  box.appendChild(document.createTextNode("Gelesen am " + (s.gelesen_am ? new Date(s.gelesen_am).toLocaleString("de-AT") : "–") + (s.mitarbeiter_gelesen ? " · Name auf dem Zettel: „" + s.mitarbeiter_gelesen + "“" : "") + (s.teil > 1 ? " · Teil " + s.teil : "") + " "));
+  if(s.url) box.appendChild(el("a", { href:s.url, target:"_blank", rel:"noopener", text:"Original-Scan öffnen" + (s.datei ? " (" + s.datei + ")" : "") }));
+  if(s.unsicher && s.unsicher.length) box.appendChild(el("div", null, [el("b", { text:"Nicht sicher gelesen:" }), el("ul", null, s.unsicher.map(function(t){ return el("li", { text:String(t) }); }))]));
+  if(s.hinweis) box.appendChild(el("div", { text:"Hinweis: " + s.hinweis }));
+  if(n.status === "scan" && can("verwaltung")){
+    var sel = el("select", { "aria-label":"Mitarbeiter zuordnen" }, [el("option", { value:"", text:"– Mitarbeiter wählen –" })]);
+    profiles.filter(function(p){ return !istGeloescht(p) && p.aktiv !== false; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name), "de"); })
+      .forEach(function(p){ sel.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
+    if(!s.zuordnung) sel.value = n.erstellt_von;
+    var knopf = el("button", { cls:"btn", type:"button", text: s.zuordnung ? "Zuordnen" : "Mitarbeiter ändern", onclick:function(){
+      if(!sel.value){ toast("Bitte einen Mitarbeiter wählen.", true); return; }
+      scanZuordnen(n, sel.value);
+    } });
+    box.appendChild(el("div", { cls:"scan-zu" }, [el("b", { text: s.zuordnung ? "Mitarbeiter nicht erkannt – bitte zuordnen:" : "Zugeordnet:" }), sel, knopf]));
+  }
+  return box;
+}
+function scanZuordnen(n, pid){
+  var p = profiles.find(function(x){ return x.id === pid; }), alt = (n.daten.scan && n.daten.scan.mitarbeiter_gelesen) || "", altName = profName(n.erstellt_von);
+  var bekannt = function(name){ return profiles.some(function(x){ return nameKey(x.name) === nameKey(name || ""); }); };
+  var passtAlt = function(name){ return !name || !bekannt(name) || nameKey(name) === nameKey(altName); };
+  var daten = JSON.parse(JSON.stringify(n.daten)); daten.scan.zuordnung = false;
+  ["zeit","regie","ws"].forEach(function(k){ (daten[k] || []).forEach(function(z){ if(z.name && passtAlt(z.name)) z.name = p.name; }); });
+  var schritte = [sb.from("nachweise").update({ erstellt_von:pid, daten:daten, bemerkung_verwaltung:"Vom Scan – bitte prüfen" }).eq("id", n.id),
+                  sb.from("abwesenheiten").update({ mitarbeiter_id:pid }).eq("nachweis_id", n.id)];
+  ["zeiten","regiestunden","werkstattstunden"].forEach(function(t){
+    (n[t] || []).forEach(function(z){ if(passtAlt(z.mitarbeiter_name)) schritte.push(sb.from(t).update({ mitarbeiter_name:p.name }).eq("id", z.id)); });
+  });
+  Promise.all(schritte).then(function(rs){
+    var f = rs.find(function(r){ return r.error; });
+    if(f){ toast("Zuordnen nicht möglich: " + f.error.message, true); return; }
+    toast("Zugeordnet: " + p.name + (alt ? " (gelesen: „" + alt + "“)" : "") + " – erscheint jetzt auch in seiner App zum Prüfen");
+    openDetail(n.id);
+  });
 }
 function confirmButton(label, question, fn){
   var wrap = el("span", { cls:"confirm" });
@@ -913,7 +964,7 @@ function setStatus(status, bemerkung){
   if(status !== "freigegeben"){ upd.freigegeben_von = null; upd.freigegeben_am = null; }
   sb.from("nachweise").update(upd).eq("id", current.id).select().single().then(function(r){
     if(r.error){ toast("Speichern nicht möglich: " + r.error.message, true); return; }
-    toast(status === "freigegeben" ? "Nachweis freigegeben" : status === "korrektur" ? "Zur Korrektur an den Monteur zurückgeschickt" : "Freigabe aufgehoben");
+    toast(status === "freigegeben" ? "Nachweis freigegeben" : status === "korrektur" ? "Zur Korrektur an den Monteur zurückgeschickt" : current.status === "scan" ? "Scan übernommen – zählt jetzt in den Auswertungen" : "Freigabe aufgehoben");
     openDetail(current.id);
   });
 }
@@ -1894,7 +1945,7 @@ function loadAuswertung(){
   var titel = modus === "woche" ? "Wochenauswertung " + z.label : modus === "monat" ? "Monatsauswertung " + z.label : "Stundenauswertung " + fmtDate(z.von) + " – " + fmtDate(z.bis);
   document.querySelector('section[data-pane="auswertung"] [data-print]').setAttribute("data-print", titel);
   var nurFrei = $("aNur").value === "freigegeben";
-  var q = alleZeilen(function(){ var x = sb.from("nachweise").select("id,datum,status,erstellt_von,auftraggeber,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden,beschreibung)").gte("datum", z.von).lte("datum", z.bis); return nurFrei ? x.eq("status", "freigegeben") : x; });
+  var q = alleZeilen(function(){ var x = sb.from("nachweise").select("id,datum,status,erstellt_von,auftraggeber,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden,beschreibung)").gte("datum", z.von).lte("datum", z.bis).neq("status", "scan"); return nurFrei ? x.eq("status", "freigegeben") : x; });
   var qa = alleZeilen(function(){ return sb.from("abwesenheiten").select("id,mitarbeiter_id,art,tag,menge,einheit,nachweis_id,nachweise(datum,status,auftraggeber)").or("tag.is.null,and(tag.gte." + z.von + ",tag.lte." + z.bis + ")"); });
   var qe = sb.from("stunden_eintraege").select("id,mitarbeiter_id,tag,art,menge,bemerkung").gte("tag", z.von).lte("tag", z.bis);
   var ql = aStand.lohn ? sb.from("lohn_vorbereitung").select("*").eq("monat", z.von) : Promise.resolve({ data:[] });
@@ -1908,6 +1959,7 @@ function loadAuswertung(){
     var eintraege = res[2].error ? [] : (res[2].data || []);
     if(res[2].error) toast("Einträge des Büros konnten nicht geladen werden – ist die Datenbank aktualisiert? (" + res[2].error.message + ")", true);
     aDaten = { km:(res[4] && !res[4].error && res[4].data) || [], lohn:(res[3] && !res[3].error && res[3].data) || [], nachweise:res[0].data || [], abw:(res[1].data || []).filter(function(a){
+      if(a.nachweise && a.nachweise.status === "scan") return false;   // Scan-Entwürfe zählen erst nach Prüfung
       if($("aNur").value === "freigegeben" && a.nachweise && a.nachweise.status !== "freigegeben") return false;
       var d = a.tag || (a.nachweise && a.nachweise.datum); a._tag = d; return d && d >= z.von && d <= z.bis; }), eintraege:eintraege, fehlerEintraege:!!res[2].error };
     aBerechnen(); aZeigen();
@@ -2319,7 +2371,7 @@ function jLaden(){
   $("jLabel").textContent = String(j);
   $("jBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Lädt …" })])); $("jFoot").replaceChildren();
   var nurFrei = $("jNur").value === "freigegeben";
-  var q = alleZeilen(function(){ var x = sb.from("nachweise").select("id,datum,status,erstellt_von,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden)").gte("datum", von).lte("datum", bis); return nurFrei ? x.eq("status", "freigegeben") : x; });
+  var q = alleZeilen(function(){ var x = sb.from("nachweise").select("id,datum,status,erstellt_von,zeiten(mitarbeiter_name,stunden),regiestunden(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden)").gte("datum", von).lte("datum", bis).neq("status", "scan"); return nurFrei ? x.eq("status", "freigegeben") : x; });
   var vj = jBereich(j - 1).von, vjb = jBereich(j - 1).bis;
   Promise.all([
     q,
@@ -2330,8 +2382,8 @@ function jLaden(){
     var fehler = res[0].error || res[1].error; if(fehler){ $("jBody").replaceChildren(el("tr", null, [el("td", { colspan:11, cls:"empty", text:"Fehler: " + fehler.message })])); return; }
     if(res[3].error) toast("Urlaubskonto konnte nicht geladen werden: " + res[3].error.message, true);
     var nur = $("jNur").value === "freigegeben";
-    var abw = (res[1].data || []).map(function(a){ return { mitarbeiter_id:a.mitarbeiter_id, art:a.art, menge:Number(a.menge) || 0, einheit:a.einheit, tag:a.tag || (a.nachweise && a.nachweise.datum), ok:!nur || !a.nachweise || a.nachweise.status === "freigegeben" }; })
-      .filter(function(a){ return a.ok && a.tag; });
+    var abw = (res[1].data || []).map(function(a){ return { mitarbeiter_id:a.mitarbeiter_id, art:a.art, menge:Number(a.menge) || 0, einheit:a.einheit, tag:a.tag || (a.nachweise && a.nachweise.datum), ok:!nur || !a.nachweise || a.nachweise.status === "freigegeben", scan:!!(a.nachweise && a.nachweise.status === "scan") }; })
+      .filter(function(a){ return a.ok && a.tag && !a.scan; });
     var ein = res[2].error ? [] : (res[2].data || []);
     jDaten = { zeilen:jZeilen(j), vjVon:vj, vjBis:vjb, jahr:j, von:von, bis:bis, nachweise:res[0].data || [], abw:abw, eintraege:ein, konto:(res[3].data || []).filter(function(k){ return k.jahr === j; }), kontoVJ:(res[3].data || []).filter(function(k){ return k.jahr === j - 1; }) };
     var s = $("jMa"), v = s.value; s.replaceChildren(el("option", { value:"", text:"Alle – Übersicht" }));
