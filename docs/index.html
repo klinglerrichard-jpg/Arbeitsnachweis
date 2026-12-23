@@ -866,7 +866,7 @@ function renderDetail(){
       ? el("button", { cls:"btn no-print", text: belegTab === "lohn" ? "← Zurück zur Lohnvorbereitungsliste" : "← Zurück zur Stundenauswertung", onclick:function(){ belegHerkunft = null; closeDetail(); show(belegTab); } })
       : el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeDetail(); } }),
     el("h1", { text:"Arbeitsnachweis vom " + fmtDate(n.datum) }), npill(n), el("span", { cls:"sp" }),
-    can("verwaltung") ? el("button", { cls:"btn primary no-print", text:"Bearbeiten", onclick:function(){ renderEdit(); } }) : null,
+    can("verwaltung") ? el("button", { cls:"btn primary no-print", text: n.status === "scan" ? "Werte korrigieren" : "Bearbeiten", onclick:function(){ renderEdit(); } }) : null,
     n.pdf_pfad ? el("button", { cls:"btn", text: n.bearbeitet_am ? "PDF (Stand beim Einreichen)" : "PDF öffnen", onclick:function(){ openFile(n.pdf_pfad); } }) : null,
     el("button", { cls:"btn print", text:"Drucken", onclick:function(){ $("printTitle").textContent = "Arbeitsnachweis · gedruckt am " + fmtDate(iso(new Date())); window.print(); } })
   ]);
@@ -918,14 +918,16 @@ function renderDetail(){
   }
 }
 /* Vom Scan gelesen: Link zum Original, unsichere Stellen, Mitarbeiter zuordnen */
-function scanHinweis(n){
+function scanHinweis(n, imEdit){
   var s = n.daten.scan || {}, box = el("div", { cls:"note scan" });
   box.appendChild(el("b", { text: n.status === "scan" ? "Vom Scan gelesen – bitte mit dem Original vergleichen. " : "Ursprünglich vom Scan gelesen. " }));
   box.appendChild(document.createTextNode("Gelesen am " + (s.gelesen_am ? new Date(s.gelesen_am).toLocaleString("de-AT") : "–") + (s.mitarbeiter_gelesen ? " · Name auf dem Zettel: „" + s.mitarbeiter_gelesen + "“" : "") + (s.teil > 1 ? " · Teil " + s.teil : "") + " "));
   if(s.url) box.appendChild(el("a", { href:s.url, target:"_blank", rel:"noopener", text:"Original-Scan öffnen" + (s.datei ? " (" + s.datei + ")" : "") }));
   if(s.unsicher && s.unsicher.length) box.appendChild(el("div", null, [el("b", { text:"Nicht sicher gelesen:" }), el("ul", null, s.unsicher.map(function(t){ return el("li", { text:String(t) }); }))]));
   if(s.hinweis) box.appendChild(el("div", { text:"Hinweis: " + s.hinweis }));
-  if(n.status === "scan" && can("verwaltung")){
+  if(s.buero_geaendert_am) box.appendChild(el("div", { text:"Werte im Büro korrigiert am " + new Date(s.buero_geaendert_am).toLocaleString("de-AT") + (s.buero_geaendert_von ? " von " + s.buero_geaendert_von : "") }));
+  if(n.status === "scan" && can("verwaltung") && !imEdit) box.appendChild(el("div", { style:"margin-top:8px" }, [el("button", { cls:"btn primary", type:"button", text:"Werte korrigieren", title:"Falsch gelesene Werte direkt hier ändern", onclick:function(){ renderEdit(); } })]));
+  if(n.status === "scan" && can("verwaltung") && !imEdit){
     var sel = el("select", { "aria-label":"Mitarbeiter zuordnen" }, [el("option", { value:"", text:"– Mitarbeiter wählen –" })]);
     profiles.filter(function(p){ return !istGeloescht(p) && p.aktiv !== false; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name), "de"); })
       .forEach(function(p){ sel.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
@@ -1465,10 +1467,13 @@ function renderEdit(){
   w.replaceChildren();
   var namen = profiles.map(function(p){ return p.name; }).filter(Boolean);
   w.appendChild(datalist("dlPos", POSITIONEN)); w.appendChild(datalist("dlNamen", namen));
-  w.appendChild(el("div", { cls:"head" }, [el("h1", { text:"Nachweis bearbeiten" }), pill(n.status), el("span", { cls:"sp" })]));
+  var istScan = n.status === "scan";
+  w.appendChild(el("div", { cls:"head" }, [el("h1", { text: istScan ? "Scan prüfen und korrigieren" : "Nachweis bearbeiten" }), pill(n.status), el("span", { cls:"sp" })]));
   var p = el("div", { cls:"panel pad" }); w.appendChild(p);
+  if(istScan && n.daten && n.daten.scan) p.appendChild(scanHinweis(n, true));
   p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" },
-    ["Änderungen werden mit Datum und Ihrem Namen protokolliert. Das ursprüngliche PDF bleibt als Stand beim Einreichen erhalten."]));
+    [istScan ? "Werte mit dem Original-Scan vergleichen und falsch gelesene Felder hier ändern. Mit „Speichern“ bleibt der Zettel zum Prüfen offen (der Mitarbeiter sieht die korrigierten Werte in der App), mit „Speichern und übernehmen“ zählt er sofort in den Auswertungen."
+     : "Änderungen werden mit Datum und Ihrem Namen protokolliert. Das ursprüngliche PDF bleibt als Stand beim Einreichen erhalten."]));
   var f = {
     datum: el("input", { type:"date", value:n.datum || "" }),
     ma: el("select", null, profiles.map(function(x){ var o = el("option", { value:x.id, text:x.name || x.email }); if(x.id === n.erstellt_von) o.selected = true; return o; })),
@@ -1514,10 +1519,17 @@ function renderEdit(){
       cell.appendChild(b); grid.appendChild(cell);
     });
   });
-  var save = el("button", { cls:"btn primary", type:"button", text:"Änderungen speichern" });
+  var save = el("button", { cls:"btn" + (istScan ? "" : " primary"), type:"button", text: istScan ? "Speichern" : "Änderungen speichern" });
+  var saveUeb = istScan ? el("button", { cls:"btn primary", type:"button", text:"Speichern und übernehmen", title:"Korrigierte Werte speichern; zählt ab jetzt in den Auswertungen" }) : null;
+  var uebernehmen = false;
+  if(saveUeb) saveUeb.addEventListener("click", function(){
+    if(n.daten && n.daten.scan && n.daten.scan.zuordnung && f.ma.value === n.erstellt_von){ f.ma.focus(); toast("Bitte zuerst bei „Monteur“ den richtigen Mitarbeiter wählen.", true); return; }
+    uebernehmen = true; save.click();
+  });
   save.addEventListener("click", function(){
+    var ueb = uebernehmen; uebernehmen = false;
     if(!f.datum.value){ f.datum.focus(); toast("Bitte ein Datum eintragen.", true); return; }
-    save.disabled = true; toast("Wird gespeichert …");
+    save.disabled = true; if(saveUeb) saveUeb.disabled = true; toast("Wird gespeichert …");
     var basis = (f.ma.value || n.erstellt_von) + "/" + (n.client_id || n.id) + "/", pfade = [], kette = Promise.resolve();
     neu.forEach(function(fl, i){
       kette = kette.then(function(){
@@ -1532,13 +1544,17 @@ function renderEdit(){
         zeiten:zeiten.get(), regie:regie.get(), werkstatt:werk.get(), abwesenheiten:abw.get().filter(function(a){ return a.art; }),
         fotos_loeschen:loeschen.map(function(x){ return x.id; }), fotos_neu:pfade } });
     }).then(function(r){
-      save.disabled = false;
+      save.disabled = false; if(saveUeb) saveUeb.disabled = false;
       if(r.error){ toast("Speichern nicht möglich: " + r.error.message, true); return; }
       if(loeschen.length) sb.storage.from("nachweise").remove(loeschen.map(function(x){ return x.pfad; }));
-      toast("Nachweis gespeichert"); openDetail(n.id);
-    }, function(e){ save.disabled = false; toast("Foto-Upload fehlgeschlagen: " + (e && e.message || e), true); });
+      if(ueb) return sb.from("nachweise").update({ status:"eingereicht", bemerkung_verwaltung:null }).eq("id", n.id).then(function(r2){
+        if(r2.error){ toast("Gespeichert, aber Übernehmen nicht möglich: " + r2.error.message, true); openDetail(n.id); return; }
+        toast("Korrigiert und übernommen – zählt jetzt in den Auswertungen"); openDetail(n.id);
+      });
+      toast(istScan ? "Gespeichert – Zettel bleibt zum Prüfen offen" : "Nachweis gespeichert"); openDetail(n.id);
+    }, function(e){ save.disabled = false; if(saveUeb) saveUeb.disabled = false; toast("Foto-Upload fehlgeschlagen: " + (e && e.message || e), true); });
   });
-  p.appendChild(el("div", { cls:"actions" }, [save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ renderDetail(); } })]));
+  p.appendChild(el("div", { cls:"actions" }, [saveUeb, save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ renderDetail(); } })]));
   window.scrollTo(0, 0);
 }
 
