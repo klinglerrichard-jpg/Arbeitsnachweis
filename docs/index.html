@@ -2894,11 +2894,11 @@ function vendocExport(von, bis, E, hin, fertig){
     var aoa = [["Datum", "Personalnummer", "Auftragsnummer", "Text", "Menge (h)", "Lohnart", "Taetigkeit"]];
     liste.forEach(function(z){
       var p = z.datum.split("-"), d = (Date.UTC(+p[0], p[1]-1, +p[2]) - Date.UTC(1899, 11, 30)) / 864e5;   // Excel-Datumszahl, ohne Uhrzeit
-      var pnr = /^\d+$/.test(String(z.pnr)) ? Number(z.pnr) : String(z.pnr);
+      var pnr = String(z.pnr);   // so wie im Portal hinterlegt (mit führenden Nullen)
       aoa.push([d, pnr, String(z.auftrag), z.texte.join("; ").slice(0, 250), Math.round(z.menge * 100) / 100, z.lohnart, z.taet]);
     });
     var ws = XLSX.utils.aoa_to_sheet(aoa);
-    for(var r = 1; r < aoa.length; r++){ var c = ws[XLSX.utils.encode_cell({ r:r, c:0 })]; if(c){ c.t = "n"; c.z = "dd.mm.yyyy"; } var a2 = ws[XLSX.utils.encode_cell({ r:r, c:2 })]; if(a2){ a2.t = "s"; a2.z = "@"; } }
+    for(var r = 1; r < aoa.length; r++){ var c = ws[XLSX.utils.encode_cell({ r:r, c:0 })]; if(c){ c.t = "n"; c.z = "dd.mm.yyyy"; } var a2 = ws[XLSX.utils.encode_cell({ r:r, c:2 })]; if(a2){ a2.t = "s"; a2.z = "@"; } var b2 = ws[XLSX.utils.encode_cell({ r:r, c:1 })]; if(b2){ b2.t = "s"; b2.z = "@"; } }
     ws["!cols"] = [{ wch:11 }, { wch:15 }, { wch:16 }, { wch:40 }, { wch:10 }, { wch:16 }, { wch:14 }];
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Lohnerfassung");
     XLSX.writeFile(wb, "VenDoc_Lohnerfassung_" + von + "_bis_" + bis + ".xlsx");
