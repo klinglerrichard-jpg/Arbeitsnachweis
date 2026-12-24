@@ -334,6 +334,12 @@ tr.km-edit td{ background:var(--sel, #e8f1fc) !important; }
 #kTable td.km-del{ width:1%; white-space:nowrap; }
 tr.km-ueber td{ background:#fde2e2 !important; }
 .sub-pers{font-size:.78rem;color:var(--muted);font-weight:400;line-height:1.25;margin-top:2px}
+.vd-bg{position:fixed;inset:0;background:rgba(10,25,35,.45);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px;overflow:auto}
+.vd-box{background:var(--panel,#fff);color:var(--ink);border-radius:14px;max-width:720px;width:100%;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.vd-box h2{margin:0 0 6px;font-size:1.2rem}.vd-box p{margin:0 0 12px;color:var(--muted);font-size:.9rem}
+.vd-tab{width:100%;border-collapse:collapse;margin:10px 0}.vd-tab th{text-align:left;font-size:.75rem;text-transform:uppercase;color:var(--muted);padding:4px 6px}
+.vd-tab td{padding:3px 6px}.vd-tab input:not([type=checkbox]){width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--bg,#fff);color:var(--ink)}
+.vd-an{display:flex;align-items:center;gap:6px;font-size:.9rem}.vd-hin{min-height:1.2em;font-size:.85rem;color:#8a4b00;margin:6px 0}
 </style>
 </head>
 <body>
@@ -2781,6 +2787,8 @@ function exportMenu(b){
     el("button", { role:"menuitem", "data-exp":"pdf" }, ["PDF", el("small", { text:"Datei herunterladen" })]),
     el("button", { role:"menuitem", "data-exp":"csv" }, ["CSV", el("small", { text:"für ERP / Excel" })]),
     el("button", { role:"menuitem", "data-exp":"xlsx" }, ["Excel", el("small", { text:".xlsx" })]),
+    titel === "Arbeitsnachweise" ? el("hr") : null,
+    titel === "Arbeitsnachweise" ? el("button", { role:"menuitem", "data-exp":"vendoc" }, ["VenDoc Lohnerfassung", el("small", { text:"Excel-Import" })]) : null,
     el("hr"),
     el("button", { role:"menuitem", "data-exp":"druck" }, ["Drucken", el("small", { text:"sofort" })])
   ]);
@@ -2795,12 +2803,112 @@ function exportMenu(b){
   menu.addEventListener("click", function(e){
     var x = e.target.closest("button[data-exp]"); if(!x) return; zu();
     var a = x.getAttribute("data-exp"); titel = b.getAttribute("data-print") || titel;
+    if(a === "vendoc"){ vendocDialog(); return; }
     if(a === "pdf") exportPdf(b, titel); else if(a === "csv") exportCsv(b, titel); else if(a === "xlsx") exportXlsx(b, titel); else exportDrucken(titel);
   });
   menu.addEventListener("keydown", function(e){ if(e.key === "Escape"){ zu(); b.focus(); } });
   document.addEventListener("click", function(e){ if(!wrap.contains(e.target)) zu(); });
 }
 
+
+/* ---------- Export für VenDoc: Lohnerfassungsimport (Datum, Personalnr, Auftragsnummer, Text, Menge (h), Lohnart, Taetigkeit) ---------- */
+var VD_KEY = "portal-vendoc-lohnarten";
+var VD_STD = [
+  ["zeit", "Arbeitszeit (Baustelle)", "Normalstunde", "Montage"],
+  ["werkstatt", "Werkstattstunden", "Normalstunde", "Werkstatt"],
+  ["urlaub", "Urlaub", "Urlaub", ""],
+  ["krankenstand", "Krankenstand", "Krankenstand", ""],
+  ["feiertag", "Feiertag", "Feiertag", ""],
+  ["schule", "Schule", "Berufsschule", ""],
+  ["fortzahlung", "Andere Fortzahlung", "Fortzahlung", ""],
+  ["zulage", "Zulage (Menge = Anzahl)", "Zulage", ""]
+];
+function vdEinst(){ var e = {}; try{ e = JSON.parse(localStorage.getItem(VD_KEY) || "{}"); }catch(x){} var r = {}; VD_STD.forEach(function(v){ var g = e[v[0]] || {}; r[v[0]] = { lohnart: g.lohnart != null ? g.lohnart : v[2], taet: g.taet != null ? g.taet : v[3], aus: !!g.aus }; }); r.nurFrei = e.nurFrei !== false; return r; }
+function vdSoll(tag){ var wd = new Date(tag + "T12:00:00").getDay(); return wd === 0 || wd === 6 ? 0 : wd === 5 ? 4.5 : 8.5; }
+function vendocDialog(){
+  var von = $("fVon").value, bis = $("fBis").value;
+  if(!von || !bis){ toast("Bitte oben einen Zeitraum wählen (z. B. Monatsansicht).", true); return; }
+  var e = vdEinst(), felder = {};
+  var tb = el("tbody");
+  VD_STD.forEach(function(v){
+    var la = el("input", { value:e[v[0]].lohnart }), ta = el("input", { value:e[v[0]].taet }), an = el("input", { type:"checkbox" }); an.checked = !e[v[0]].aus;
+    felder[v[0]] = { la:la, ta:ta, an:an };
+    tb.appendChild(el("tr", null, [el("td", null, [el("label", { cls:"vd-an" }, [an, " " + v[1]])]), el("td", null, [la]), el("td", null, [ta])]));
+  });
+  var nur = el("input", { type:"checkbox" }); nur.checked = e.nurFrei;
+  var hin = el("div", { cls:"vd-hin" });
+  var bg = el("div", { cls:"vd-bg" }), box = el("div", { cls:"vd-box", role:"dialog" }, [
+    el("h2", { text:"Export für VenDoc – Lohnerfassung" }),
+    el("p", { text:"Zeitraum " + fmtDate(von) + " – " + fmtDate(bis) + " (wie oben in der Liste eingestellt). Eine Zeile je Mitarbeiter, Tag, Auftrag und Lohnart. Die Lohnarten müssen genau so heißen wie in VenDoc – hier anpassen, wird gemerkt." }),
+    el("label", { cls:"vd-an" }, [nur, " Nur freigegebene Nachweise (empfohlen)"]),
+    el("table", { cls:"vd-tab" }, [el("thead", null, [el("tr", null, [el("th", { text:"Exportieren" }), el("th", { text:"Lohnart in VenDoc" }), el("th", { text:"Tätigkeit" })])]), tb]),
+    hin,
+    el("div", { cls:"actions" }, [
+      el("button", { cls:"btn primary", type:"button", text:"Excel erstellen", onclick:function(){
+        var neu = { nurFrei:nur.checked }; VD_STD.forEach(function(v){ var f = felder[v[0]]; neu[v[0]] = { lohnart:f.la.value.trim(), taet:f.ta.value.trim(), aus:!f.an.checked }; });
+        try{ localStorage.setItem(VD_KEY, JSON.stringify(neu)); }catch(x){}
+        hin.textContent = "Wird erstellt …"; vendocExport(von, bis, vdEinst(), hin, function(){ bg.remove(); });
+      } }),
+      el("button", { cls:"btn", type:"button", text:"Standard wiederherstellen", onclick:function(){ try{ localStorage.removeItem(VD_KEY); }catch(x){} bg.remove(); vendocDialog(); } }),
+      el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ bg.remove(); } })
+    ])
+  ]);
+  bg.appendChild(box); document.body.appendChild(bg);
+  bg.addEventListener("click", function(ev){ if(ev.target === bg) bg.remove(); });
+}
+function vendocExport(von, bis, E, hin, fertig){
+  var qn = alleZeilen(function(){ var x = sb.from("nachweise").select("id,datum,status,erstellt_von,auftragsnummer,auftraggeber,leistung,zeiten(mitarbeiter_name,stunden),werkstattstunden(mitarbeiter_name,stunden,beschreibung)").gte("datum", von).lte("datum", bis).neq("status", "scan"); return E.nurFrei ? x.eq("status", "freigegeben") : x; });
+  var qa = alleZeilen(function(){ return sb.from("abwesenheiten").select("id,mitarbeiter_id,art,tag,menge,einheit,nachweis_id,nachweise(datum,status,auftragsnummer)").or("tag.is.null,and(tag.gte." + von + ",tag.lte." + bis + ")"); });
+  var qe = sb.from("stunden_eintraege").select("id,mitarbeiter_id,tag,art,menge,bemerkung").gte("tag", von).lte("tag", bis);
+  Promise.all([qn, qa, qe]).then(function(res){
+    var err = res[0].error || res[1].error; if(err){ hin.textContent = "Fehler: " + err.message; return; }
+    var zeilen = {}, ohneNr = {}, unbekannt = {};
+    function prof(name){ var k = nameKey(name); return profiles.find(function(p){ return nameKey(p.name) === k; }); }
+    function add(p, name, tag, auftrag, text, menge, typ){
+      var cfg = E[typ]; if(!cfg || cfg.aus || !menge) return;
+      if(!p){ unbekannt[(name || "(ohne Name)").trim()] = 1; return; }
+      if(!p.personalnummer) ohneNr[p.name] = 1;
+      var key = [p.id, tag, auftrag || "", typ].join("|");
+      var z = zeilen[key] || (zeilen[key] = { datum:tag, pnr:p.personalnummer || "", name:p.name, auftrag:auftrag || "", texte:[], menge:0, lohnart:cfg.lohnart, taet:cfg.taet });
+      z.menge += menge; if(text && z.texte.indexOf(text) < 0) z.texte.push(text);
+    }
+    (res[0].data || []).forEach(function(n){
+      var creator = profName(n.erstellt_von), text = (n.leistung || n.auftraggeber || "").replace(/\s+/g, " ").trim();
+      (n.zeiten || []).forEach(function(x){ var nm = x.mitarbeiter_name || creator; add(prof(nm), nm, n.datum, n.auftragsnummer, text, Number(x.stunden) || 0, "zeit"); });
+      (n.werkstattstunden || []).forEach(function(x){ var nm = x.mitarbeiter_name || creator; add(prof(nm), nm, n.datum, n.auftragsnummer, (x.beschreibung && x.beschreibung !== "–" ? x.beschreibung : text), Number(x.stunden) || 0, "werkstatt"); });
+    });
+    (res[1].data || []).forEach(function(a){
+      var nw = a.nachweise; if(nw && nw.status === "scan") return; if(E.nurFrei && nw && nw.status !== "freigegeben") return;
+      var tag = a.tag || (nw && nw.datum); if(!tag || tag < von || tag > bis) return;
+      var p = profiles.find(function(x){ return x.id === a.mitarbeiter_id; });
+      var m = a.art === "zulage" ? (Number(a.menge) || 1) : (a.art === "fortzahlung" || a.einheit === "std") ? (Number(a.menge) || 0) : vdSoll(tag) * (a.menge != null ? Number(a.menge) : 1);
+      add(p, p && p.name, tag, nw && nw.auftragsnummer, "", m, a.art);
+    });
+    (res[2].error ? [] : (res[2].data || [])).forEach(function(e2){
+      var p = profiles.find(function(x){ return x.id === e2.mitarbeiter_id; });
+      var m = e2.art === "zulage" ? (Number(e2.menge) || 1) : (e2.art === "werkstatt" || e2.art === "fortzahlung") ? (Number(e2.menge) || 0) : vdSoll(e2.tag) * (Number(e2.menge) || 0);
+      add(p, p && p.name, e2.tag, "", e2.bemerkung || "", m, e2.art);
+    });
+    var liste = Object.keys(zeilen).map(function(k){ return zeilen[k]; }).sort(function(a, b){ return a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : a.name.localeCompare(b.name, "de"); });
+    if(!liste.length){ hin.textContent = "Keine Stunden im Zeitraum" + (E.nurFrei ? " (nur freigegebene Nachweise)." : "."); return; }
+    var aoa = [["Datum", "Personalnummer", "Auftragsnummer", "Text", "Menge (h)", "Lohnart", "Taetigkeit"]];
+    liste.forEach(function(z){
+      var p = z.datum.split("-"), d = (Date.UTC(+p[0], p[1]-1, +p[2]) - Date.UTC(1899, 11, 30)) / 864e5;   // Excel-Datumszahl, ohne Uhrzeit
+      var pnr = /^\d+$/.test(String(z.pnr)) ? Number(z.pnr) : String(z.pnr);
+      aoa.push([d, pnr, String(z.auftrag), z.texte.join("; ").slice(0, 250), Math.round(z.menge * 100) / 100, z.lohnart, z.taet]);
+    });
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    for(var r = 1; r < aoa.length; r++){ var c = ws[XLSX.utils.encode_cell({ r:r, c:0 })]; if(c){ c.t = "n"; c.z = "dd.mm.yyyy"; } var a2 = ws[XLSX.utils.encode_cell({ r:r, c:2 })]; if(a2){ a2.t = "s"; a2.z = "@"; } }
+    ws["!cols"] = [{ wch:11 }, { wch:15 }, { wch:16 }, { wch:40 }, { wch:10 }, { wch:16 }, { wch:14 }];
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Lohnerfassung");
+    XLSX.writeFile(wb, "VenDoc_Lohnerfassung_" + von + "_bis_" + bis + ".xlsx");
+    var warn = [];
+    if(Object.keys(ohneNr).length) warn.push("Ohne Personalnummer: " + Object.keys(ohneNr).join(", ") + " (bitte unter Mitarbeiter ergänzen)");
+    if(Object.keys(unbekannt).length) warn.push("Nicht exportiert, Name nicht in der Mitarbeiterliste: " + Object.keys(unbekannt).join(", "));
+    toast(liste.length + " Zeilen für VenDoc exportiert" + (warn.length ? " – bitte Hinweise beachten" : ""), !!warn.length);
+    if(warn.length){ hin.textContent = "Datei erstellt (" + liste.length + " Zeilen). " + warn.join(" · "); } else fertig();
+  });
+}
 
 /* ---------- Farbschema: Automatisch / Hell / Dunkel ---------- */
 (function(){
