@@ -437,6 +437,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
     <section data-pane="service" class="hidden">
       <div id="saListWrap">
         <div class="head"><h1>Serviceaufträge</h1><span class="sp"></span>
+          <button class="btn" type="button" id="saReload">Aktualisieren</button>
           <button class="btn primary" id="saNewBtn">Neuer Serviceauftrag</button>
           <button class="btn print" data-print="Serviceaufträge">Drucken</button>
         </div>
@@ -511,7 +512,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
           </div></div>
           <label class="f hidden" id="aVonWrap">Von<input type="date" id="aVon"></label>
           <label class="f hidden" id="aBisWrap">Bis<input type="date" id="aBis"></label>
-          <label class="f">Mitarbeiter<select id="aMa"><option value="">Alle (Übersicht)</option></select></label>
+          <label class="f">Tagesliste für<select id="aMa"><option value="">– Übersicht aller –</option></select></label>
           <label class="f">Nachweise<select id="aNur"><option value="alle">Alle eingereichten</option><option value="freigegeben">Nur freigegebene</option></select></label>
         </div>
         <div id="aZusammen" class="tw"><table id="aTable">
@@ -601,8 +602,9 @@ tr.km-ueber td{ background:#fde2e2 !important; }
             <button class="btn" type="button" id="jPrev" aria-label="Voriges Jahr">◀</button>
             <b id="jLabel" class="num"></b>
             <button class="btn" type="button" id="jNext" aria-label="Nächstes Jahr">▶</button>
+            <button class="btn" type="button" id="jHeute">Aktuelles Jahr</button>
           </div></div>
-          <label class="f">Mitarbeiter<select id="jMa"><option value="">Alle – Übersicht</option></select></label>
+          <label class="f">Jahresblatt für<select id="jMa"><option value="">– Übersicht aller –</option></select></label>
           <label class="f">Abgrenzung<select id="jAbgr" title="Wie das Jahr abgegrenzt wird"><option value="kal">Kalenderjahr (Wochen am Jahreswechsel geteilt)</option><option value="iso">Ganze Kalenderwochen</option></select></label>
           <label class="f">Nachweise<select id="jNur"><option value="alle">Alle eingereichten</option><option value="freigegeben">Nur freigegebene</option></select></label>
         </div>
@@ -2051,7 +2053,7 @@ function aBerechnen(){
     .sort(function(a, b){ return a.name.localeCompare(b.name, "de"); });
   // Mitarbeiter-Auswahl
   var sel = $("aMa"), vorher = aMaVorwahl || sel.value; aMaVorwahl = null;
-  sel.replaceChildren(el("option", { value:"", text:"Alle (Übersicht)" }));
+  sel.replaceChildren(el("option", { value:"", text:"– Übersicht aller –" }));
   aRows.forEach(function(r){ sel.appendChild(el("option", { value:nameKey(r.name), text:r.name })); });
   sel.value = aRows.some(function(r){ return nameKey(r.name) === vorher; }) ? vorher : "";
 }
@@ -2449,7 +2451,7 @@ function jLaden(){
       .filter(function(a){ return a.ok && a.tag && !a.scan; });
     var ein = res[2].error ? [] : (res[2].data || []);
     jDaten = { zeilen:jZeilen(j), vjVon:vj, vjBis:vjb, jahr:j, von:von, bis:bis, nachweise:res[0].data || [], abw:abw, eintraege:ein, konto:(res[3].data || []).filter(function(k){ return k.jahr === j; }), kontoVJ:(res[3].data || []).filter(function(k){ return k.jahr === j - 1; }) };
-    var s = $("jMa"), v = s.value; s.replaceChildren(el("option", { value:"", text:"Alle – Übersicht" }));
+    var s = $("jMa"), v = s.value; s.replaceChildren(el("option", { value:"", text:"– Übersicht aller –" }));
     jLeute().forEach(function(p){ s.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
     s.value = jLeute().some(function(p){ return p.id === v; }) ? v : "";
     jZeigen();
@@ -2567,6 +2569,8 @@ function jSpeichern(feld, wert){
 (function jInit(){
   $("jPrev").addEventListener("click", function(){ jStand.jahr--; jLaden(); });
   $("jNext").addEventListener("click", function(){ jStand.jahr++; jLaden(); });
+  $("jHeute").addEventListener("click", function(){ jStand.jahr = new Date().getFullYear(); jLaden(); });
+  $("saReload").addEventListener("click", function(){ closeService(); loadService(); });
   $("jReload").addEventListener("click", jLaden); $("jNur").addEventListener("change", jLaden);
   $("jAbgr").value = jGanzeWochen() ? "iso" : "kal";
   $("jAbgr").addEventListener("change", function(){ try{ localStorage.setItem("jahr-ganze-wochen", $("jAbgr").value === "iso" ? "1" : "0"); }catch(e){} jLaden(); });
@@ -2603,7 +2607,7 @@ function renderMitarbeiter(){
       if(!v || v === p.email) return;
       callAdmin({ aktion:"email", id:p.id, email:v }).then(function(ok){ if(ok){ toast("E-Mail geändert – Anmeldung ab jetzt mit " + v); reloadProfiles().then(renderMitarbeiter); } else mail.value = p.email || ""; });
     });
-    var status = el("button", { cls:"btn" + (p.aktiv ? "" : " bad"), disabled: isMe ? "disabled" : null, text: p.aktiv ? "Aktiv – sperren" : "Gesperrt – freischalten",
+    var status = el("button", { cls:"btn" + (p.aktiv ? "" : " bad"), disabled: isMe ? "disabled" : null, text: p.aktiv ? "Sperren" : "Freischalten", title: p.aktiv ? "Anmeldung für diesen Mitarbeiter sperren" : "Anmeldung wieder erlauben",
       onclick:function(){ upd(p, { aktiv: !p.aktiv }, p.aktiv ? "Konto gesperrt" : "Konto freigeschaltet"); } });
     var pwIn = el("input", { type:"text", placeholder:"neues Passwort", minlength:"8", autocomplete:"new-password", "aria-label":"Neues Passwort", style:"width:150px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface)" });
     var pwBtn = el("button", { cls:"btn", text:"Setzen", onclick:function(){
