@@ -414,6 +414,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
             <label class="f">Von<input type="date" id="fVon"></label>
             <label class="f">Bis<input type="date" id="fBis"></label>
           </div>
+          <div id="scanFilterHin" class="note hidden" style="margin:10px 16px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span>Es werden <b>alle Scans zum Prüfen</b> angezeigt – unabhängig vom eingestellten Zeitraum.</span><button class="btn" type="button" id="scanFilterAus">Filter aufheben</button></div>
           <div class="tw"><table>
             <thead id="listHead"><tr><th data-sort="datum">Datum</th><th data-sort="monteur">Monteur</th><th data-sort="auftraggeber">Auftraggeber</th><th data-sort="baustelle">Baustelle / Auftrag</th><th class="r" data-sort="regie">Regiestd.</th><th class="r" data-sort="zeit">Arbeitszeit</th><th data-sort="status">Status</th></tr>
               <tr class="filterzeile no-print">
@@ -753,6 +754,7 @@ function start(){
 
 /* ---------- Reiter ---------- */
 function show(view, vonTab){
+  if($("aktivPanel")){ $("aktivPanel").classList.add("hidden"); $("aktivBtn").setAttribute("aria-expanded", "false"); }
   var tab = document.querySelector('.tab[data-view="'+view+'"]');
   if(!tab || tab.classList.contains("hidden")) view = "nachweise";
   document.querySelectorAll(".tab").forEach(function(t){ t.setAttribute("aria-selected", t.getAttribute("data-view") === view ? "true" : "false"); });
@@ -789,7 +791,8 @@ function initFilters(){
   $("fVon").value = iso(new Date(now.getFullYear(), now.getMonth()-1, 1));
   $("fBis").value = iso(now);
   ["fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
-  ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
+  $("scanFilterAus").addEventListener("click", function(){ $("fStatus").value = ""; loadList(); });
+  ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ if($("fStatus").value === "scan") $("fStatus").value = ""; nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
   nAnsichtInit();
   ["cfDatum","cfAuftr","cfBau"].forEach(function(id){ $(id).addEventListener("input", renderList); });
   $("reloadBtn").addEventListener("click", loadList);
@@ -800,6 +803,8 @@ function loadList(){
   var q = sb.from("nachweise").select(SELECT_LIST).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(1000);
   // Scans zum Prüfen immer vollständig zeigen – unabhängig vom Zeitraum (Zettel können älter sein)
   var nurScan = $("fStatus").value === "scan";
+  $("scanFilterHin").classList.toggle("hidden", !nurScan); $("scanFilterHin").style.display = nurScan ? "flex" : "none";
+  document.querySelector('[data-pane="nachweise"] .filters').style.opacity = nurScan ? ".45" : ""; $("nNavWrap").style.opacity = nurScan ? ".45" : "";
   if(nurScan) q = q.eq("status", "scan");
   else {
     if($("fVon").value) q = q.gte("datum", $("fVon").value);
@@ -1705,7 +1710,10 @@ function personenStunden(rows){
 }
 function monteurZelle(n){
   var wer = profName(n.erstellt_von), andere = [];
-  personenStunden((n.zeiten || []).concat(n.regiestunden || [])).forEach(function(x){ if(nameKey(x.name) !== nameKey(wer) && x.name !== "ohne Name" && andere.indexOf(x.name) < 0) andere.push(x.name); });
+  var werTeile = nameKey(wer).split(/\s+/);
+  personenStunden((n.zeiten || []).concat(n.regiestunden || [])).forEach(function(x){
+    var k = nameKey(x.name), teil = k && k.split(/\s+/).every(function(t){ return werTeile.indexOf(t) >= 0; });   // "Josef" gehört zu "Josef Silberberger"
+    if(k !== nameKey(wer) && !teil && x.name !== "ohne Name" && andere.indexOf(x.name) < 0) andere.push(x.name); });
   return el("td", null, [wer].concat(andere).map(function(name){ return el("div", { text:name }); }));
 }
 function stundenZelle(rows){
@@ -1802,6 +1810,7 @@ function nAnsichtSetzen(datenSetzen){
   else if(m === "woche"){ var mo = montag(r), so = new Date(mo); so.setDate(mo.getDate() + 6); von = iso(mo); bis = iso(so); label = "KW " + kw(mo) + " · " + fmtDate(von).slice(0, 6) + " – " + fmtDate(bis); }
   else if(m === "monat"){ von = iso(new Date(r.getFullYear(), r.getMonth(), 1)); bis = iso(new Date(r.getFullYear(), r.getMonth() + 1, 0)); label = MONATE[r.getMonth()] + " " + r.getFullYear(); }
   $("nLabel").textContent = label;
+  if(datenSetzen && $("fStatus").value === "scan") $("fStatus").value = "";   // Zeitraum gewählt → Scan-Filter aufheben
   if(datenSetzen && m !== "frei"){ $("fVon").value = von; $("fBis").value = bis; }
   try{ localStorage.setItem("portal-nachweise-ansicht", m); }catch(e){}
 }
