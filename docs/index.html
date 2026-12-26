@@ -862,12 +862,12 @@ var belegHerkunft = null;
 var belegTab = "auswertung";
 function belegOeffnen(id){ var akt = document.querySelector('.tab[aria-selected="true"]'); belegTab = akt && akt.getAttribute("data-view") === "lohn" ? "lohn" : "auswertung"; belegHerkunft = "auswertung"; show("nachweise"); openDetail(id); }
 function closeDetail(){ $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
-function openDetail(id, bearbeiten){
+function openDetail(id){
   sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*), serviceauftraege(id,nummer,kunde)").eq("id", id).single().then(function(r){
     if(r.error){ toast(r.error.message, true); return; }
     current = r.data;
     sb.from("nachweis_fassungen").select("id,anlass,inhalt,erstellt_am,erstellt_von").eq("nachweis_id", id).order("erstellt_am", { ascending:false }).then(function(f){
-      current._fassungen = f.error ? [] : (f.data || []); renderDetail(); if(bearbeiten) renderEdit(); window.scrollTo(0, 0);
+      current._fassungen = f.error ? [] : (f.data || []); renderDetail(); if(gleichBearbeiten === id) renderEdit(); gleichBearbeiten = null; window.scrollTo(0, 0);
     });
   });
 }
@@ -982,6 +982,7 @@ function scanZuordnen(n, pid){
   });
 }
 /* ---------- Importieren: Zettel als Foto oder PDF → Entwurf „Vom Scan – prüfen“, Werte trägt das Büro ein ---------- */
+var gleichBearbeiten = null;   // nach dem Import sofort das Formular öffnen
 var ZETTEL_TYP = { pdf:"application/pdf", jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", heic:"image/heic" };
 function zettelTyp(f){ return ZETTEL_TYP[(f.name.split(".").pop() || "").toLowerCase()] || ""; }
 function zettelDialog(){
@@ -1000,7 +1001,7 @@ function zettelDialog(){
     if(fehler){ hin.textContent = fehler; return; }
     laeuft = true; los.disabled = true; hin.textContent = "Wird hochgeladen …";
     zettelAnlegen(files, ma.value, tag.value).then(function(id){
-      laeuft = false; bg.remove(); toast("Zettel importiert – bitte jetzt die Werte eintragen"); openDetail(id, true);
+      laeuft = false; bg.remove(); toast("Zettel importiert – bitte jetzt die Werte eintragen"); gleichBearbeiten = id; openDetail(id);
     }, function(e){ laeuft = false; los.disabled = false; hin.textContent = "Import nicht möglich: " + (e && e.message || e); });
   } });
   bg.appendChild(el("div", { cls:"vd-box", role:"dialog", "aria-label":"Zettel importieren" }, [
