@@ -343,6 +343,16 @@ tr.km-ueber td{ background:#fde2e2 !important; }
 .frage::backdrop{background:rgba(10,25,35,.45)}
 .frage h2{margin:0 0 8px;font-size:1.15rem}
 .frage p{margin:0}
+.mark{width:44px;padding:0!important;text-align:center}
+.mark label{user-select:none;display:flex;align-items:center;justify-content:center;min-height:34px;cursor:pointer}
+.mark input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--brand)}
+tbody tr.markiert td{background:var(--sel)}
+.mark-leiste{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;background:var(--sel);color:var(--sel-ink);border-bottom:1px solid var(--sel-line)}
+.mark-leiste.hidden{display:none}
+.mark-leiste .exp-menu{left:0;right:auto;color:var(--ink)}
+.frage ul{margin:10px 0 0;padding-left:20px;max-height:32vh;overflow:auto}
+.frage select{width:100%;margin-top:12px}
+@media print{ body.nur-markierte tr.click:not(.markiert),body.nur-markierte .stats{display:none!important} }
 .vd-bg{position:fixed;inset:0;background:rgba(10,25,35,.45);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px;overflow:auto}
 .vd-box{background:var(--panel,#fff);color:var(--ink);border-radius:14px;max-width:720px;width:100%;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .vd-box h2{margin:0 0 6px;font-size:1.2rem}.vd-box p{margin:0 0 12px;color:var(--muted);font-size:.9rem}
@@ -425,9 +435,18 @@ tr.km-ueber td{ background:#fde2e2 !important; }
             <label class="f">Bis<input type="date" id="fBis"></label>
           </div>
           <div id="scanFilterHin" class="note hidden" style="margin:10px 16px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span>Es werden <b>alle Scans zum Prüfen</b> angezeigt – unabhängig vom eingestellten Zeitraum.</span><button class="btn" type="button" id="scanFilterAus">Filter aufheben</button></div>
+          <div class="mark-leiste no-print hidden" id="nmLeiste" role="region" aria-label="Markierte Zeilen">
+            <b class="num" id="nmAnz" aria-live="polite"></b>
+            <button class="btn print" data-print="Arbeitsnachweise">Drucken</button>
+            <button class="btn ok" type="button" id="nmFrei">Freigeben</button>
+            <button class="btn" type="button" id="nmAuf">Freigabe aufheben</button>
+            <button class="btn bad" type="button" id="nmWeg">Löschen</button>
+            <button class="btn" type="button" id="nmLeer">Markierung aufheben</button>
+          </div>
           <div class="tw"><table>
-            <thead id="listHead"><tr><th data-sort="datum">Datum</th><th data-sort="monteur">Monteur</th><th data-sort="auftraggeber">Auftraggeber</th><th data-sort="baustelle">Baustelle / Auftrag</th><th class="r" data-sort="regie">Regiestd.</th><th class="r" data-sort="zeit">Arbeitszeit</th><th data-sort="status">Status</th></tr>
+            <thead id="listHead"><tr><th class="mark no-print"><label title="Alle angezeigten Zeilen markieren"><input type="checkbox" id="nmAlle" aria-label="Alle angezeigten Zeilen markieren"></label></th><th data-sort="datum">Datum</th><th data-sort="monteur">Monteur</th><th data-sort="auftraggeber">Auftraggeber</th><th data-sort="baustelle">Baustelle / Auftrag</th><th class="r" data-sort="regie">Regiestd.</th><th class="r" data-sort="zeit">Arbeitszeit</th><th data-sort="status">Status</th></tr>
               <tr class="filterzeile no-print">
+                <th></th>
                 <th><input type="search" id="cfDatum" placeholder="Filter" aria-label="Filter Datum"></th>
                 <th><span id="fMaWrap"><select id="fMa" aria-label="Filter Monteur"><option value="">Alle</option></select></span></th>
                 <th><input type="search" id="cfAuftr" placeholder="Filter" aria-label="Filter Auftraggeber"></th>
@@ -480,9 +499,18 @@ tr.km-ueber td{ background:#fde2e2 !important; }
             <label class="f hidden" id="sVonWrap">Von<input type="date" id="sVon"></label>
             <label class="f hidden" id="sBisWrap">Bis<input type="date" id="sBis"></label>
           </div>
+          <div class="mark-leiste no-print hidden" id="smLeiste" role="region" aria-label="Markierte Zeilen">
+            <b class="num" id="smAnz" aria-live="polite"></b>
+            <button class="btn print" data-print="Serviceaufträge">Drucken</button>
+            <button class="btn" type="button" id="smStatus">Status ändern</button>
+            <button class="btn" type="button" id="smMa">Monteur zuweisen</button>
+            <button class="btn bad" type="button" id="smWeg">Löschen</button>
+            <button class="btn" type="button" id="smLeer">Markierung aufheben</button>
+          </div>
           <div class="tw"><table>
-            <thead id="saHead"><tr><th data-sort="nummer">Nummer</th><th data-sort="termin">Termin</th><th data-sort="kunde">Kunde</th><th data-sort="adresse">Adresse</th><th data-sort="monteur">Monteur</th><th class="r" data-sort="nachweise">Nachweise</th><th data-sort="status">Status</th></tr>
+            <thead id="saHead"><tr><th class="mark no-print"><label title="Alle angezeigten Zeilen markieren"><input type="checkbox" id="smAlle" aria-label="Alle angezeigten Zeilen markieren"></label></th><th data-sort="nummer">Nummer</th><th data-sort="termin">Termin</th><th data-sort="kunde">Kunde</th><th data-sort="adresse">Adresse</th><th data-sort="monteur">Monteur</th><th class="r" data-sort="nachweise">Nachweise</th><th data-sort="status">Status</th></tr>
               <tr class="filterzeile no-print">
+                <th></th>
                 <th><input type="search" id="sfNr" placeholder="Filter" aria-label="Filter Nummer"></th>
                 <th><input type="search" id="sfTermin" placeholder="Filter" aria-label="Filter Termin"></th>
                 <th><input type="search" id="sfKunde" placeholder="Filter" aria-label="Filter Kunde"></th>
@@ -757,7 +785,7 @@ function start(){
       var sel = $("fMa"); sel.length = 1;
       profiles.forEach(function(p){ sel.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
       initFilters();
-      sortKoepfe("listHead", "list", renderList); sortKoepfe("saHead", "sa", renderSaRows); aktivInit();
+      sortKoepfe("listHead", "list", renderList); sortKoepfe("saHead", "sa", renderSaRows); markInit(); aktivInit();
       show(location.hash.replace("#","") || "nachweise", true);
     });
   });
@@ -847,7 +875,7 @@ function loadList(){
   var qScan = sb.from("nachweise").select("id", { count:"exact", head:true }).eq("status", "scan");
   var maId = $("fMa").value, maName = maId ? nameKey(profName(maId)) : "";
   var body = $("listBody");
-  body.replaceChildren(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Lädt …" })]));
+  body.replaceChildren(el("tr", null, [el("td", { colspan:8, cls:"empty", text:"Lädt …" })]));
   Promise.all([q, qScan]).then(function(res){
     var r = res[0], scanGesamt = res[1] && !res[1].error ? (res[1].count || 0) : null;
     if(r.error){ toast("Nachweise konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
@@ -1211,7 +1239,7 @@ function loadService(){
   if(st === "") q = q.neq("status", "hinfaellig"); else if(st !== "alle") q = q.eq("status", st);
   if($("saFMa").value === "__ohne") q = q.is("monteur_id", null); else if($("saFMa").value) q = q.eq("monteur_id", $("saFMa").value);
   var body = $("saBody");
-  body.replaceChildren(el("tr", null, [el("td", { colspan:7, cls:"empty", text:"Lädt …" })]));
+  body.replaceChildren(el("tr", null, [el("td", { colspan:8, cls:"empty", text:"Lädt …" })]));
   Promise.all([q, sb.from("serviceauftraege").select("status")]).then(function(res){
     var r = res[0];
     if(r.error){ toast("Serviceaufträge konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
@@ -1906,6 +1934,119 @@ function fassungenAnzeigen(p, n, fassungen){
   p.appendChild(box); zeigen();
 }
 
+/* ---------- Zeilen markieren und gemeinsam weiterverarbeiten (nm = Arbeitsnachweise, sm = Serviceaufträge) ---------- */
+var MARK = { nm:{ ids:{}, zeilen:[], letzte:null, body:"listBody", laden:function(){ loadList(); } }, sm:{ ids:{}, zeilen:[], letzte:null, body:"saBody", laden:function(){ loadService(); } } };
+function markierte(name){ return MARK[name].zeilen.filter(function(x){ return MARK[name].ids[x.id]; }); }
+function markZelle(name, x, i, text){
+  var m = MARK[name], c = el("input", { type:"checkbox", "aria-label":"Markieren: " + text, "data-id":x.id });
+  c.addEventListener("click", function(e){
+    // Umschalt + Klick: alle Zeilen dazwischen
+    var von = e.shiftKey && m.letzte !== null ? Math.min(m.letzte, i) : i, bis = e.shiftKey && m.letzte !== null ? Math.max(m.letzte, i) : i;
+    m.zeilen.slice(von, bis + 1).forEach(function(z){ if(c.checked) m.ids[z.id] = true; else delete m.ids[z.id]; });
+    m.letzte = i; markZeigen(name);
+  });
+  var stopp = function(e){ e.stopPropagation(); };
+  return el("td", { cls:"mark no-print", onclick:stopp, onkeydown:stopp }, [el("label", null, [c])]);
+}
+function markZeigen(name){
+  var m = MARK[name], da = {}, neuL = m.zeilen.map(function(x){ return x.id; }).join();
+  m.zeilen.forEach(function(x){ if(m.ids[x.id]) da[x.id] = true; }); m.ids = da;   // nur was zu sehen ist, bleibt markiert
+  if(m.liste !== neuL){ m.liste = neuL; m.letzte = null; }
+  var n = Object.keys(da).length, alle = $(name + "Alle");
+  $(m.body).querySelectorAll(".mark input").forEach(function(c){ var an = !!da[c.getAttribute("data-id")]; c.checked = an; c.closest("tr").classList.toggle("markiert", an); });
+  alle.checked = n > 0 && n === m.zeilen.length; alle.indeterminate = n > 0 && n < m.zeilen.length; alle.disabled = !m.zeilen.length;
+  $(name + "Anz").textContent = n === 1 ? "1 Zeile markiert" : n + " Zeilen markiert"; $(name + "Leiste").classList.toggle("hidden", !n);
+  if(name === "nm"){
+    var ms = markierte("nm");
+    $("nmFrei").disabled = !ms.some(function(x){ return x.status === "eingereicht"; }); $("nmAuf").disabled = !ms.some(function(x){ return x.status === "freigegeben"; });
+  }
+}
+/* Abfrage mit Aufzählung; ja() liefert ein Promise mit { anzahl } oder { error } */
+function markFragen(titel, text, zeilen, knopf, art, feldEl, ja){
+  var ok = el("button", { cls:"btn " + art, type:"button", text:knopf }), ab = el("button", { cls:"btn", type:"button", text:"Abbrechen" });
+  var d = el("dialog", { cls:"frage no-print", "aria-labelledby":"frageTitel" }, [
+    el("h2", { id:"frageTitel", text:titel }), text ? el("p", { text:text }) : null, feldEl,
+    el("ul", null, zeilen.slice(0, 100).map(function(z){ return el("li", { text:z }); }).concat(zeilen.length > 100 ? [el("li", { text:"… und " + (zeilen.length - 100) + " weitere" })] : [])),
+    el("div", { cls:"actions" }, [ok, ab])]);
+  var laeuft = false;
+  function zu(){ if(!laeuft){ d.close(); d.remove(); } }
+  ab.addEventListener("click", zu); d.addEventListener("cancel", function(e){ e.preventDefault(); zu(); });
+  ok.addEventListener("click", function(){ laeuft = true; ok.disabled = ab.disabled = true; ok.textContent = "Bitte warten …"; ja().then(function(){ laeuft = false; zu(); }, function(e){ laeuft = false; zu(); toast("Nicht möglich: " + (e && e.message || e), true); }); });
+  document.body.appendChild(d); d.showModal(); ab.focus();
+}
+/* in Paketen, damit auch viele Zeilen gehen; liefert alle zurückgegebenen Datensätze */
+function markPakete(ids, abfrage){
+  var aus = [], kette = Promise.resolve();
+  var teil = function(t){ kette = kette.then(function(){ return abfrage(t); }).then(function(r){ if(r.error) throw r.error; aus = aus.concat(r.data || []); }); };
+  for(var i = 0; i < ids.length; i += 100) teil(ids.slice(i, i + 100));
+  return kette.then(function(){ return aus; });
+}
+function markFertig(name, soll, ist, text){
+  toast(ist + " " + text + (ist < soll ? " – " + (soll - ist) + " nicht möglich (inzwischen geändert oder keine Berechtigung)" : ""), ist < soll);
+}
+/* Nach Abschluss und auch nach einem Fehler neu laden, damit die Liste den wirklichen Stand zeigt */
+function markLauf(name, p){ return p.then(function(x){ MARK[name].laden(); return x; }, function(e){ MARK[name].laden(); throw e; }); }
+function idsVon(ms){ return ms.map(function(x){ return x.id; }); }
+function nwText(n){ return [fmtDate(n.datum), profName(n.erstellt_von), n.auftraggeber || "ohne Auftraggeber"].join(" · "); }
+function saText(a){ return [a.nummer, a.kunde].join(" · "); }
+function anz(n, eins, mehr){ return n + " " + (n === 1 ? eins : mehr); }
+function markSpeicherWeg(bucket, pfade){ for(var i = 0; i < pfade.length; i += 100) sb.storage.from(bucket).remove(pfade.slice(i, i + 100)); }
+function markStatus(von, nach, titel, knopf, art, fertig, rest){
+  var alle = markierte("nm"), ms = alle.filter(function(x){ return x.status === von; }), aus = alle.length - ms.length;
+  var upd = { status:nach }; if(nach !== "freigegeben"){ upd.freigegeben_von = null; upd.freigegeben_am = null; }
+  markFragen(anz(ms.length, "Nachweis ", "Nachweise ") + titel, aus ? anz(aus, "markierte Zeile bleibt", "markierte Zeilen bleiben") + " unverändert (" + rest + ")." : "", ms.map(nwText), knopf, art, null, function(){
+    return markLauf("nm", markPakete(idsVon(ms), function(t){ return sb.from("nachweise").update(upd).in("id", t).eq("status", von).select("id"); }).then(function(d){ markFertig("nm", ms.length, d.length, fertig); }));
+  });
+}
+function markInit(){
+  Object.keys(MARK).forEach(function(name){
+    var m = MARK[name];
+    $(name + "Alle").addEventListener("change", function(){ var an = this.checked; m.ids = {}; if(an) m.zeilen.forEach(function(x){ m.ids[x.id] = true; }); markZeigen(name); });
+    $(name + "Leer").addEventListener("click", function(){ m.ids = {}; markZeigen(name); });
+    $(name + "Weg").classList.toggle("hidden", !can("admin"));
+  });
+  ["nmFrei","nmAuf"].forEach(function(id){ $(id).classList.toggle("hidden", !can("verwaltung")); });
+  $("nmFrei").addEventListener("click", function(){ markStatus("eingereicht", "freigegeben", "freigeben?", "Freigeben", "ok", "freigegeben", "nur offene Nachweise; Scans und Korrekturen bitte einzeln prüfen"); });
+  $("nmAuf").addEventListener("click", function(){ markStatus("freigegeben", "eingereicht", "wieder auf „Offen“ setzen?", "Freigabe aufheben", "primary", "wieder offen", "sind nicht freigegeben"); });
+  $("nmWeg").addEventListener("click", function(){
+    var ms = markierte("nm"), frei = ms.filter(function(x){ return x.status === "freigegeben"; }).length;
+    markFragen(anz(ms.length, "Nachweis", "Nachweise") + " endgültig löschen?", "Stunden, Fotos und PDF werden mitgelöscht. Das lässt sich nicht rückgängig machen." + (frei ? " Achtung: " + frei + " davon bereits freigegeben." : ""), ms.map(nwText), "Endgültig löschen", "bad", null, function(){
+      return markLauf("nm", markPakete(idsVon(ms), function(t){ return sb.from("nachweise").select("id,pdf_pfad,daten,fotos(pfad)").in("id", t); }).then(function(voll){
+        return markPakete(idsVon(ms), function(t){
+          return sb.from("nachweise").delete().in("id", t).select("id").then(function(r){
+            var weg = {}, pf = {}; (r.data || []).forEach(function(x){ weg[x.id] = true; });
+            voll.forEach(function(n){ if(!weg[n.id]) return; (n.fotos || []).forEach(function(f){ pf[f.pfad] = 1; }); if(n.pdf_pfad) pf[n.pdf_pfad] = 1; ((n.daten && n.daten.scan && n.daten.scan.pfade) || []).forEach(function(x){ pf[x] = 1; }); });
+            markSpeicherWeg("nachweise", Object.keys(pf)); return r;
+          });
+        });
+      }).then(function(d){ markFertig("nm", ms.length, d.length, "gelöscht"); }));
+    });
+  });
+  function saAendern(titel, sel, feldName){
+    var ms = markierte("sm");
+    markFragen(titel + " (" + anz(ms.length, "Serviceauftrag", "Serviceaufträge") + ")", "", ms.map(saText), "Speichern", "primary", sel, function(){
+      var upd = {}; upd[feldName] = sel.value || null;
+      return markLauf("sm", markPakete(idsVon(ms), function(t){ return sb.from("serviceauftraege").update(upd).in("id", t).select("id"); }).then(function(d){ markFertig("sm", ms.length, d.length, "geändert"); }));
+    });
+  }
+  $("smStatus").addEventListener("click", function(){ saAendern("Status ändern", el("select", { "aria-label":"Neuer Status" }, Object.keys(SA_STATUS).map(function(k){ return el("option", { value:k, text:SA_STATUS[k] }); })), "status"); });
+  $("smMa").addEventListener("click", function(){ saAendern("Monteur zuweisen", el("select", { "aria-label":"Monteur" }, [el("option", { value:"", text:"– noch niemand –" })].concat(profiles.filter(function(p){ return p.aktiv; }).map(function(p){ return el("option", { value:p.id, text:p.name || p.email }); }))), "monteur_id"); });
+  $("smWeg").addEventListener("click", function(){
+    var ms = markierte("sm");
+    markFragen(anz(ms.length, "Serviceauftrag", "Serviceaufträge") + " endgültig löschen?", "Fotos zum Auftrag werden mitgelöscht, zugeordnete Arbeitsnachweise bleiben erhalten. Das lässt sich nicht rückgängig machen.", ms.map(saText), "Endgültig löschen", "bad", null, function(){
+      return markLauf("sm", markPakete(idsVon(ms), function(t){ return sb.from("serviceauftraege").select("id,serviceauftrag_fotos(pfad)").in("id", t); }).then(function(voll){
+        return markPakete(idsVon(ms), function(t){
+          return sb.from("serviceauftraege").delete().in("id", t).select("id").then(function(r){
+            var weg = {}, pf = []; (r.data || []).forEach(function(x){ weg[x.id] = true; });
+            voll.forEach(function(a){ if(weg[a.id]) (a.serviceauftrag_fotos || []).forEach(function(f){ pf.push(f.pfad); }); });
+            markSpeicherWeg("service", pf); return r;
+          });
+        });
+      }).then(function(d){ markFertig("sm", ms.length, d.length, "gelöscht"); }));
+    });
+  });
+}
+
 /* ---------- Sortieren per Klick auf die Spaltenköpfe ---------- */
 var SORT = { list:{ key:"datum", dir:-1 }, sa:{ key:"termin", dir:1 } };
 try{ var gespeichert = JSON.parse(localStorage.getItem("portal-sortierung") || "null"); if(gespeichert && gespeichert.list && gespeichert.sa) SORT = gespeichert; }catch(e){}
@@ -1955,16 +2096,17 @@ var SA_GET = {
 };
 var listRows = [], saRows = [];
 function renderList(){
-  var body = $("listBody"); body.replaceChildren();
+  var body = $("listBody"); body.replaceChildren(); MARK.nm.zeilen = [];
   var fD = $("cfDatum").value.trim().toLowerCase(), fA = $("cfAuftr").value.trim().toLowerCase(), fB = $("cfBau").value.trim().toLowerCase();
   var zeilen = listRows.filter(function(n){
     return (!fD || fmtDate(n.datum).indexOf(fD) >= 0 || String(n.datum).indexOf(fD) >= 0)
         && (!fA || String(n.auftraggeber || "").toLowerCase().indexOf(fA) >= 0)
         && (!fB || [n.baustelle, n.auftragsnummer].filter(Boolean).join(" ").toLowerCase().indexOf(fB) >= 0);
   });
-  if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:7, cls:"empty", text: listRows.length ? "Keine Nachweise für diese Spaltenfilter." : "Keine Nachweise für diese Auswahl." })])); return; }
-  sortieren(zeilen, LIST_GET, SORT.list).forEach(function(n){
+  if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:8, cls:"empty", text: listRows.length ? "Keine Nachweise für diese Spaltenfilter." : "Keine Nachweise für diese Auswahl." })])); markZeigen("nm"); return; }
+  (MARK.nm.zeilen = sortieren(zeilen, LIST_GET, SORT.list)).forEach(function(n, i){
     body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openDetail(n.id); }, onkeydown:function(e){ if(e.key === "Enter") openDetail(n.id); } }, [
+      markZelle("nm", n, i, fmtDate(n.datum) + " " + (n.auftraggeber || "")),
       el("td", { cls:"num", text: fmtDate(n.datum) }),
       monteurZelle(n),
       el("td", { text: n.auftraggeber || "" }),
@@ -1974,6 +2116,7 @@ function renderList(){
       el("td", null, [npill(n)])
     ]));
   });
+  markZeigen("nm");
 }
 /* Mehrere Personen auf einem Nachweis: Mitarbeiter und Stunden je Person sichtbar machen */
 function personenStunden(rows){
@@ -2001,18 +2144,19 @@ function stundenZelle(rows){
   return td;
 }
 function renderSaRows(){
-  var body = $("saBody"); body.replaceChildren();
+  var body = $("saBody"); body.replaceChildren(); MARK.sm.zeilen = [];
   var f = function(id){ return $(id).value.trim().toLowerCase(); }, fN = f("sfNr"), fT = f("sfTermin"), fK = f("sfKunde"), fA = f("sfAdr");
   var hat = function(v, q){ return !q || String(v || "").toLowerCase().indexOf(q) >= 0; };
   var zeilen = saRows.filter(function(a){ return hat(a.nummer, fN) && hat(fmtTermin(a.termin), fT) && hat(a.kunde, fK) && hat(a.adresse, fA); });
-  if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:7, cls:"empty", text: saRows.length ? "Keine Serviceaufträge für diese Spaltenfilter." : "Keine Serviceaufträge für diese Auswahl." })])); return; }
-  sortieren(zeilen, SA_GET, SORT.sa).forEach(function(a){
+  if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:8, cls:"empty", text: saRows.length ? "Keine Serviceaufträge für diese Spaltenfilter." : "Keine Serviceaufträge für diese Auswahl." })])); markZeigen("sm"); return; }
+  (MARK.sm.zeilen = sortieren(zeilen, SA_GET, SORT.sa)).forEach(function(a, i){
     body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openService(a.id); }, onkeydown:function(e){ if(e.key === "Enter") openService(a.id); } }, [
-      el("td", { cls:"num", text:a.nummer }), el("td", { cls:"num", text:fmtTermin(a.termin) }), el("td", { text:a.kunde }),
+      markZelle("sm", a, i, a.nummer), el("td", { cls:"num", text:a.nummer }), el("td", { cls:"num", text:fmtTermin(a.termin) }), el("td", { text:a.kunde }),
       el("td", { text:a.adresse || "" }), el("td", { text: a.monteur_id ? profName(a.monteur_id) : "–" }),
       el("td", { cls:"r num", text:String((a.nachweise || []).length) }), el("td", null, [saPill(a.status)])
     ]));
   });
+  markZeigen("sm");
 }
 
 /* ---------- Aktivitäten: neu eingereichte und korrigiert zurückgekommene Nachweise ---------- */
@@ -2958,6 +3102,7 @@ $("pwForm").addEventListener("submit", function(ev){
 
 /* ---------- Exportieren: PDF, CSV, Excel, Drucken – aus der sichtbaren Tabelle der Seite ---------- */
 function zellText(td){
+  if(td.classList.contains("mark")) return "";   // Spalte zum Markieren nie exportieren
   var f = td.querySelector("select"); if(f) return f.options[f.selectedIndex] ? f.options[f.selectedIndex].text : "";
   f = td.querySelector("input:not([type=checkbox]):not([type=password]):not([type=file])"); if(f) return f.value;
   f = td.querySelector("input[type=checkbox]"); if(f) return f.checked ? "ja" : "nein";
@@ -2965,14 +3110,14 @@ function zellText(td){
   return c.textContent.replace(/[▲▼]/g, "").replace(/\s+/g, " ").trim();
 }
 function tabelleLesen(btn){
-  var pane = btn.closest("section"), tb = null;
+  var pane = btn.closest("section"), tb = null, nurMark = !!btn.closest(".mark-leiste");
   pane.querySelectorAll("table").forEach(function(t){ if(!tb && t.offsetParent !== null && t.tHead) tb = t; });
   if(!tb) return null;
   var kopfRows = [].filter.call(tb.tHead.rows, function(r){ return !r.classList.contains("filterzeile"); });
   var kopf = [].map.call(kopfRows[kopfRows.length - 1].cells, zellText);
   var nutz = kopf.map(function(h){ return h !== "" && !/^(passwort|aktion)/i.test(h); });
   function zeile(tr){ return [].filter.call(tr.cells, function(c, i){ return nutz[i] !== false; }).map(zellText); }
-  var rows = []; [].forEach.call(tb.tBodies, function(b){ [].forEach.call(b.rows, function(tr){ if(tr.cells.length > 1 && !tr.classList.contains("hidden")) rows.push(zeile(tr)); }); });
+  var rows = []; [].forEach.call(tb.tBodies, function(b){ [].forEach.call(b.rows, function(tr){ if(tr.cells.length > 1 && !tr.classList.contains("hidden") && (!nurMark || tr.classList.contains("markiert"))) rows.push(zeile(tr)); }); });
   var fuss = tb.tFoot ? [].map.call(tb.tFoot.rows, zeile) : [];
   return { kopf: kopf.filter(function(h, i){ return nutz[i]; }), rows: rows, fuss: fuss };
 }
@@ -3061,9 +3206,12 @@ function exportPdf(btn, titel){
     toast("PDF heruntergeladen");
   }, function(){ toast("PDF-Erstellung konnte nicht geladen werden – bitte Internetverbindung prüfen.", true); });
 }
-function exportDrucken(titel){ $("printTitle").textContent = titel + " · gedruckt am " + fmtDate(iso(new Date())); window.print(); }
+function exportDrucken(titel, nurMark){
+  if(nurMark){ document.body.classList.add("nur-markierte"); window.addEventListener("afterprint", function(){ document.body.classList.remove("nur-markierte"); }, { once:true }); }
+  $("printTitle").textContent = titel + " · gedruckt am " + fmtDate(iso(new Date())); window.print();
+}
 function exportMenu(b){
-  var titel = b.getAttribute("data-print");
+  var titel = b.getAttribute("data-print"), nurMark = !!b.closest(".mark-leiste"), vd = titel === "Arbeitsnachweise" && !nurMark;   // VenDoc immer für den ganzen Zeitraum
   var wrap = el("div", { cls:"exp no-print" });
   b.parentNode.insertBefore(wrap, b); wrap.appendChild(b);
   b.textContent = "Exportieren ▾"; b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
@@ -3071,8 +3219,8 @@ function exportMenu(b){
     el("button", { role:"menuitem", "data-exp":"pdf" }, ["PDF", el("small", { text:"Datei herunterladen" })]),
     el("button", { role:"menuitem", "data-exp":"csv" }, ["CSV", el("small", { text:"für ERP / Excel" })]),
     el("button", { role:"menuitem", "data-exp":"xlsx" }, ["Excel", el("small", { text:".xlsx" })]),
-    titel === "Arbeitsnachweise" ? el("hr") : null,
-    titel === "Arbeitsnachweise" ? el("button", { role:"menuitem", "data-exp":"vendoc" }, ["VenDoc Lohnerfassung", el("small", { text:"Excel-Import" })]) : null,
+    vd ? el("hr") : null,
+    vd ? el("button", { role:"menuitem", "data-exp":"vendoc" }, ["VenDoc Lohnerfassung", el("small", { text:"Excel-Import" })]) : null,
     el("hr"),
     el("button", { role:"menuitem", "data-exp":"druck" }, ["Drucken", el("small", { text:"sofort" })])
   ]);
@@ -3088,7 +3236,7 @@ function exportMenu(b){
     var x = e.target.closest("button[data-exp]"); if(!x) return; zu();
     var a = x.getAttribute("data-exp"); titel = b.getAttribute("data-print") || titel;
     if(a === "vendoc"){ vendocDialog(); return; }
-    if(a === "pdf") exportPdf(b, titel); else if(a === "csv") exportCsv(b, titel); else if(a === "xlsx") exportXlsx(b, titel); else exportDrucken(titel);
+    if(a === "pdf") exportPdf(b, titel); else if(a === "csv") exportCsv(b, titel); else if(a === "xlsx") exportXlsx(b, titel); else exportDrucken(titel, nurMark);
   });
   menu.addEventListener("keydown", function(e){ if(e.key === "Escape"){ zu(); b.focus(); } });
   document.addEventListener("click", function(e){ if(!wrap.contains(e.target)) zu(); });
