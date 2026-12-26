@@ -132,9 +132,7 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
 .pill.in_bearbeitung{background:var(--brand-soft);color:var(--brand)}
 .pill.hinfaellig{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
 .pill.fertig_rechnung{background:var(--ok-soft);color:var(--ok)}
-.erp-row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
-.erp-row .sp{flex:1}
-.erp-ordner{font-size:.85rem;color:var(--muted)}
+.erp-ordner{font-size:.85rem;color:var(--muted);padding:4px 12px 8px;max-width:300px}
 .stat.click{cursor:pointer;transition:border-color .15s,background .15s}
 .stat.click:hover{border-color:var(--brand)}
 .stat.click[aria-pressed="true"]{background:var(--sel);border-color:var(--sel-line);box-shadow:0 0 0 1px var(--sel-line)}
@@ -206,6 +204,8 @@ tr.ausgewaehlt td{background:var(--sel)}
 .exp-menu button{all:unset;cursor:pointer;padding:9px 12px;border-radius:6px;font-weight:600;font-size:.9rem;display:flex;justify-content:space-between;gap:14px}
 .exp-menu button small{color:var(--muted);font-weight:500}
 .exp-menu button:hover,.exp-menu button:focus-visible{background:var(--brand-soft)}
+#saImpMenu{min-width:min(340px,86vw)}
+@media (max-width:560px){ #listWrap>.head h1,#saListWrap>.head h1{width:100%} }
 .exp-menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 .beleg-link{all:unset;cursor:pointer;color:var(--brand);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:2px 4px;border-radius:4px}
 .beleg-link:hover,.beleg-link:focus-visible{background:var(--sel);color:var(--sel-ink);text-decoration:none}
@@ -363,7 +363,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
       <div class="brand"><img src="klingler-logo.jpg" alt=""><b>Arbeitsnachweis</b></div>
       <div class="who"><button class="tab konto-tab" role="tab" data-view="konto" title="Mein Konto – Passwort ändern">👤 <span id="meName"></span></button><span class="rolle" id="meRolle"></span><button class="linkbtn" id="themeBtn" title="Hell / Dunkel umschalten"></button><button class="linkbtn" id="logoutBtn">Abmelden</button></div>
       <nav class="tabs" role="tablist">
-        <button class="tab" role="tab" data-view="nachweise">Nachweise</button>
+        <button class="tab" role="tab" data-view="nachweise">Arbeitsnachweise</button>
         <button class="tab" role="tab" data-view="service" data-min="verwaltung">Serviceaufträge</button>
         <div class="tab-gruppe" id="tabAusw">
           <button class="tab-gruppe-btn" type="button" aria-haspopup="menu" aria-expanded="false" id="tabAuswBtn">Auswertungen <span aria-hidden="true">▾</span><small id="tabAuswAkt"></small></button>
@@ -387,7 +387,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
     <section data-pane="nachweise">
       <div id="listWrap">
         <div class="head"><h1>Arbeitsnachweise</h1><span class="sp"></span>
-          <button class="btn" id="reloadBtn">Aktualisieren</button>
+          <button class="btn primary no-print hidden" type="button" id="nwImpBtn">Importieren</button>
           <button class="btn print" data-print="Arbeitsnachweise">Drucken</button>
         </div>
         <div class="panel pad no-print hidden aktiv-panel" id="aktivPanel" role="region" aria-label="Aktivitäten">
@@ -437,21 +437,21 @@ tr.km-ueber td{ background:#fde2e2 !important; }
     <section data-pane="service" class="hidden">
       <div id="saListWrap">
         <div class="head"><h1>Serviceaufträge</h1><span class="sp"></span>
-          <button class="btn" type="button" id="saReload">Aktualisieren</button>
-          <button class="btn primary" id="saNewBtn">Neuer Serviceauftrag</button>
-          <button class="btn print" data-print="Serviceaufträge">Drucken</button>
-        </div>
-        <div class="panel pad no-print erp-box" style="margin-bottom:14px">
-          <div class="erp-row">
-            <div><b>ERP-Import</b><div class="erp-ordner" id="erpOrdner"></div></div>
-            <span class="sp"></span>
-            <button class="btn" id="erpConnectBtn">ERP-Ordner verbinden</button>
-            <button class="btn primary hidden" id="erpRunBtn">Jetzt importieren</button>
-            <button class="btn" id="erpFileBtn">Excel-Datei importieren</button>
+          <div class="exp no-print" id="saImp">
+            <button class="btn primary" type="button" id="saImpBtn" aria-haspopup="menu" aria-expanded="false">Importieren ▾</button>
+            <div class="exp-menu hidden" role="menu" id="saImpMenu">
+              <button type="button" role="menuitem" class="hidden" id="erpRunBtn">Jetzt importieren<small>aus dem ERP-Ordner</small></button>
+              <button type="button" role="menuitem" id="erpFileBtn">Excel-Datei importieren<small>.xls, .xlsx, .csv</small></button>
+              <button type="button" role="menuitem" id="erpConnectBtn">ERP-Ordner verbinden</button>
+              <div class="erp-ordner" id="erpOrdner"></div>
+              <hr>
+              <button type="button" role="menuitem" id="saNewBtn">Neuer Serviceauftrag<small>von Hand anlegen</small></button>
+            </div>
             <input type="file" id="erpFile" accept=".xls,.xlsx,.csv" multiple class="hidden">
           </div>
-          <div id="erpInfo" class="msg ok hidden" style="margin-top:10px"></div>
+          <button class="btn print" data-print="Serviceaufträge">Drucken</button>
         </div>
+        <div id="erpInfo" class="msg ok no-print hidden" role="status" style="margin-bottom:14px"></div>
         <div class="stats" id="saStats"></div>
         <div class="panel">
           <div class="filters a-filters n-ansicht">
@@ -793,11 +793,11 @@ function initFilters(){
   $("fVon").value = iso(new Date(now.getFullYear(), now.getMonth()-1, 1));
   $("fBis").value = iso(now);
   ["fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
+  $("nwImpBtn").classList.toggle("hidden", !can("verwaltung")); $("nwImpBtn").addEventListener("click", zettelDialog);
   $("scanFilterAus").addEventListener("click", function(){ $("fStatus").value = ""; loadList(); });
   ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ if($("fStatus").value === "scan") $("fStatus").value = ""; nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
   nAnsichtInit();
   ["cfDatum","cfAuftr","cfBau"].forEach(function(id){ $(id).addEventListener("input", renderList); });
-  $("reloadBtn").addEventListener("click", loadList);
   stundenInit();
 }
 var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,korrigiert_am,regiestunden(stunden,mitarbeiter_name),zeiten(stunden,mitarbeiter_name),werkstattstunden(stunden,mitarbeiter_name)";
@@ -857,13 +857,77 @@ function loadList(){
 var belegHerkunft = null;
 var belegTab = "auswertung";
 function belegOeffnen(id){ var akt = document.querySelector('.tab[aria-selected="true"]'); belegTab = akt && akt.getAttribute("data-view") === "lohn" ? "lohn" : "auswertung"; belegHerkunft = "auswertung"; show("nachweise"); openDetail(id); }
+function zurueckVomNachweis(){
+  if(belegHerkunft === "auswertung"){ belegHerkunft = null; closeDetail(); show(belegTab); }
+  else { closeDetail(); loadList(); }
+}
 function closeDetail(){ $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
-function openDetail(id){
+/* ---------- Importieren: Zettel als Foto oder PDF → Entwurf „Vom Scan – prüfen“, Werte trägt das Büro ein ---------- */
+var ZETTEL_TYP = { pdf:"application/pdf", jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", heic:"image/heic" };
+function zettelTyp(f){ return ZETTEL_TYP[(f.name.split(".").pop() || "").toLowerCase()] || ""; }
+function zettelDialog(){
+  var dat = el("input", { type:"file", accept:".pdf,.jpg,.jpeg,.png,.webp,.heic", multiple:"multiple" });
+  var ma = el("select", null, [el("option", { value:"", text:"– Mitarbeiter wählen –" })]);
+  profiles.filter(function(p){ return !istGeloescht(p) && p.aktiv !== false; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name), "de"); })
+    .forEach(function(p){ ma.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
+  var tag = el("input", { type:"date", max:iso(new Date()) }), hin = el("div", { cls:"vd-hin", role:"status" }), laeuft = false;
+  var bg = el("div", { cls:"vd-bg" });
+  function zu(){ if(!laeuft) bg.remove(); }
+  var los = el("button", { cls:"btn primary", type:"button", text:"Importieren", onclick:function(){
+    var files = Array.prototype.slice.call(dat.files), pdfs = files.filter(function(f){ return zettelTyp(f) === "application/pdf"; });
+    var fehler = !files.length ? "Bitte zuerst eine Datei wählen." : files.some(function(f){ return !zettelTyp(f); }) ? "Nur PDF, JPG, PNG, WEBP oder HEIC möglich."
+      : pdfs.length > 1 ? "Bitte nur ein PDF je Arbeitsnachweis wählen." : files.some(function(f){ return f.size > 15728640; }) ? "Eine Datei ist größer als 15 MB."
+      : !ma.value ? "Bitte den Mitarbeiter wählen." : !tag.value ? "Bitte das Datum vom Zettel eintragen." : "";
+    if(fehler){ hin.textContent = fehler; return; }
+    laeuft = true; los.disabled = true; hin.textContent = "Wird hochgeladen …";
+    zettelAnlegen(files, ma.value, tag.value).then(function(id){
+      laeuft = false; bg.remove(); toast("Zettel importiert – bitte jetzt die Werte eintragen"); openDetail(id, true);
+    }, function(e){ laeuft = false; los.disabled = false; hin.textContent = "Import nicht möglich: " + (e && e.message || e); });
+  } });
+  bg.appendChild(el("div", { cls:"vd-box", role:"dialog", "aria-label":"Zettel importieren" }, [
+    el("h2", { text:"Arbeitsnachweis importieren" }),
+    el("p", { text:"Zettel als PDF oder als Foto wählen (mehrere Fotos = ein Nachweis). Danach öffnet sich der Nachweis zum Eintragen der Werte. Er zählt erst nach „Speichern und übernehmen“ in den Auswertungen." }),
+    el("div", { cls:"sa-form" }, [feld("Foto oder PDF *", dat, true), feld("Mitarbeiter *", ma), feld("Datum *", tag)]),
+    hin, el("div", { cls:"actions" }, [los, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:zu })])
+  ]));
+  document.body.appendChild(bg);
+  bg.addEventListener("click", function(ev){ if(ev.target === bg) zu(); });
+  bg.addEventListener("keydown", function(ev){ if(ev.key === "Escape") zu(); });
+  dat.focus();
+}
+function zettelAnlegen(files, maId, datum){
+  var cid = "import-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), pfade = [], id = null, kette = Promise.resolve();
+  function pruefen(r){ if(r.error) throw r.error; return r; }
+  files.forEach(function(f, i){
+    kette = kette.then(function(){
+      var pf = maId + "/" + cid + "/zettel_" + i + "_" + f.name.replace(/[^\w.\-]+/g, "_");
+      return sb.storage.from("nachweise").upload(pf, f, { contentType:zettelTyp(f) }).then(pruefen).then(function(){ pfade.push(pf); });
+    });
+  });
+  return kette.then(function(){
+    var pdf = pfade.filter(function(x, i){ return zettelTyp(files[i]) === "application/pdf"; })[0] || null;
+    // Anlegen geht nur auf den eigenen Namen, der Mitarbeiter wird zum Schluss gesetzt. Aufbau von „daten“ wie bei scan_anlegen (App-Formular).
+    return sb.from("nachweise").insert({ client_id:cid, erstellt_von:me.id, datum:datum, status:"scan", pdf_pfad:pdf, bemerkung_verwaltung:"Zettel vom Büro importiert – bitte prüfen",
+      daten:{ header:{ auftraggeber:"", datum:datum, adresse:"", auftragsnr:"", geschoss:"", raum:"", leistung:"", beschreibung:"", sigName:"" },
+        zeit:[], regie:[], ws:[], cal:{}, zulage:false, sig:null, abwNeu:{},
+        scan:{ quelle:"import", datei:files.map(function(f){ return f.name; }).join(", "), pfade:pfade, gelesen_am:new Date().toISOString(), zuordnung:false, unsicher:[] } } }).select("id").single();
+  }).then(pruefen).then(function(r){
+    id = r.data.id;
+    var fotos = pfade.filter(function(x, i){ return zettelTyp(files[i]) !== "application/pdf"; }).map(function(x){ return { nachweis_id:id, pfad:x }; });
+    return fotos.length ? sb.from("fotos").insert(fotos).then(pruefen) : null;
+  }).then(function(){
+    return maId === me.id ? null : sb.from("nachweise").update({ erstellt_von:maId }).eq("id", id).then(pruefen);
+  }).then(function(){ return id; }, function(e){
+    // Nichts Halbfertiges zurücklassen
+    return Promise.resolve(id ? sb.from("nachweise").delete().eq("id", id) : null).then(function(){ return pfade.length ? sb.storage.from("nachweise").remove(pfade) : null; }).then(function(){ throw e; }, function(){ throw e; });
+  });
+}
+function openDetail(id, bearbeiten){
   sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*), serviceauftraege(id,nummer,kunde)").eq("id", id).single().then(function(r){
     if(r.error){ toast(r.error.message, true); return; }
     current = r.data;
     sb.from("nachweis_fassungen").select("id,anlass,inhalt,erstellt_am,erstellt_von").eq("nachweis_id", id).order("erstellt_am", { ascending:false }).then(function(f){
-      current._fassungen = f.error ? [] : (f.data || []); renderDetail(); window.scrollTo(0, 0);
+      current._fassungen = f.error ? [] : (f.data || []); renderDetail(); if(bearbeiten) renderEdit(); window.scrollTo(0, 0);
     });
   });
 }
@@ -880,8 +944,8 @@ function renderDetail(){
   $("listWrap").classList.add("hidden"); w.classList.remove("hidden"); w.replaceChildren();
   var head = el("div", { cls:"head" }, [
     belegHerkunft === "auswertung"
-      ? el("button", { cls:"btn no-print", text: belegTab === "lohn" ? "← Zurück zur Lohnvorbereitungsliste" : "← Zurück zur Stundenauswertung", onclick:function(){ belegHerkunft = null; closeDetail(); show(belegTab); } })
-      : el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeDetail(); loadList(); } }),
+      ? el("button", { cls:"btn no-print", text: belegTab === "lohn" ? "← Zurück zur Lohnvorbereitungsliste" : "← Zurück zur Stundenauswertung", onclick:zurueckVomNachweis })
+      : el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:zurueckVomNachweis }),
     el("h1", { text:"Arbeitsnachweis vom " + fmtDate(n.datum) }), npill(n), el("span", { cls:"sp" }),
     can("verwaltung") ? el("button", { cls:"btn primary no-print", text: n.status === "scan" ? "Werte korrigieren" : "Bearbeiten", onclick:function(){ renderEdit(); } }) : null,
     n.pdf_pfad ? el("button", { cls:"btn", text: n.bearbeitet_am ? "PDF (Stand beim Einreichen)" : "PDF öffnen", onclick:function(){ openFile(n.pdf_pfad); } }) : null,
@@ -936,10 +1000,12 @@ function renderDetail(){
 }
 /* Vom Scan gelesen: Link zum Original, unsichere Stellen, Mitarbeiter zuordnen */
 function scanHinweis(n, imEdit){
-  var s = n.daten.scan || {}, box = el("div", { cls:"note scan" });
-  box.appendChild(el("b", { text: n.status === "scan" ? "Vom Scan gelesen – bitte mit dem Original vergleichen. " : "Ursprünglich vom Scan gelesen. " }));
-  box.appendChild(document.createTextNode("Gelesen am " + (s.gelesen_am ? new Date(s.gelesen_am).toLocaleString("de-AT") : "–") + (s.mitarbeiter_gelesen ? " · Name auf dem Zettel: „" + s.mitarbeiter_gelesen + "“" : "") + (s.teil > 1 ? " · Teil " + s.teil : "") + " "));
+  var s = n.daten.scan || {}, box = el("div", { cls:"note scan" }), imp = s.quelle === "import";
+  if(imp) box.append(el("b", { text:"Zettel im Büro importiert. " }), "Importiert am " + new Date(s.gelesen_am).toLocaleString("de-AT") + " ");
+  else box.appendChild(el("b", { text: n.status === "scan" ? "Vom Scan gelesen – bitte mit dem Original vergleichen. " : "Ursprünglich vom Scan gelesen. " }));
+  if(!imp) box.appendChild(document.createTextNode("Gelesen am " + (s.gelesen_am ? new Date(s.gelesen_am).toLocaleString("de-AT") : "–") + (s.mitarbeiter_gelesen ? " · Name auf dem Zettel: „" + s.mitarbeiter_gelesen + "“" : "") + (s.teil > 1 ? " · Teil " + s.teil : "") + " "));
   if(s.url) box.appendChild(el("a", { href:s.url, target:"_blank", rel:"noopener", text:"Original-Scan öffnen" + (s.datei ? " (" + s.datei + ")" : "") }));
+  (s.pfade || []).forEach(function(pf, i){ box.append(el("button", { cls:"btn no-print", type:"button", text:"Original öffnen" + (s.pfade.length > 1 ? " (" + (i + 1) + ")" : ""), onclick:function(){ openFile(pf); } }), " "); });
   if(s.unsicher && s.unsicher.length) box.appendChild(el("div", null, [el("b", { text:"Nicht sicher gelesen:" }), el("ul", null, s.unsicher.map(function(t){ return el("li", { text:String(t) }); }))]));
   if(s.hinweis) box.appendChild(el("div", { text:"Hinweis: " + s.hinweis }));
   if(s.buero_geaendert_am) box.appendChild(el("div", { text:"Werte im Büro korrigiert am " + new Date(s.buero_geaendert_am).toLocaleString("de-AT") + (s.buero_geaendert_von ? " von " + s.buero_geaendert_von : "") }));
@@ -997,6 +1063,7 @@ function setStatus(status, bemerkung){
 function deleteCurrent(){
   var n = current, pfade = (n.fotos || []).map(function(f){ return f.pfad; });
   if(n.pdf_pfad) pfade.push(n.pdf_pfad);
+  ((n.daten && n.daten.scan && n.daten.scan.pfade) || []).forEach(function(x){ if(pfade.indexOf(x) < 0) pfade.push(x); });
   sb.from("nachweise").delete().eq("id", n.id).then(function(r){
     if(r.error){ toast("Löschen nicht möglich: " + r.error.message, true); return; }
     if(pfade.length) sb.storage.from("nachweise").remove(pfade);
@@ -1026,7 +1093,20 @@ function initService(){
   sAnsichtInit();
   ["sfNr","sfTermin","sfKunde","sfAdr"].forEach(function(id){ $(id).addEventListener("input", renderSaRows); });
   $("saNewBtn").addEventListener("click", function(){ openService(null); });
-  erpInit();
+  erpInit(); importMenuInit();
+}
+function importMenuInit(){
+  var wrap = $("saImp"), b = $("saImpBtn"), menu = $("saImpMenu");
+  function zu(){ menu.classList.add("hidden"); b.setAttribute("aria-expanded", "false"); }
+  b.addEventListener("click", function(e){
+    e.stopPropagation(); var auf = menu.classList.contains("hidden");
+    document.querySelectorAll(".exp-menu").forEach(function(m){ m.classList.add("hidden"); });
+    menu.classList.toggle("hidden", !auf); b.setAttribute("aria-expanded", auf ? "true" : "false");
+    if(auf) menu.querySelector("button:not(.hidden)").focus();
+  });
+  menu.addEventListener("click", function(e){ if(e.target.closest("button")) zu(); });
+  menu.addEventListener("keydown", function(e){ if(e.key === "Escape"){ zu(); b.focus(); } });
+  document.addEventListener("click", function(e){ if(!wrap.contains(e.target)) zu(); });
 }
 function closeService(){ $("saDetailWrap").classList.add("hidden"); $("saListWrap").classList.remove("hidden"); sa = null; }
 function loadService(){
@@ -1106,7 +1186,9 @@ function renderService(){
     q.then(function(r){
       save.disabled = false;
       if(r.error){ toast("Speichern nicht möglich: " + r.error.message, true); return; }
-      toast(neu ? "Serviceauftrag " + r.data.nummer + " angelegt" : "Gespeichert"); openService(r.data.id);
+      toast(neu ? "Serviceauftrag " + r.data.nummer + " angelegt" : "Serviceauftrag " + r.data.nummer + " gespeichert");
+      if(sa !== a) return;   // inzwischen woanders hingewechselt
+      if(neu) openService(r.data.id); else { closeService(); loadService(); }
     });
   } });
   var acts = el("div", { cls:"actions" }, [save]);
@@ -1257,7 +1339,7 @@ function erpIdb(){
 }
 function erpKvGet(k){ return erpIdb().then(function(db){ return new Promise(function(res){ var q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ res(null); }; }); }).catch(function(){ return null; }); }
 function erpKvSet(k, v){ return erpIdb().then(function(db){ return new Promise(function(res){ var t = db.transaction("kv", "readwrite"); if(v === null) t.objectStore("kv").delete(k); else t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = res; }); }).catch(function(){}); }
-function erpInfo(text, art){ var e = $("erpInfo"); e.textContent = text; e.className = "msg " + (art || "ok"); e.classList.toggle("hidden", !text); }
+function erpInfo(text, art){ var e = $("erpInfo"); e.textContent = text; e.className = "msg no-print " + (art || "ok"); e.classList.toggle("hidden", !text); }
 function erpButtons(){
   var ok = !!window.showDirectoryPicker;
   $("erpConnectBtn").classList.toggle("hidden", !ok || !can("admin"));   // Ordner verbinden/wechseln nur Administrator
@@ -1272,7 +1354,10 @@ function erpInit(){
       erpDir = h; erpKvSet("erpDir", h); erpButtons(); erpImport(false);
     }, function(){});
   });
-  $("erpRunBtn").addEventListener("click", function(){ erpBerechtigung(true).then(function(ok){ if(ok) erpImport(false); }); });
+  $("erpRunBtn").addEventListener("click", function(){ erpBerechtigung(true).then(function(ok){
+    if(ok){ erpButtons(); erpImport(false); }
+    else erpInfo("Ohne Erlaubnis für den ERP-Ordner geht der Import nicht. Bitte nochmal „Importieren“ → „Jetzt importieren“ klicken und „Zulassen“ wählen.", "err");
+  }); });
   var fi = $("erpFile");
   $("erpFileBtn").addEventListener("click", function(){ fi.click(); });
   fi.addEventListener("change", function(){
@@ -1286,7 +1371,7 @@ function erpInit(){
     erpDir = h; erpButtons();
     erpBerechtigung(false).then(function(ok){
       if(ok) erpImport(true);
-      else erpInfo("Der Browser braucht die Erlaubnis für den Ordner „" + h.name + "“. Bitte auf „Jetzt importieren“ klicken und „Zulassen“ wählen.", "err");
+      else $("erpOrdner").textContent = "ERP-Ordner: " + h.name + " – der Browser braucht noch die Erlaubnis: „Jetzt importieren“ klicken und „Zulassen“ wählen.";
     });
     erpTimer = setInterval(function(){
       if(document.hidden || $("saListWrap").classList.contains("hidden")) return;
@@ -1489,7 +1574,8 @@ function renderEdit(){
   var p = el("div", { cls:"panel pad" }); w.appendChild(p);
   if(istScan && n.daten && n.daten.scan) p.appendChild(scanHinweis(n, true));
   p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" },
-    [istScan ? "Werte mit dem Original-Scan vergleichen und falsch gelesene Felder hier ändern. Mit „Speichern“ bleibt der Zettel zum Prüfen offen (der Mitarbeiter sieht die korrigierten Werte in der App), mit „Speichern und übernehmen“ zählt er sofort in den Auswertungen."
+    [istScan && n.daten && n.daten.scan && n.daten.scan.quelle === "import" ? "Werte vom Zettel hier eintragen. Mit „Speichern“ bleibt der Zettel zum Prüfen offen, mit „Speichern und übernehmen“ zählt er sofort in den Auswertungen."
+     : istScan ? "Werte mit dem Original-Scan vergleichen und falsch gelesene Felder hier ändern. Mit „Speichern“ bleibt der Zettel zum Prüfen offen (der Mitarbeiter sieht die korrigierten Werte in der App), mit „Speichern und übernehmen“ zählt er sofort in den Auswertungen."
      : "Änderungen werden mit Datum und Ihrem Namen protokolliert. Das ursprüngliche PDF bleibt als Stand beim Einreichen erhalten."]));
   var f = {
     datum: el("input", { type:"date", value:n.datum || "" }),
@@ -1566,9 +1652,9 @@ function renderEdit(){
       if(loeschen.length) sb.storage.from("nachweise").remove(loeschen.map(function(x){ return x.pfad; }));
       if(ueb) return sb.from("nachweise").update({ status:"eingereicht", bemerkung_verwaltung:null }).eq("id", n.id).then(function(r2){
         if(r2.error){ toast("Gespeichert, aber Übernehmen nicht möglich: " + r2.error.message, true); openDetail(n.id); return; }
-        toast("Korrigiert und übernommen – zählt jetzt in den Auswertungen"); openDetail(n.id);
+        toast("Korrigiert und übernommen – zählt jetzt in den Auswertungen"); if(current === n) zurueckVomNachweis();
       });
-      toast(istScan ? "Gespeichert – Zettel bleibt zum Prüfen offen" : "Nachweis gespeichert"); openDetail(n.id);
+      toast(istScan ? "Gespeichert – Zettel bleibt zum Prüfen offen" : "Nachweis gespeichert"); if(current === n) zurueckVomNachweis();
     }, function(e){ save.disabled = false; if(saveUeb) saveUeb.disabled = false; toast("Foto-Upload fehlgeschlagen: " + (e && e.message || e), true); });
   });
   p.appendChild(el("div", { cls:"actions" }, [saveUeb, save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ renderDetail(); } })]));
@@ -2570,7 +2656,6 @@ function jSpeichern(feld, wert){
   $("jPrev").addEventListener("click", function(){ jStand.jahr--; jLaden(); });
   $("jNext").addEventListener("click", function(){ jStand.jahr++; jLaden(); });
   $("jHeute").addEventListener("click", function(){ jStand.jahr = new Date().getFullYear(); jLaden(); });
-  $("saReload").addEventListener("click", function(){ closeService(); loadService(); });
   $("jReload").addEventListener("click", jLaden); $("jNur").addEventListener("change", jLaden);
   $("jAbgr").value = jGanzeWochen() ? "iso" : "kal";
   $("jAbgr").addEventListener("change", function(){ try{ localStorage.setItem("jahr-ganze-wochen", $("jAbgr").value === "iso" ? "1" : "0"); }catch(e){} jLaden(); });
