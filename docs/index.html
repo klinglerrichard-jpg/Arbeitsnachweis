@@ -356,6 +356,10 @@ tbody tr.markiert td{background:var(--sel)}
 .mark-leiste.hidden{display:none}
 .mark-leiste .exp-menu{left:0;right:auto;color:var(--ink)}
 .frage ul{margin:10px 0 0;padding-left:20px;max-height:32vh;overflow:auto}
+#nwImpMenu{min-width:min(330px,calc(100vw - 32px))}
+.bst-dlg{width:min(860px,calc(100vw - 24px))}
+.bst-dlg input{width:100%;margin-top:10px}
+.bst-tab{max-height:50vh;overflow:auto;margin-top:10px}
 .frage select{width:100%;margin-top:12px}
 @media print{ body.nur-markierte tr.click:not(.markiert),body.nur-markierte .stats{display:none!important} }
 .vd-bg{position:fixed;inset:0;background:rgba(10,25,35,.45);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px;overflow:auto}
@@ -412,13 +416,26 @@ tbody tr.markiert td{background:var(--sel)}
       <div id="listWrap">
         <div class="head liste"><h1>Arbeitsnachweise</h1><span class="sp"></span>
           <button class="btn primary no-print hidden" type="button" id="nwNeuBtn">Neuer Nachweis</button>
-          <button class="btn primary no-print hidden" type="button" id="nwImpBtn">Importieren</button>
+          <div class="exp no-print hidden" id="nwImp">
+            <button class="btn primary" type="button" id="nwImpBtn" aria-haspopup="menu" aria-expanded="false">Importieren ▾</button>
+            <div class="exp-menu hidden" role="menu" id="nwImpMenu">
+              <button type="button" role="menuitem" id="nwZettelBtn">Zettel importieren<small>Foto oder PDF</small></button>
+              <hr>
+              <button type="button" role="menuitem" id="bstListeBtn">Baustellenliste ansehen</button>
+              <button type="button" role="menuitem" class="hidden" id="bstRunBtn">Baustellen jetzt importieren<small>aus dem ERP-Ordner</small></button>
+              <button type="button" role="menuitem" id="bstFileBtn">Baustellen-Datei importieren<small>.csv, .xls, .xlsx</small></button>
+              <button type="button" role="menuitem" id="bstConnectBtn">Baustellen-Ordner verbinden</button>
+              <div class="erp-ordner" id="bstOrdner"></div>
+            </div>
+            <input type="file" id="bstFile" accept=".xls,.xlsx,.csv" multiple class="hidden">
+          </div>
           <button class="btn print" data-print="Arbeitsnachweise">Drucken</button>
         </div>
         <div class="panel pad no-print hidden aktiv-panel" id="aktivPanel" role="region" aria-label="Aktivitäten">
           <div class="aktiv-kopf"><h3>Aktivitäten der letzten 30 Tage</h3><span class="sp"></span><button class="btn" id="aktivClose">Schließen</button></div>
           <div id="aktivList" class="aktiv-list"></div>
         </div>
+        <div id="bstInfo" class="msg ok no-print hidden" role="status" style="margin-bottom:14px"></div>
         <div class="stats" id="listStats"></div>
         <div class="panel">
           <div class="filters a-filters n-ansicht">
@@ -858,7 +875,7 @@ function initFilters(){
   $("fVon").value = iso(new Date(now.getFullYear(), now.getMonth()-1, 1));
   $("fBis").value = iso(now);
   ["fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
-  $("nwImpBtn").classList.toggle("hidden", !can("verwaltung")); $("nwImpBtn").addEventListener("click", zettelDialog);
+  $("nwImp").classList.toggle("hidden", !can("verwaltung")); $("nwZettelBtn").addEventListener("click", zettelDialog); importMenuInit("nwImp"); if(can("verwaltung")) bstInit();
   $("nwNeuBtn").classList.toggle("hidden", !can("verwaltung")); $("nwNeuBtn").addEventListener("click", neuerNachweis);
   $("scanFilterAus").addEventListener("click", function(){ $("fStatus").value = ""; loadList(); });
   ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ if($("fStatus").value === "scan") $("fStatus").value = ""; nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
@@ -1222,10 +1239,10 @@ function initService(){
   sAnsichtInit();
   ["sfNr","sfTermin","sfKunde","sfAdr"].forEach(function(id){ $(id).addEventListener("input", renderSaRows); });
   $("saNewBtn").addEventListener("click", function(){ openService(null); });
-  erpInit(); importMenuInit();
+  erpInit(); importMenuInit("saImp");
 }
-function importMenuInit(){
-  var wrap = $("saImp"), b = $("saImpBtn"), menu = $("saImpMenu");
+function importMenuInit(id){
+  var wrap = $(id), b = $(id + "Btn"), menu = $(id + "Menu");
   function zu(){ menu.classList.add("hidden"); b.setAttribute("aria-expanded", "false"); }
   b.addEventListener("click", function(e){
     e.stopPropagation(); var auf = menu.classList.contains("hidden");
@@ -1471,6 +1488,149 @@ function renderBericht(){
   window.scrollTo(0, 0);
 }
 
+/* ---------- Baustellenliste aus dem ERP: eigener Ordner, beim Öffnen und danach stündlich ---------- */
+var bstDir = null, bstLaeuft = false, bstZuletzt = 0, bstListe = null, BST_TAKT = 3600000;
+function bstInfo(text, art){ var e = $("bstInfo"); e.textContent = text; e.className = "msg no-print " + (art || "ok"); e.classList.toggle("hidden", !text); }
+function bstButtons(hinweis){
+  var ok = !!window.showDirectoryPicker;
+  $("bstConnectBtn").classList.toggle("hidden", !ok || !can("admin"));
+  $("bstRunBtn").classList.toggle("hidden", !ok || !bstDir);
+  $("bstConnectBtn").textContent = bstDir ? "Anderen Baustellen-Ordner wählen" : "Baustellen-Ordner verbinden";
+  $("bstOrdner").textContent = bstDir ? "Baustellen-Ordner: " + bstDir.name + (hinweis || (bstZuletzt ? " · zuletzt geprüft " + new Date(bstZuletzt).toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }) + ", danach jede Stunde" : ""))
+    : ok ? (can("admin") ? "Kein Baustellen-Ordner verbunden" : "Kein Baustellen-Ordner verbunden – das richtet ein Administrator an diesem PC ein") : "Ordner-Import geht nur in Chrome oder Edge am PC – Dateien hier einzeln importieren.";
+}
+function bstInit(){
+  $("bstListeBtn").addEventListener("click", bstDialog);
+  $("bstConnectBtn").addEventListener("click", function(){
+    if(!can("admin")){ toast("Den Baustellen-Ordner kann nur ein Administrator wählen.", true); return; }
+    window.showDirectoryPicker({ id:"erp-baustellen", mode:"readwrite" }).then(function(h){ bstDir = h; erpKvSet("bstDir", h); bstButtons(); bstImport(false); }, function(){});
+  });
+  $("bstRunBtn").addEventListener("click", function(){ erpBerechtigung(true, bstDir).then(function(ok){
+    if(ok) bstImport(false); else bstInfo("Ohne Erlaubnis für den Ordner geht der Import nicht. Bitte nochmal „Baustellen jetzt importieren“ klicken und „Zulassen“ wählen.", "err");
+  }); });
+  var fi = $("bstFile");
+  $("bstFileBtn").addEventListener("click", function(){ fi.click(); });
+  fi.addEventListener("change", function(){ var files = Array.prototype.slice.call(fi.files); fi.value = ""; bstDateien(files.map(function(f){ return { name:f.name, file:f, handle:null }; }), false); });
+  bstButtons();
+  if(!window.showDirectoryPicker) return;
+  var pruefen = function(){
+    if(!bstDir || Date.now() - bstZuletzt < BST_TAKT) return;
+    erpBerechtigung(false, bstDir).then(function(ok){ if(ok) bstImport(true); else bstButtons(" – der Browser braucht noch die Erlaubnis: „Baustellen jetzt importieren“ klicken und „Zulassen“ wählen."); });
+  };
+  erpKvGet("bstDir").then(function(h){ if(!h) return; bstDir = h; bstButtons(); pruefen(); });
+  setInterval(pruefen, 60000);   // prüft jede Minute, ob die Stunde um ist (auch nach dem Ruhezustand)
+}
+function bstImport(still){
+  if(bstLaeuft || !bstDir) return;
+  var dir = bstDir, liste = [], it = dir.values(); bstLaeuft = true;
+  function weiter(){ return it.next().then(function(x){
+    if(x.done) return; var h = x.value;
+    if(h.kind === "file" && /\.(xlsx?|csv)$/i.test(h.name) && h.name.indexOf("~$") !== 0) liste.push(h);
+    return weiter();
+  }); }
+  weiter().then(function(){ return Promise.all(liste.map(function(h){ return h.getFile().then(function(f){ return { name:h.name, file:f, handle:h, dir:dir }; }); })); })
+    .then(function(files){
+      bstLaeuft = false; bstZuletzt = Date.now(); bstButtons();
+      if(still && files.some(function(f){ return Date.now() - f.file.lastModified < 10000; })){ bstZuletzt = Date.now() - BST_TAKT + 60000; return; }   // ERP schreibt vielleicht noch: in einer Minute nochmal
+      if(!files.length){ if(!still) bstInfo("Keine neuen Dateien im Ordner „" + dir.name + "“."); return; }
+      files.sort(function(a, b){ return a.file.lastModified - b.file.lastModified; });   // neuester Stand gewinnt
+      return bstDateien(files, still);
+    }).catch(function(e){ bstLaeuft = false; bstZuletzt = Date.now(); bstInfo("Baustellen-Ordner konnte nicht gelesen werden: " + (e && e.message || e), "err"); });
+}
+function bstDateien(files, still){
+  if(!files.length || bstLaeuft) return Promise.resolve();
+  bstLaeuft = true; if(!still) bstInfo("Baustellen werden importiert …");
+  var neu = 0, akt = 0, fehler = [], kette = Promise.resolve();
+  files.forEach(function(f){
+    kette = kette.then(function(){ return f.file.arrayBuffer(); }).then(function(buf){ return bstSpeichern(bstLesen(buf, f.name)); })
+      .then(function(r){ neu += r.neu; akt += r.akt; if(f.handle) return erpAblegen(f.handle, f.dir); })
+      .catch(function(e){ fehler.push(f.name + ": " + (e && e.message || e)); });
+  });
+  return kette.then(function(){
+    bstLaeuft = false; if(neu || akt) bstListe = null;
+    var t = []; if(neu) t.push(neu === 1 ? "1 Baustelle neu" : neu + " Baustellen neu"); if(akt) t.push(akt === 1 ? "1 Baustelle aktualisiert" : akt + " Baustellen aktualisiert");
+    bstInfo("ERP-Import " + new Date().toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }) + ": " + (t.join(", ") || "nichts Neues") + "." + (fehler.length ? " Nicht importiert: " + fehler.join("; ") : ""), fehler.length ? "err" : "ok");
+  });
+}
+/* CSV selbst zerlegen: die Excel-Bibliothek würde 11.12.2026 als 12. November lesen */
+function csvZeilen(buf){
+  var t; try{ t = new TextDecoder("utf-8", { fatal:true }).decode(buf); }catch(e){ t = new TextDecoder("windows-1252").decode(buf); }
+  t = t.replace(/^\ufeff/, "");
+  var kopf = t.split(/\r?\n/)[0], tr = kopf.indexOf(";") >= 0 ? ";" : kopf.indexOf("\t") >= 0 ? "\t" : ",", rows = [], row = [], z = "", q = false;
+  for(var i = 0; i < t.length; i++){
+    var c = t[i];
+    if(q){ if(c === '"'){ if(t[i + 1] === '"'){ z += '"'; i++; } else q = false; } else z += c; }
+    else if(c === '"' && z === "") q = true;
+    else if(c === tr){ row.push(z); z = ""; }
+    else if(c === "\n"){ row.push(z.replace(/\r$/, "")); rows.push(row); row = []; z = ""; }
+    else z += c;
+  }
+  if(z || row.length){ row.push(z); rows.push(row); }
+  return rows;
+}
+function bstLesen(buf, name){
+  var rows;
+  if(/\.csv$/i.test(name)) rows = csvZeilen(buf);
+  else { var wb = XLSX.read(buf, { type:"array" }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, raw:true, defval:"" }); }
+  var klein = function(c){ return String(c).trim().toLowerCase(); };
+  var hi = rows.findIndex(function(r){ var k = r.map(klein); return k.indexOf("belegnummer") >= 0 && k.indexOf("kunde") >= 0; });
+  if(hi < 0) throw new Error("keine Baustellen-Datei (Spalten „Kunde“ und „Belegnummer“ fehlen)");
+  var kopf = rows[hi].map(klein), sp = function(){ for(var i = 0; i < arguments.length; i++){ var x = kopf.indexOf(arguments[i]); if(x >= 0) return x; } return -1; };
+  var S = { nr:sp("belegnummer"), kunde:sp("kunde"), betreff:sp("betreff text", "betreff"), status:sp("status"), sb:sp("sachbearbeiter"), dat:sp("belegdatum"), adr:sp("baustellenadresse", "lieferadresse", "adresse", "rechnungsadresse") };
+  var g = function(r, i){ return i < 0 || r[i] == null ? "" : String(r[i]).replace(/\s+/g, " ").trim(); }, da = {};
+  rows.slice(hi + 1).forEach(function(r){   // Summenzeile am Ende hat keine Belegnummer
+    var nr = g(r, S.nr), st = g(r, S.status), d = erpDatum(S.dat < 0 ? "" : r[S.dat]), e = erpStatus(st); if(!nr) return;
+    var rec = { nummer:nr, kunde:g(r, S.kunde) || "(ohne Name)", betreff:g(r, S.betreff) || null, status:st || null, abgeschlossen:!/teil|nicht/i.test(st) && (e === "hinfaellig" || e === "fertig_rechnung"),
+      sachbearbeiter:g(r, S.sb) || null, belegdatum:d ? iso(d) : null, aktualisiert_am:new Date().toISOString() };
+    if(S.adr >= 0) rec.adresse = g(r, S.adr) || null;
+    da[nr] = rec;
+  });
+  var aus = Object.keys(da).map(function(k){ return da[k]; });
+  if(!aus.length) throw new Error("keine Baustellen in der Datei gefunden");
+  return aus;
+}
+function bstSpeichern(recs){
+  return alleZeilen(function(){ return sb.from("baustellen").select("id,nummer"); }).then(function(r){
+    if(r.error) throw r.error;
+    var da = {}, akt = 0, kette = Promise.resolve(); r.data.forEach(function(x){ da[x.nummer] = 1; }); recs.forEach(function(x){ if(da[x.nummer]) akt++; });
+    var paket = function(t){ kette = kette.then(function(){ return sb.from("baustellen").upsert(t, { onConflict:"nummer" }); }).then(function(x){ if(x.error) throw x.error; }); };
+    for(var i = 0; i < recs.length; i += 500) paket(recs.slice(i, i + 500));
+    return kette.then(function(){ return { neu:recs.length - akt, akt:akt }; });
+  });
+}
+function bstLaden(){
+  if(bstListe) return Promise.resolve(bstListe);
+  return alleZeilen(function(){ return sb.from("baustellen").select("id,nummer,kunde,betreff,adresse,status,belegdatum").eq("abgeschlossen", false); }).then(function(r){
+    if(r.error) throw r.error;
+    return (bstListe = r.data.sort(function(a, b){ return String(b.nummer).localeCompare(String(a.nummer), "de", { numeric:true }); }));
+  });
+}
+function bstText(b){ return [b.nummer, b.kunde, b.betreff].filter(Boolean).join(" · "); }
+/* Auswahlfeld im Nachweis: füllt Auftraggeber, Baustelle und Auftragsnummer */
+function bstAuswahl(f){
+  var inp = el("input", { type:"search", list:"dlBst", placeholder:"Nummer, Kunde oder Betreff eintippen und auswählen", autocomplete:"off" }), dl = el("datalist", { id:"dlBst" }), box = el("div", { cls:"wide hidden" }, [feld("Baustelle aus dem ERP", inp, true), dl]), nach = {}, nr = {};
+  function fuellen(b){ f.auftraggeber.value = b.kunde; f.nr.value = b.nummer; f.baustelle.value = b.adresse || b.betreff || ""; }
+  inp.addEventListener("input", function(){ var b = nach[inp.value]; if(b) fuellen(b); });
+  f.nr.addEventListener("change", function(){ var b = nr[f.nr.value.trim()]; if(b && !f.auftraggeber.value.trim()) fuellen(b); });
+  bstLaden().then(function(l){ l.forEach(function(b){ nach[bstText(b)] = b; nr[b.nummer] = b; dl.appendChild(el("option", { value:bstText(b) })); }); box.classList.toggle("hidden", !l.length); }, function(){});
+  return box;
+}
+function bstDialog(){
+  var q = el("input", { type:"search", placeholder:"Suchen: Nummer, Kunde, Betreff", "aria-label":"Baustelle suchen" }), body = el("div", { cls:"tw bst-tab" }), info = el("p", { text:"Lädt …" }), alle = [];
+  var d = el("dialog", { cls:"frage bst-dlg no-print", "aria-labelledby":"bstTitel" }, [el("h2", { id:"bstTitel", text:"Baustellen aus dem ERP" }), info, q, body, el("div", { cls:"actions" }, [el("button", { cls:"btn", type:"button", text:"Schließen", onclick:zu })])]);
+  function zu(){ d.close(); d.remove(); }
+  function zeigen(){
+    var w = q.value.toLowerCase().split(/\s+/).filter(Boolean), t = alle.filter(function(b){ var x = [b.nummer, b.kunde, b.betreff, b.adresse].join(" ").toLowerCase(); return w.every(function(y){ return x.indexOf(y) >= 0; }); });
+    info.textContent = alle.length ? t.length + " von " + alle.length + " offenen Baustellen" + (t.length > 100 ? " – die ersten 100 werden angezeigt" : "") + ". Klick auf eine Zeile öffnet einen neuen Nachweis dazu." : "Noch keine Baustellen importiert.";
+    body.replaceChildren(t.length ? el("table", null, [el("thead", null, [el("tr", null, ["Nummer", "Kunde", "Betreff", "Belegdatum"].map(function(h){ return el("th", { text:h }); }))]),
+      el("tbody", null, t.slice(0, 100).map(function(b){ var auf = function(){ zu(); neuerNachweis({ auftraggeber:b.kunde, auftragsnummer:b.nummer, baustelle:b.adresse || b.betreff || "" }); };
+        return el("tr", { cls:"click", tabindex:"0", onclick:auf, onkeydown:function(e){ if(e.key === "Enter") auf(); } }, [el("td", { cls:"num", text:b.nummer }), el("td", { text:b.kunde }), el("td", { text:b.betreff || "" }), el("td", { cls:"num", text:b.belegdatum ? fmtDate(b.belegdatum) : "" })]); }))]) : "");
+  }
+  q.addEventListener("input", zeigen); d.addEventListener("cancel", function(e){ e.preventDefault(); zu(); });
+  document.body.appendChild(d); d.showModal(); q.focus(); bstListe = null;
+  bstLaden().then(function(l){ alle = l; zeigen(); }, function(e){ info.textContent = "Baustellen konnten nicht geladen werden: " + (e && e.message || e); });
+}
+
 /* ---------- ERP-Import: Excel-Exporte aus einem verbundenen Ordner einlesen ---------- */
 var erpDir = null, erpLaeuft = false, erpTimer = null;
 function erpIdb(){
@@ -1522,12 +1682,13 @@ function erpInit(){
     }, 120000);
   });
 }
-function erpBerechtigung(fragen){
-  if(!erpDir || !erpDir.queryPermission) return Promise.resolve(false);
-  return erpDir.queryPermission({ mode:"readwrite" }).then(function(p){
+function erpBerechtigung(fragen, dir){
+  dir = dir || erpDir;
+  if(!dir || !dir.queryPermission) return Promise.resolve(false);
+  return dir.queryPermission({ mode:"readwrite" }).then(function(p){
     if(p === "granted") return true;
     if(!fragen) return false;
-    return erpDir.requestPermission({ mode:"readwrite" }).then(function(q){ return q === "granted"; });
+    return dir.requestPermission({ mode:"readwrite" }).then(function(q){ return q === "granted"; });
   }).catch(function(){ return false; });
 }
 function erpImport(still){
@@ -1657,16 +1818,17 @@ function erpSpeichern(zeilen){
     return kette.then(function(){ return erg; });
   });
 }
-function erpAblegen(fh){
+function erpAblegen(fh, dir){
+  dir = dir || erpDir;
   var stamp = new Date(), name = stamp.getFullYear() + "-" + String(stamp.getMonth()+1).padStart(2,"0") + "-" + String(stamp.getDate()).padStart(2,"0") + "_" +
     String(stamp.getHours()).padStart(2,"0") + String(stamp.getMinutes()).padStart(2,"0") + String(stamp.getSeconds()).padStart(2,"0") + "_" + fh.name;
-  return erpDir.getDirectoryHandle("importiert", { create:true }).then(function(sub){
+  return dir.getDirectoryHandle("importiert", { create:true }).then(function(sub){
     var verschieben = fh.move ? fh.move(sub, name) : Promise.reject(new Error("move fehlt"));
     return verschieben.catch(function(){
       return fh.getFile().then(function(f){
         return sub.getFileHandle(name, { create:true }).then(function(nh){
           return nh.createWritable().then(function(w){ return w.write(f).then(function(){ return w.close(); }); });
-        }).then(function(){ return erpDir.removeEntry(fh.name); });
+        }).then(function(){ return dir.removeEntry(fh.name); });
       });
     });
   });
@@ -1712,9 +1874,10 @@ function zeilenEditor(cols, rows, onRow){
   } };
 }
 /* ---------- Neuer Nachweis: leeres Formular, gespeichert wird erst beim Klick auf „Nachweis anlegen“ ---------- */
-function neuerNachweis(){
+function neuerNachweis(vorlage){
   belegHerkunft = null; doppeltVon = null;
   current = { neu:true, id:null, client_id:"buero-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), status:"eingereicht", datum:iso(new Date()), erstellt_von:"", zeiten:[{}] };
+  if(vorlage && vorlage.auftragsnummer) Object.assign(current, vorlage);   // aus der Baustellenliste
   $("listWrap").classList.add("hidden"); $("detailWrap").classList.remove("hidden"); renderEdit();
 }
 function vomBueroAngelegt(n){ return /^buero-/.test(n.client_id || ""); }
@@ -1770,7 +1933,7 @@ function renderEdit(){
     (r.data || []).forEach(function(a){ var o = el("option", { value:a.id, text:a.nummer + " · " + a.kunde }); if(a.id === n.serviceauftrag_id) o.selected = true; f.sa.appendChild(o); });
     w0.vorher.sa = f.sa.value;   // Auswahl steht erst nach dem Laden fest
   });
-  p.appendChild(el("div", { cls:"sa-form" }, [feld("Datum *", f.datum), feld(n.neu ? "Monteur *" : "Monteur (eingereicht von)", f.ma), feld("Auftraggeber", f.auftraggeber), feld("Baustelle", f.baustelle),
+  p.appendChild(el("div", { cls:"sa-form" }, [feld("Datum *", f.datum), feld(n.neu ? "Monteur *" : "Monteur (eingereicht von)", f.ma), bstAuswahl(f), feld("Auftraggeber", f.auftraggeber), feld("Baustelle", f.baustelle),
     feld("Auftragsnummer", f.nr), feld("Unterschrift Kunde (Name)", f.sig), feld("Serviceauftrag", f.sa, true), feld("Leistungsbeschreibung", f.leistung, true)]));
   var pos = [["",""]].concat(POSITIONEN.map(function(x){ return [x, x]; }));
   var zeiten = zeilenEditor([{ key:"position", label:"Position", list:"dlPos", w:120 }, { key:"name", label:"Name", list:"dlNamen", w:150 }, { key:"beginn", label:"Beginn", type:"time" },

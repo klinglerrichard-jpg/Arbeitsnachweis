@@ -3748,6 +3748,7 @@ window.addEventListener("error", function(e){
         btn.textContent = list.length + " Nachweis(e) noch nicht gesendet – trotzdem abmelden?";
         return;
       }
+      lsSet("arbeitsnachweis-baustellen", null);
       sbc.auth.signOut().then(function(){ location.reload(); });
     });
   });
@@ -3909,6 +3910,31 @@ window.addEventListener("error", function(e){
   /* 6) Auftraggeber-Vorschläge: offene Aufträge + eigene frühere Kunden */
   var aFeld = $i("auftraggeber"), vorschl = mk("div", "vorschlaege"); vorschl.hidden = true;
   var vDaten = null, vLaedt = false;
+  /* Offene Baustellen aus dem ERP, am Handy zwischengespeichert, damit die Auswahl auch ohne Netz geht */
+  var BST_KEY = "arbeitsnachweis-baustellen", bst = [], bstZeit = 0, bstLaeuft = false, bstAdr = null;
+  try{ var bAlt = JSON.parse(lsGet(BST_KEY) || "null"); if(bAlt && bAlt.liste) bst = bAlt.liste; }catch(e){}
+  function bstLaden(){
+    if(bstLaeuft || !sbc || !account.user || Date.now() - bstZeit < 1800000) return; bstLaeuft = true;
+    var alle = [];
+    (function seite(ab){
+      return sbc.from("baustellen").select("nummer,kunde,betreff,adresse").eq("abgeschlossen", false).order("nummer", { ascending:false }).range(ab, ab + 999).then(function(r){
+        if(r.error) throw r.error; alle = alle.concat(r.data || []);
+        if((r.data || []).length === 1000) return seite(ab + 1000);
+        bst = alle; bstZeit = Date.now(); bstLaeuft = false; lsSet(BST_KEY, JSON.stringify({ liste:bst })); vZeigen();
+      });
+    })(0).then(null, function(){ bstLaeuft = false; });
+  }
+  function setzen(id, wert){ var e = $i(id); if(!e || e.readOnly) return; e.value = wert; e.dispatchEvent(new Event("input", { bubbles:true })); }
+  function bstUebernehmen(b){
+    setzen("auftraggeber", b.kunde); setzen("auftragsnr", b.nummer);
+    var ad = $i("adresse"), neu = b.adresse || b.betreff || "";
+    if(ad && neu && (!ad.value.trim() || ad.value === bstAdr)){ setzen("adresse", neu); bstAdr = neu; }   // selbst Eingetipptes bleibt stehen
+  }
+  var nrFeld = $i("auftragsnr");
+  if(nrFeld) nrFeld.addEventListener("change", function(){   // eingetippte oder gescannte Nummer
+    if(nrFeld.readOnly || (aFeld && aFeld.value.trim())) return;
+    var b = bst.filter(function(x){ return x.nummer === nrFeld.value.trim(); })[0]; if(b) bstUebernehmen(b);
+  });
   if(aFeld){ var huelle = mk("div", "vorschlag-huelle"); aFeld.parentNode.insertBefore(huelle, aFeld); huelle.appendChild(aFeld); huelle.appendChild(vorschl); }
   function vLaden(){
     if(vDaten || vLaedt || !sbc || !account.user) return; vLaedt = true;
@@ -3922,21 +3948,27 @@ window.addEventListener("error", function(e){
     }, function(){ vLaedt = false; });
   }
   function vZeigen(){
-    if(!vDaten || document.activeElement !== aFeld){ vorschl.hidden = true; return; }
+    if((!vDaten && !bst.length) || document.activeElement !== aFeld){ vorschl.hidden = true; return; }
+    var vd = vDaten || { sa:[], kunden:[] };
     var q = aFeld.value.trim().toLowerCase(), treffer = [];
-    vDaten.sa.forEach(function(a){ if(!q || (a.kunde + " " + a.nummer + " " + (a.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ sa:a }); });
-    vDaten.kunden.forEach(function(k){ if(q && k.kunde.toLowerCase() === q) return; if(!q || k.kunde.toLowerCase().indexOf(q) >= 0) treffer.push({ k:k }); });
-    treffer = treffer.slice(0, 8); vorschl.replaceChildren();
+    vd.sa.forEach(function(a){ if(!q || (a.kunde + " " + a.nummer + " " + (a.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ sa:a }); });
+    if(q.length >= 2 && !aFeld.readOnly){
+      var w = q.split(/\s+/), bt = bst.filter(function(b){ var x = (b.kunde + " " + b.nummer + " " + (b.betreff || "") + " " + (b.adresse || "")).toLowerCase(); return w.every(function(y){ return x.indexOf(y) >= 0; }); });
+      bt.slice(0, 6).forEach(function(b){ treffer.push({ b:b }); });
+    }
+    vd.kunden.forEach(function(k){ if(q && k.kunde.toLowerCase() === q) return; if(!q || k.kunde.toLowerCase().indexOf(q) >= 0) treffer.push({ k:k }); });
+    treffer = treffer.slice(0, 10); vorschl.replaceChildren();
     if(!treffer.length){ vorschl.hidden = true; return; }
     treffer.forEach(function(t){
       var b = mk("button", "vorschlag" + (t.sa ? " sa" : "")); b.type = "button";
-      b.appendChild(mk("b", null, t.sa ? t.sa.kunde : t.k.kunde));
-      var u = t.sa ? "Auftrag " + t.sa.nummer + (t.sa.adresse ? " · " + t.sa.adresse : "") : (t.k.adresse || "früherer Kunde");
+      b.appendChild(mk("b", null, (t.sa || t.b || t.k).kunde));
+      var u = t.sa ? "Auftrag " + t.sa.nummer + (t.sa.adresse ? " · " + t.sa.adresse : "") : t.b ? ["Baustelle " + t.b.nummer, t.b.betreff, t.b.adresse].filter(Boolean).join(" · ") : (t.k.adresse || "früherer Kunde");
       b.appendChild(mk("small", null, u));
       b.addEventListener("mousedown", function(e){ e.preventDefault(); });
       b.addEventListener("click", function(){
         vorschl.hidden = true;
         if(t.sa){ aFeld.blur(); auftragUebernehmen(t.sa); return; }
+        if(t.b){ bstUebernehmen(t.b); aFeld.blur(); return; }
         aFeld.value = t.k.kunde; aFeld.dispatchEvent(new Event("input", { bubbles:true }));
         var ad = $i("adresse"); if(ad && !ad.value.trim() && t.k.adresse){ ad.value = t.k.adresse; ad.dispatchEvent(new Event("input", { bubbles:true })); }
         aFeld.blur();
@@ -3947,7 +3979,9 @@ window.addEventListener("error", function(e){
   }
   if(aFeld){
     aFeld.setAttribute("autocomplete", "off");
-    aFeld.addEventListener("focus", function(){ vLaden(); vZeigen(); });
+    aFeld.addEventListener("focus", function(){ vLaden(); bstLaden(); vZeigen(); });
+    if(nrFeld) nrFeld.addEventListener("focus", bstLaden);
+    setTimeout(bstLaden, 4000);   // nach der Anmeldung schon einmal holen
     aFeld.addEventListener("input", vZeigen);
     aFeld.addEventListener("blur", function(){ setTimeout(function(){ vorschl.hidden = true; }, 150); });
   }
