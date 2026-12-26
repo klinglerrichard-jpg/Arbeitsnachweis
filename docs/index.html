@@ -857,7 +857,7 @@ function loadList(){
 var belegHerkunft = null;
 var belegTab = "auswertung";
 function belegOeffnen(id){ var akt = document.querySelector('.tab[aria-selected="true"]'); belegTab = akt && akt.getAttribute("data-view") === "lohn" ? "lohn" : "auswertung"; belegHerkunft = "auswertung"; show("nachweise"); openDetail(id); }
-function closeDetail(){ $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
+function closeDetail(){ doppeltVon = null; $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
 function openDetail(id){
   sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*), serviceauftraege(id,nummer,kunde)").eq("id", id).single().then(function(r){
     if(r.error){ toast(r.error.message, true); return; }
@@ -882,6 +882,7 @@ function renderDetail(){
     belegHerkunft === "auswertung"
       ? el("button", { cls:"btn no-print", text: belegTab === "lohn" ? "← Zurück zur Lohnvorbereitungsliste" : "← Zurück zur Stundenauswertung", onclick:function(){ belegHerkunft = null; closeDetail(); show(belegTab); } })
       : el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeDetail(); loadList(); } }),
+    doppeltVon && doppeltVon.nachweis === n.id ? el("button", { cls:"btn no-print", text:"← Zurück zum Scan", onclick:function(){ var id = doppeltVon.scan; doppeltVon = null; openDetail(id); } }) : null,
     el("h1", { text:"Arbeitsnachweis vom " + fmtDate(n.datum) }), npill(n), el("span", { cls:"sp" }),
     can("verwaltung") ? el("button", { cls:"btn primary no-print", text: n.status === "scan" ? "Werte korrigieren" : "Bearbeiten", onclick:function(){ renderEdit(); } }) : null,
     n.pdf_pfad ? el("button", { cls:"btn", text: n.bearbeitet_am ? "PDF (Stand beim Einreichen)" : "PDF öffnen", onclick:function(){ openFile(n.pdf_pfad); } }) : null,
@@ -894,6 +895,7 @@ function renderDetail(){
   if(n.bearbeitet_am) p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" }, [el("b", { text:"Vom Büro bearbeitet: " }), new Date(n.bearbeitet_am).toLocaleString("de-AT") + " von " + profName(n.bearbeitet_von)]));
   if(n.status === "korrektur" && n.bemerkung_verwaltung) p.appendChild(el("div", { cls:"note" }, [el("b", { text:"Rückmeldung an den Monteur: " }), n.bemerkung_verwaltung]));
   if(n.daten && n.daten.scan) p.appendChild(scanHinweis(n));
+  if(n.status === "scan"){ var dopp = el("div"); p.appendChild(dopp); doppeltPruefen(dopp, doppeltWerte(n)); }
   var kv = [["Serviceauftrag", n.serviceauftraege ? n.serviceauftraege.nummer + " · " + n.serviceauftraege.kunde : "–"], ["Monteur", profName(n.erstellt_von)], ["Auftraggeber", n.auftraggeber], ["Baustelle", n.baustelle], ["Auftragsnummer", n.auftragsnummer],
             ["Unterschrift Kunde", n.unterschrift_name], ["Eingereicht am", n.created_at ? new Date(n.created_at).toLocaleString("de-AT") : ""],
             ["Freigegeben", n.freigegeben_am ? profName(n.freigegeben_von) + ", " + new Date(n.freigegeben_am).toLocaleString("de-AT") : "–"]];
@@ -956,6 +958,49 @@ function scanHinweis(n, imEdit){
     box.appendChild(el("div", { cls:"scan-zu" }, [el("b", { text: s.zuordnung ? "Mitarbeiter nicht erkannt – bitte zuordnen:" : "Zugeordnet:" }), sel, knopf]));
   }
   return box;
+}
+/* Doppelt erfasst? Gleicher Tag, gleiche Baustelle oder Auftragsnummer und mindestens eine gemeinsame Person – nur Warnung, sperrt nichts */
+var doppeltVon = null;   // Scan, von dem aus der vorhandene Nachweis geöffnet wurde
+var DOPPELT_FUELL = ["gmbh","mbh","firma","familie","herr","frau","haus","baustelle","diverse","hausverwaltung"];
+function doppeltWoerter(t){ return String(t || "").toLowerCase().split(/[^a-z0-9äöüß]+/).filter(function(w){ return w && DOPPELT_FUELL.indexOf(w) < 0; }); }
+// Alle Wörter des kürzeren Textes kommen im längeren vor („Sportklause“ ↔ „HV Wildschönauer Str. 189 Sportklause“)
+function doppeltText(a, b){
+  var x = doppeltWoerter(a), y = doppeltWoerter(b), k = x.length <= y.length ? x : y, l = k === x ? y : x;
+  return k.some(function(w){ return /[a-zäöüß]{3}/.test(w); }) && k.every(function(w){ return l.indexOf(w) >= 0; });
+}
+function doppeltPersonen(x){ return [].concat(x.zeiten || [], x.regiestunden || [], x.werkstattstunden || []).map(function(z){ return z.mitarbeiter_name; }).filter(Boolean); }
+function doppeltWerte(n){ return { id:n.id, datum:n.datum, auftraggeber:n.auftraggeber, baustelle:n.baustelle, auftragsnummer:n.auftragsnummer, personen:doppeltPersonen(n) }; }
+function doppeltOrt(a, b){
+  var nr = function(x){ return String(x.auftragsnummer || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
+  if(nr(a) && nr(a) === nr(b)) return true;
+  // Die Baustelle steht meist beim Auftraggeber – nur wenn beide eine eigene haben, zählt allein diese
+  if(doppeltWoerter(a.baustelle).length && doppeltWoerter(b.baustelle).length) return doppeltText(a.baustelle, b.baustelle);
+  return doppeltText([a.auftraggeber, a.baustelle].join(" "), [b.auftraggeber, b.baustelle].join(" "));
+}
+function doppeltPruefen(box, w, geaendert){
+  var lauf = box._lauf = (box._lauf || 0) + 1;
+  if(!w.datum || !w.personen.length){ box.replaceChildren(); return; }
+  sb.from("nachweise").select(SELECT_LIST).eq("datum", w.datum).neq("id", w.id).then(function(r){
+    if(lauf !== box._lauf) return;   // inzwischen neuere Prüfung
+    box.replaceChildren();
+    if(r.error){ box.appendChild(el("div", { cls:"note", text:"Ob der Einsatz schon erfasst ist, konnte nicht geprüft werden: " + r.error.message })); return; }
+    var treffer = (r.data || []).map(function(x){
+      return { n:x, wer:doppeltPersonen(x).filter(function(p, i, alle){ return alle.indexOf(p) === i && w.personen.some(function(q){ return doppeltText(p, q); }); }) };
+    }).filter(function(t){ return t.wer.length && doppeltOrt(w, t.n); });
+    if(!treffer.length) return;
+    box.appendChild(el("div", { cls:"note", role:"alert" }, [
+      el("b", { text:"Achtung, vermutlich schon erfasst: " }), "gleicher Tag, gleiche Baustelle oder Auftragsnummer und gemeinsame Person. Bitte vergleichen, bevor Sie den Scan übernehmen."
+    ].concat(treffer.map(function(t){
+      var x = t.n;
+      return el("div", { cls:"scan-zu" }, [
+        el("span", { text:[fmtDate(x.datum), x.auftraggeber, x.baustelle, x.auftragsnummer, t.wer.join(", ")].filter(Boolean).join(" · ") }), npill(x),
+        el("button", { cls:"btn no-print", type:"button", text:"Nachweis öffnen", onclick:function(){
+          if(geaendert && !window.confirm("Nicht gespeicherte Änderungen am Scan gehen verloren. Trotzdem öffnen?")) return;
+          doppeltVon = { scan:w.id, nachweis:x.id }; openDetail(x.id);
+        } })
+      ]);
+    }))));
+  });
 }
 function scanZuordnen(n, pid){
   var p = profiles.find(function(x){ return x.id === pid; }), alt = (n.daten.scan && n.daten.scan.mitarbeiter_gelesen) || "", altName = profName(n.erstellt_von);
@@ -1488,6 +1533,7 @@ function renderEdit(){
   w.appendChild(el("div", { cls:"head" }, [el("h1", { text: istScan ? "Scan prüfen und korrigieren" : "Nachweis bearbeiten" }), pill(n.status), el("span", { cls:"sp" })]));
   var p = el("div", { cls:"panel pad" }); w.appendChild(p);
   if(istScan && n.daten && n.daten.scan) p.appendChild(scanHinweis(n, true));
+  var dopp = el("div"); if(istScan) p.appendChild(dopp);
   p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" },
     [istScan ? "Werte mit dem Original-Scan vergleichen und falsch gelesene Felder hier ändern. Mit „Speichern“ bleibt der Zettel zum Prüfen offen (der Mitarbeiter sieht die korrigierten Werte in der App), mit „Speichern und übernehmen“ zählt er sofort in den Auswertungen."
      : "Änderungen werden mit Datum und Ihrem Namen protokolliert. Das ursprüngliche PDF bleibt als Stand beim Einreichen erhalten."]));
@@ -1536,6 +1582,14 @@ function renderEdit(){
       cell.appendChild(b); grid.appendChild(cell);
     });
   });
+  // Beim Korrigieren mit den geänderten Werten neu prüfen (z. B. falsch gelesenes Datum)
+  if(istScan){
+    var doppNeu = function(ev){
+      doppeltPruefen(dopp, { id:n.id, datum:f.datum.value, auftraggeber:f.auftraggeber.value, baustelle:f.baustelle.value, auftragsnummer:f.nr.value,
+        personen:[].concat(zeiten.get(), regie.get(), werk.get()).map(function(z){ return z.name; }).filter(Boolean) }, !!ev);
+    };
+    p.addEventListener("change", doppNeu); doppNeu();
+  }
   var save = el("button", { cls:"btn" + (istScan ? "" : " primary"), type:"button", text: istScan ? "Speichern" : "Änderungen speichern" });
   var saveUeb = istScan ? el("button", { cls:"btn primary", type:"button", text:"Speichern und übernehmen", title:"Korrigierte Werte speichern; zählt ab jetzt in den Auswertungen" }) : null;
   var uebernehmen = false;
