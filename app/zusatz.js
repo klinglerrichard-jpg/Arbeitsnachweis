@@ -179,12 +179,16 @@
     }
     var d = sammleDaten();
     if(!d.datum){ ergebnis("Bitte im Reiter Auftrag ein Datum eintragen.", "err"); return; }
-    var hatStunden = d.zeiten.some(function(z){ return (Number(z.stunden) || 0) > 0 || (z.beginn && z.ende); })
+    var hatStunden = d.zeiten.some(function(z){ return (Number(z.stunden) || 0) > 0; })
                   || d.regie.some(function(r){ return (Number(r.stunden) || 0) > 0; })
-                  || d.werkstatt.some(function(w){ return (Number(w.stunden) || 0) > 0 || (w.beginn && w.ende); });
+                  || d.werkstatt.some(function(w){ return (Number(w.stunden) || 0) > 0; });
     var hatInhalt = !!d.auftraggeber && (photos.length > 0 || !!val("leistung").trim() || !!val("beschreibung").trim());
     var hatAbw = d.abwesenheiten.some(function(a){ return a.art !== "zulage"; });
     if(!hatStunden && !hatInhalt && !hatAbw){
+      if(d.zeiten.concat(d.werkstatt).some(function(z){ return z.beginn || z.ende; })){
+        ergebnis("Nicht gesendet: Die eingetragenen Zeiten ergeben 0 Stunden. Bitte Beginn, Ende und Pause prüfen, danach das PDF neu erstellen und erneut senden. Deine Eingaben bleiben erhalten.", "err");
+        return;
+      }
       ergebnis("Nicht gesendet: Im Nachweis ist nichts eingetragen. Bitte Stunden eintragen (Zeiten, Regie oder Werkstatt), eine Abwesenheit – oder einen Auftraggeber und dazu ein Foto oder eine Leistungsbeschreibung.", "err");
       return;
     }
