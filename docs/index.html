@@ -96,6 +96,8 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .pill.scan{background:#efe3fb;color:#5b2a86}
 .note.scan{border-left-color:#7a3fb0;background:#f6effc;color:var(--ink)}
 .note.scan ul{margin:6px 0 0 18px}
+.name-unbekannt{color:var(--bad);font-weight:700}
+input.name-unbekannt{border:2px solid var(--bad);background:var(--bad-soft)}
 .scan-zu{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .pill.freigegeben{background:var(--ok-soft);color:var(--ok)}
 th.sortierbar{cursor:pointer;user-select:none}
@@ -867,11 +869,25 @@ function openDetail(id){
     });
   });
 }
+/* Namen, die nicht in der Mitarbeiterliste stehen: deren Stunden zählen bei niemandem (nur Büro – Monteure sehen nicht alle Profile) */
+function nameUnbekannt(name){ var k = nameKey(name); return !!k && can("verwaltung") && !profiles.some(function(p){ return nameKey(p.name || p.email) === k; }); }
+function unbekannteNamen(n){
+  var aus = [];
+  [].concat(n.zeiten || [], n.regiestunden || [], n.werkstattstunden || []).forEach(function(z){ var name = (z.mitarbeiter_name || "").trim(); if(nameUnbekannt(name) && aus.indexOf(name) < 0) aus.push(name); });
+  return aus;
+}
+function nameZelle(name){ return nameUnbekannt(name) ? el("span", { cls:"name-unbekannt", title:"Steht nicht in der Mitarbeiterliste", text:name }) : name; }
+function namenText(namen){ return namen.map(function(x){ return "„" + x + "“"; }).join(", "); }
+function scanNamenOk(n){
+  var u = n.status === "scan" ? unbekannteNamen(n) : [];
+  if(u.length) toast("Bitte zuerst über „Werte korrigieren“ den Namen richtigstellen: " + namenText(u), true);
+  return !u.length;
+}
 function smallTable(head, rows, numericCols){
   if(!rows.length) return el("div", { cls:"empty", style:"padding:10px 0;text-align:left", text:"Keine Einträge" });
   return el("div", { cls:"tw" }, [el("table", null, [
     el("thead", null, [el("tr", null, head.map(function(h, i){ return el("th", { cls: numericCols.indexOf(i) >= 0 ? "r" : null, text:h }); }))]),
-    el("tbody", null, rows.map(function(row){ return el("tr", null, row.map(function(c, i){ return el("td", { cls: numericCols.indexOf(i) >= 0 ? "r num" : null, text: c == null ? "" : String(c) }); })); }))
+    el("tbody", null, rows.map(function(row){ return el("tr", null, row.map(function(c, i){ return el("td", { cls: numericCols.indexOf(i) >= 0 ? "r num" : null }, [c == null ? "" : c instanceof Node ? c : String(c)]); })); }))
   ])]);
 }
 function t5(x){ return x ? String(x).slice(0,5) : ""; }
@@ -894,6 +910,9 @@ function renderDetail(){
   if(n.bearbeitet_am) p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" }, [el("b", { text:"Vom Büro bearbeitet: " }), new Date(n.bearbeitet_am).toLocaleString("de-AT") + " von " + profName(n.bearbeitet_von)]));
   if(n.status === "korrektur" && n.bemerkung_verwaltung) p.appendChild(el("div", { cls:"note" }, [el("b", { text:"Rückmeldung an den Monteur: " }), n.bemerkung_verwaltung]));
   if(n.daten && n.daten.scan) p.appendChild(scanHinweis(n));
+  var unbek = unbekannteNamen(n);
+  if(unbek.length) p.appendChild(el("div", { cls:"note no-print" }, [el("b", { text:"Nicht in der Mitarbeiterliste: " }), el("span", { cls:"name-unbekannt", text:namenText(unbek) }),
+    " – diese Stunden zählen bei keinem Mitarbeiter. Bitte über „" + (n.status === "scan" ? "Werte korrigieren" : "Bearbeiten") + "“ den Namen richtigstellen" + (n.status === "scan" ? ", erst dann kann der Scan übernommen werden." : ".")]));
   var kv = [["Serviceauftrag", n.serviceauftraege ? n.serviceauftraege.nummer + " · " + n.serviceauftraege.kunde : "–"], ["Monteur", profName(n.erstellt_von)], ["Auftraggeber", n.auftraggeber], ["Baustelle", n.baustelle], ["Auftragsnummer", n.auftragsnummer],
             ["Unterschrift Kunde", n.unterschrift_name], ["Eingereicht am", n.created_at ? new Date(n.created_at).toLocaleString("de-AT") : ""],
             ["Freigegeben", n.freigegeben_am ? profName(n.freigegeben_von) + ", " + new Date(n.freigegeben_am).toLocaleString("de-AT") : "–"]];
@@ -901,11 +920,11 @@ function renderDetail(){
   fassungenAnzeigen(p, n, n._fassungen);
   if(n.leistung) p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Leistungsbeschreibung"}), el("div",{cls:"leistung",text:n.leistung})]));
   p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Arbeitszeiten"}),
-    smallTable(["Position","Name","Beginn","Ende","Pause Min.","Stunden"], (n.zeiten||[]).map(function(z){ return [z.position, z.mitarbeiter_name, t5(z.beginn), t5(z.ende), z.pause_min || "", fmtH(z.stunden)]; }), [4,5])]));
+    smallTable(["Position","Name","Beginn","Ende","Pause Min.","Stunden"], (n.zeiten||[]).map(function(z){ return [z.position, nameZelle(z.mitarbeiter_name), t5(z.beginn), t5(z.ende), z.pause_min || "", fmtH(z.stunden)]; }), [4,5])]));
   p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Regiestunden"}),
-    smallTable(["Position","Name","Stunden"], (n.regiestunden||[]).map(function(z){ return [z.position, z.mitarbeiter_name, fmtH(z.stunden)]; }), [2])]));
+    smallTable(["Position","Name","Stunden"], (n.regiestunden||[]).map(function(z){ return [z.position, nameZelle(z.mitarbeiter_name), fmtH(z.stunden)]; }), [2])]));
   if((n.werkstattstunden||[]).length) p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Werkstattstunden"}),
-    smallTable(["Name","Beginn","Ende","Stunden","Tätigkeit"], n.werkstattstunden.map(function(z){ return [z.mitarbeiter_name, t5(z.beginn), t5(z.ende), fmtH(z.stunden), z.beschreibung]; }), [3])]));
+    smallTable(["Name","Beginn","Ende","Stunden","Tätigkeit"], n.werkstattstunden.map(function(z){ return [nameZelle(z.mitarbeiter_name), t5(z.beginn), t5(z.ende), fmtH(z.stunden), z.beschreibung]; }), [3])]));
   if((n.abwesenheiten||[]).length) p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Sonstiges"}),
     smallTable(["Art","Tag","Menge"], n.abwesenheiten.map(function(a){ return [ARTNAME[a.art] || a.art, fmtDate(a.tag), a.menge != null ? fmtN(a.menge) + " " + ({tag:"Tag(e)",std:"Std.",stk:"Stk."}[a.einheit] || "") : ""]; }), [2])]));
   if((n.fotos||[]).length){
@@ -920,10 +939,10 @@ function renderDetail(){
     var acts = el("div", { cls:"actions" }, [
       n.status === "scan" ? el("button", { cls:"btn primary", text:"Geprüft – übernehmen", title:"Werte stimmen mit dem Scan überein; zählt ab jetzt in den Auswertungen", onclick:function(){
         if(n.daten && n.daten.scan && n.daten.scan.zuordnung){ toast("Bitte zuerst den Mitarbeiter zuordnen.", true); return; }
-        setStatus("eingereicht", null); } }) : null,
+        if(scanNamenOk(n)) setStatus("eingereicht", null); } }) : null,
       n.status !== "freigegeben" ? el("button", { cls:"btn ok", text:"Freigeben", onclick:function(){
         if(n.status === "scan" && n.daten && n.daten.scan && n.daten.scan.zuordnung){ toast("Bitte zuerst den Mitarbeiter zuordnen.", true); return; }
-        setStatus("freigegeben", null); } }) : null,
+        if(scanNamenOk(n)) setStatus("freigegeben", null); } }) : null,
       n.status !== "korrektur" ? ta : null,
       n.status !== "korrektur" ? el("button", { cls:"btn warn", text:"Zur Korrektur zurückschicken", onclick:function(){
         if(!ta.value.trim()){ ta.focus(); toast("Bitte kurz schreiben, was korrigiert werden soll.", true); return; }
@@ -1463,6 +1482,10 @@ function zeilenEditor(cols, rows, onRow){
       if(c.options){ inp = el("select", { "aria-label":c.label }, c.options.map(function(o){ var op = el("option", { value:o[0], text:o[1] }); if(String(r[c.key] == null ? "" : r[c.key]) === o[0]) op.selected = true; return op; })); }
       else { inp = el("input", { type:c.type || "text", "aria-label":c.label, list:c.list || null, step:c.step || null, value: r[c.key] == null ? "" : String(c.type === "time" ? String(r[c.key]).slice(0,5) : r[c.key]), style:"width:100%;min-width:" + (c.w || 90) + "px" }); }
       inputs[c.key] = inp;
+      if(c.list === "dlNamen"){
+        var pruefen = function(){ var u = nameUnbekannt(inp.value); inp.classList.toggle("name-unbekannt", u); inp.title = u ? "Steht nicht in der Mitarbeiterliste" : ""; };
+        inp.addEventListener("input", pruefen); pruefen();
+      }
       return el("td", null, [inp]);
     }).concat([el("td", null, [el("button", { cls:"btn bad", type:"button", text:"×", "aria-label":"Zeile entfernen", onclick:function(){ tr.remove(); } })])]));
     tr._inputs = inputs;
@@ -1541,6 +1564,8 @@ function renderEdit(){
   var uebernehmen = false;
   if(saveUeb) saveUeb.addEventListener("click", function(){
     if(n.daten && n.daten.scan && n.daten.scan.zuordnung && f.ma.value === n.erstellt_von){ f.ma.focus(); toast("Bitte zuerst bei „Monteur“ den richtigen Mitarbeiter wählen.", true); return; }
+    var falsch = p.querySelector("input.name-unbekannt");
+    if(falsch){ falsch.focus(); toast("„" + falsch.value.trim() + "“ steht nicht in der Mitarbeiterliste. Bitte den richtigen Namen wählen.", true); return; }
     uebernehmen = true; save.click();
   });
   save.addEventListener("click", function(){
@@ -1716,7 +1741,8 @@ function monteurZelle(n){
   personenStunden((n.zeiten || []).concat(n.regiestunden || [])).forEach(function(x){
     var k = nameKey(x.name), teil = k && k.split(/\s+/).every(function(t){ return werTeile.indexOf(t) >= 0; });   // "Josef" gehört zu "Josef Silberberger"
     if(k !== nameKey(wer) && !teil && x.name !== "ohne Name" && andere.indexOf(x.name) < 0) andere.push(x.name); });
-  return el("td", null, [wer].concat(andere).map(function(name){ return el("div", { text:name }); }));
+  unbekannteNamen(n).forEach(function(x){ if(andere.indexOf(x) < 0) andere.push(x); });   // auch Werkstatt und Kurznamen
+  return el("td", null, [wer].concat(andere).map(function(name){ return el("div", null, [nameZelle(name)]); }));
 }
 function stundenZelle(rows){
   var pp = personenStunden(rows), ges = sum(rows, function(y){ return y.stunden; });
