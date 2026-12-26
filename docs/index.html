@@ -205,7 +205,7 @@ tr.ausgewaehlt td{background:var(--sel)}
 .exp-menu button small{color:var(--muted);font-weight:500}
 .exp-menu button:hover,.exp-menu button:focus-visible{background:var(--brand-soft)}
 #saImpMenu{min-width:min(340px,86vw)}
-@media (max-width:560px){ #listWrap>.head h1,#saListWrap>.head h1{width:100%} }
+@media (max-width:560px){ #listWrap>.head h1,#saListWrap>.head h1{width:100%} #saListWrap>.head{position:relative} #saImp{position:static} #saImpMenu{left:0;right:0;min-width:0} }
 .exp-menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 .beleg-link{all:unset;cursor:pointer;color:var(--brand);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:2px 4px;border-radius:4px}
 .beleg-link:hover,.beleg-link:focus-visible{background:var(--sel);color:var(--sel-ink);text-decoration:none}
@@ -854,13 +854,13 @@ function loadList(){
   aktivLaden();
 }
 
-var belegHerkunft = null;
-var belegTab = "auswertung";
-function belegOeffnen(id){ var akt = document.querySelector('.tab[aria-selected="true"]'); belegTab = akt && akt.getAttribute("data-view") === "lohn" ? "lohn" : "auswertung"; belegHerkunft = "auswertung"; show("nachweise"); openDetail(id); }
 function zurueckVomNachweis(){
   if(belegHerkunft === "auswertung"){ belegHerkunft = null; closeDetail(); show(belegTab); }
   else { closeDetail(); loadList(); }
 }
+var belegHerkunft = null;
+var belegTab = "auswertung";
+function belegOeffnen(id){ var akt = document.querySelector('.tab[aria-selected="true"]'); belegTab = akt && akt.getAttribute("data-view") === "lohn" ? "lohn" : "auswertung"; belegHerkunft = "auswertung"; show("nachweise"); openDetail(id); }
 function closeDetail(){ $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
 /* ---------- Importieren: Zettel als Foto oder PDF → Entwurf „Vom Scan – prüfen“, Werte trägt das Büro ein ---------- */
 var ZETTEL_TYP = { pdf:"application/pdf", jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", heic:"image/heic" };
