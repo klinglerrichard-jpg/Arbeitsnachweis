@@ -339,6 +339,10 @@ tr.km-edit td{ background:var(--sel, #e8f1fc) !important; }
 #kTable td.km-del{ width:1%; white-space:nowrap; }
 tr.km-ueber td{ background:#fde2e2 !important; }
 .sub-pers{font-size:.78rem;color:var(--muted);font-weight:400;line-height:1.25;margin-top:2px}
+.frage{border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:20px;width:min(480px,calc(100vw - 24px));box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.frage::backdrop{background:rgba(10,25,35,.45)}
+.frage h2{margin:0 0 8px;font-size:1.15rem}
+.frage p{margin:0}
 .vd-bg{position:fixed;inset:0;background:rgba(10,25,35,.45);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px;overflow:auto}
 .vd-box{background:var(--panel,#fff);color:var(--ink);border-radius:14px;max-width:720px;width:100%;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .vd-box h2{margin:0 0 6px;font-size:1.2rem}.vd-box p{margin:0 0 12px;color:var(--muted);font-size:.9rem}
@@ -728,7 +732,7 @@ $("loginForm").addEventListener("submit", function(ev){
     });
 });
 function showLoginError(m){ var e = $("loginMsg"); e.textContent = m; e.classList.remove("hidden"); }
-$("logoutBtn").addEventListener("click", function(){ sb.auth.signOut().then(function(){ location.reload(); }); });
+$("logoutBtn").addEventListener("click", function(){ verlassen(function(){ sb.auth.signOut().then(function(){ location.reload(); }); }); });
 
 function start(){
   sb.auth.getUser().then(function(r){
@@ -759,6 +763,28 @@ function start(){
   });
 }
 
+/* ---------- Ungespeicherte Änderungen: vor dem Verlassen eines Formulars nachfragen ---------- */
+var wache = null;   // offenes Formular: { stand:fn → Objekt, vorher:Objekt, speichern:fn(danach), verwerfen:fn }
+function ungespeichert(){ return !!wache && JSON.stringify(wache.stand()) !== JSON.stringify(wache.vorher); }
+/* weiter: wohin es geht. nachSpeichern === false: nach dem Speichern den normalen Ablauf des Formulars nehmen statt „weiter“ */
+function verlassen(weiter, nachSpeichern){
+  if(!ungespeichert()){ wache = null; weiter(); return; }
+  if(document.querySelector("dialog.frage")) return;
+  var w = wache, d = el("dialog", { cls:"frage no-print", "aria-labelledby":"frageTitel" });
+  function zu(){ d.close(); d.remove(); }
+  d.appendChild(el("h2", { id:"frageTitel", text:"Änderungen speichern?" }));
+  d.appendChild(el("p", { text:"Es gibt Änderungen, die noch nicht gespeichert sind." }));
+  d.appendChild(el("div", { cls:"actions" }, [
+    el("button", { cls:"btn primary", type:"button", text:"Speichern", onclick:function(){ zu(); w.speichern(nachSpeichern === false ? null : weiter); } }),
+    el("button", { cls:"btn bad", type:"button", text:"Nicht speichern", onclick:function(){ zu(); if(w.verwerfen) w.verwerfen(); if(wache === w) wache = null; weiter(); } }),
+    el("button", { cls:"btn", type:"button", text:"Weiter bearbeiten", onclick:zu })
+  ]));
+  d.addEventListener("cancel", function(e){ e.preventDefault(); zu(); });   // Esc = weiter bearbeiten
+  document.body.appendChild(d); d.showModal();
+}
+/* Fenster schließen, neu laden, Zurück-Taste: hier erlaubt der Browser nur seine eigene Meldung */
+window.addEventListener("beforeunload", function(e){ if(ungespeichert()){ e.preventDefault(); e.returnValue = ""; } });
+
 /* ---------- Reiter ---------- */
 function show(view, vonTab){
   if($("aktivPanel")){ $("aktivPanel").classList.add("hidden"); $("aktivBtn").setAttribute("aria-expanded", "false"); }
@@ -778,7 +804,7 @@ function show(view, vonTab){
   if(view === "jahr"){ if(jDaten && !vonTab) jZeigen(); else jLaden(); }
   if(view === "service"){ closeService(); loadService(); }
 }
-document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click", function(){ $("tabAuswMenu").classList.add("hidden"); $("tabAuswBtn").setAttribute("aria-expanded", "false"); show(t.getAttribute("data-view"), true); }); });
+document.querySelectorAll(".tab").forEach(function(t){ t.addEventListener("click", function(){ $("tabAuswMenu").classList.add("hidden"); $("tabAuswBtn").setAttribute("aria-expanded", "false"); verlassen(function(){ show(t.getAttribute("data-view"), true); }); }); });
 $("tabAuswBtn").addEventListener("click", function(e){ e.stopPropagation(); var auf = $("tabAuswMenu").classList.toggle("hidden") === false; $("tabAuswBtn").setAttribute("aria-expanded", auf ? "true" : "false"); });
 document.addEventListener("click", function(e){ if(!$("tabAusw").contains(e.target)){ $("tabAuswMenu").classList.add("hidden"); $("tabAuswBtn").setAttribute("aria-expanded", "false"); } });
 document.addEventListener("keydown", function(e){ if(e.key === "Escape") $("tabAuswMenu").classList.add("hidden"); });
@@ -867,7 +893,7 @@ function zurueckVomNachweis(){
 var belegHerkunft = null;
 var belegTab = "auswertung";
 function belegOeffnen(id){ var akt = document.querySelector('.tab[aria-selected="true"]'); belegTab = akt && akt.getAttribute("data-view") === "lohn" ? "lohn" : "auswertung"; belegHerkunft = "auswertung"; show("nachweise"); openDetail(id); }
-function closeDetail(){ doppeltVon = null; $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
+function closeDetail(){ wache = null; doppeltVon = null; $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
 function openDetail(id){
   sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*), serviceauftraege(id,nummer,kunde)").eq("id", id).single().then(function(r){
     if(r.error){ toast(r.error.message, true); return; }
@@ -900,6 +926,7 @@ function smallTable(head, rows, numericCols){
 }
 function t5(x){ return x ? String(x).slice(0,5) : ""; }
 function renderDetail(){
+  wache = null;
   var n = current, w = $("detailWrap");
   $("listWrap").classList.add("hidden"); w.classList.remove("hidden"); w.replaceChildren();
   var head = el("div", { cls:"head" }, [
@@ -1006,7 +1033,7 @@ function doppeltOrt(a, b){
   if(doppeltWoerter(a.baustelle).length && doppeltWoerter(b.baustelle).length) return doppeltText(a.baustelle, b.baustelle);
   return doppeltText([a.auftraggeber, a.baustelle].join(" "), [b.auftraggeber, b.baustelle].join(" "));
 }
-function doppeltPruefen(box, w, geaendert){
+function doppeltPruefen(box, w){
   var lauf = box._lauf = (box._lauf || 0) + 1;
   if(!w.datum || !w.personen.length){ box.replaceChildren(); return; }
   sb.from("nachweise").select(SELECT_LIST).eq("datum", w.datum).neq("id", w.id).then(function(r){
@@ -1024,8 +1051,7 @@ function doppeltPruefen(box, w, geaendert){
       return el("div", { cls:"scan-zu" }, [
         el("span", { text:[fmtDate(x.datum), x.auftraggeber, x.baustelle, x.auftragsnummer, t.wer.join(", ")].filter(Boolean).join(" · ") }), npill(x),
         el("button", { cls:"btn no-print", type:"button", text:"Nachweis öffnen", onclick:function(){
-          if(geaendert && !window.confirm("Nicht gespeicherte Änderungen am Scan gehen verloren. Trotzdem öffnen?")) return;
-          doppeltVon = { scan:w.id, nachweis:x.id }; openDetail(x.id);
+          verlassen(function(){ doppeltVon = { scan:w.id, nachweis:x.id }; openDetail(x.id); });
         } })
       ]);
     }))));
@@ -1177,7 +1203,7 @@ function importMenuInit(){
   menu.addEventListener("keydown", function(e){ if(e.key === "Escape"){ zu(); b.focus(); } });
   document.addEventListener("click", function(e){ if(!wrap.contains(e.target)) zu(); });
 }
-function closeService(){ $("saDetailWrap").classList.add("hidden"); $("saListWrap").classList.remove("hidden"); sa = null; }
+function closeService(){ wache = null; $("saDetailWrap").classList.add("hidden"); $("saListWrap").classList.remove("hidden"); sa = null; }
 function loadService(){
   initService();
   var st = $("saFStatus").value;
@@ -1201,24 +1227,28 @@ function loadService(){
     renderSaRows();
   });
 }
-function openService(id){
+/* behalten: Auftrag neu laden (Foto, Zuordnung), noch nicht gespeicherte Eingaben bleiben im Formular */
+function openService(id, behalten){
   if(!id){ sa = { id:null, status:"offen", kunde:"", adresse:"", telefon:"", auftragstext:"", termin:null, monteur_id:null, durchgefuehrt:"", bemerkung_intern:"" }; renderService(); return; }
   sb.from("serviceauftraege").select("*, serviceauftrag_fotos(*)").eq("id", id).single().then(function(r){
     if(r.error){ toast(r.error.message, true); return; }
-    sa = r.data;
+    var neuSa = r.data;
     sb.from("nachweise").select("id,datum,status,erstellt_von,leistung,auftraggeber,zeiten(*),regiestunden(*),werkstattstunden(*),fotos(*)").eq("serviceauftrag_id", id).order("datum").then(function(n){
-      sa._nachweise = n.data || []; renderService(); window.scrollTo(0, 0);
+      neuSa._nachweise = n.data || [];
+      if(behalten && (!sa || sa.id !== id)) return;   // inzwischen woanders hingewechselt
+      var entwurf = behalten && ungespeichert() ? wache.stand() : null;
+      sa = neuSa; renderService(entwurf); if(!behalten) window.scrollTo(0, 0);
     });
   });
 }
 function feld(label, input, wide){ return el("label", { cls:"f" + (wide ? " wide" : "") }, [label, input]); }
-function renderService(){
+function renderService(entwurf){
   var a = sa, w = $("saDetailWrap");
   $("saListWrap").classList.add("hidden"); w.classList.remove("hidden"); w.replaceChildren();
   var neu = !a.id;
   w.appendChild(el("div", { cls:"head" }, [
     el("h1", { text: neu ? "Neuer Serviceauftrag" : "Serviceauftrag " + a.nummer }), neu ? null : saPill(a.status), el("span", { cls:"sp" }),
-    neu ? null : el("button", { cls:"btn print", text:"Servicebericht", onclick:function(){ renderBericht(); } })
+    neu ? null : el("button", { cls:"btn print", text:"Servicebericht", onclick:function(){ verlassen(renderBericht); } })
   ]));
   var p = el("div", { cls:"panel pad" }); w.appendChild(p);
   var f = {
@@ -1237,6 +1267,13 @@ function renderService(){
     feld("Kunde *", f.kunde), feld("Telefon", f.telefon), feld("Adresse", f.adresse, true), feld("Termin", f.termin), feld("Zuständiger Monteur", f.monteur),
     feld("Auftrag / Störung", f.auftragstext, true), feld("Durchgeführte Arbeiten (für den Bericht)", f.durchgefuehrt, true), feld("Interne Bemerkung", f.intern, true)
   ]));
+  var danach = null, w0 = wache = {
+    stand: function(){ var o = { status:a.status }; Object.keys(f).forEach(function(k){ o[k] = f[k].value; }); return o; },
+    speichern: function(weiter){ danach = weiter; save.click(); danach = null; },
+    verwerfen: function(){ a.status = w0.vorher.status; }
+  };
+  w0.vorher = w0.stand();
+  if(entwurf){ a.status = entwurf.status; Object.keys(f).forEach(function(k){ f[k].value = entwurf[k]; }); }
   var seg = el("div", { cls:"seg" });
   Object.keys(SA_STATUS).forEach(function(k){
     seg.appendChild(el("button", { cls:"btn", type:"button", "aria-pressed": a.status === k ? "true" : "false", text:SA_STATUS[k], onclick:function(){
@@ -1245,6 +1282,7 @@ function renderService(){
   });
   p.appendChild(el("div", { cls:"sec" }, [el("h3", { text:"Status" }), seg]));
   var save = el("button", { cls:"btn primary", text: neu ? "Serviceauftrag anlegen" : "Änderungen speichern", onclick:function(){
+    var weiter = danach;
     if(!f.kunde.value.trim()){ f.kunde.focus(); toast("Bitte den Kunden eintragen.", true); return; }
     var rec = { kunde:f.kunde.value.trim(), telefon:f.telefon.value.trim() || null, adresse:f.adresse.value.trim() || null,
       termin: f.termin.value ? new Date(f.termin.value).toISOString() : null, monteur_id: f.monteur.value || null,
@@ -1255,11 +1293,13 @@ function renderService(){
       save.disabled = false;
       if(r.error){ toast("Speichern nicht möglich: " + r.error.message, true); return; }
       toast(neu ? "Serviceauftrag " + r.data.nummer + " angelegt" : "Serviceauftrag " + r.data.nummer + " gespeichert");
+      if(wache === w0) wache = null;
       if(sa !== a) return;   // inzwischen woanders hingewechselt
-      if(neu) openService(r.data.id); else { closeService(); loadService(); }
+      if(weiter){ Object.assign(a, rec); weiter(); }
+      else if(neu) openService(r.data.id); else { closeService(); loadService(); }
     });
   } });
-  var acts = el("div", { cls:"actions" }, [save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ closeService(); loadService(); window.scrollTo(0, 0); } })]);
+  var acts = el("div", { cls:"actions" }, [save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ verlassen(function(){ closeService(); loadService(); window.scrollTo(0, 0); }); } })]);
   if(!neu && can("admin")) acts.appendChild(confirmButton("Auftrag löschen", "Endgültig löschen?", function(){
     var pf = (a.serviceauftrag_fotos || []).map(function(x){ return x.pfad; });
     sb.from("serviceauftraege").delete().eq("id", a.id).then(function(r){
@@ -1291,7 +1331,7 @@ function renderService(){
   // Verknüpfte Arbeitsnachweise
   var ln = el("div", { cls:"linklist" });
   (a._nachweise || []).forEach(function(n){
-    ln.appendChild(el("div", { cls:"linkrow", tabindex:"0", onclick:function(){ zeigeNachweis(n.id); } }, [
+    ln.appendChild(el("div", { cls:"linkrow", tabindex:"0", onclick:function(){ verlassen(function(){ zeigeNachweis(n.id); }); } }, [
       el("b", { cls:"num", text:fmtDate(n.datum) }), el("span", { text:profName(n.erstellt_von) }),
       el("span", { cls:"num", text:"Arbeitszeit " + fmtH(sum(n.zeiten, function(z){ return z.stunden; })) + " Std. · Regie " + fmtH(sum(n.regiestunden, function(z){ return z.stunden; })) + " Std." }), pill(n.status)
     ]));
@@ -1305,7 +1345,7 @@ function renderService(){
     if(!zu.value) return;
     sb.from("nachweise").update({ serviceauftrag_id:a.id }).eq("id", zu.value).then(function(r){
       if(r.error){ toast("Zuordnen nicht möglich: " + r.error.message, true); return; }
-      toast("Arbeitsnachweis zugeordnet"); openService(a.id);
+      toast("Arbeitsnachweis zugeordnet"); openService(a.id, true);
     });
   });
   p.appendChild(el("div", { cls:"sec" }, [el("h3", { text:"Arbeitsnachweise (" + (a._nachweise || []).length + ")" }), ln, el("div", { cls:"no-print", style:"margin-top:8px" }, [zu])]));
@@ -1327,13 +1367,14 @@ function fotosHochladen(files){
   });
   kette.then(function(){
     toast(fehler ? done + " hochgeladen, " + fehler + " fehlgeschlagen" : (done === 1 ? "Foto hinzugefügt" : done + " Fotos hinzugefügt"), !!fehler);
-    openService(a.id);
+    openService(a.id, true);
   });
 }
 function fotoLoeschen(ft){
+  var a = sa;
   sb.from("serviceauftrag_fotos").delete().eq("id", ft.id).then(function(r){
     if(r.error){ toast("Löschen nicht möglich: " + r.error.message, true); return; }
-    sb.storage.from("service").remove([ft.pfad]); toast("Foto gelöscht"); openService(sa.id);
+    sb.storage.from("service").remove([ft.pfad]); toast("Foto gelöscht"); openService(a.id, true);
   });
 }
 function zeigeNachweis(id){
@@ -1693,6 +1734,7 @@ function renderEdit(){
   f.leistung.value = n.leistung || "";
   sb.from("serviceauftraege").select("id,nummer,kunde").order("created_at", { ascending:false }).limit(300).then(function(r){
     (r.data || []).forEach(function(a){ var o = el("option", { value:a.id, text:a.nummer + " · " + a.kunde }); if(a.id === n.serviceauftrag_id) o.selected = true; f.sa.appendChild(o); });
+    w0.vorher.sa = f.sa.value;   // Auswahl steht erst nach dem Laden fest
   });
   p.appendChild(el("div", { cls:"sa-form" }, [feld("Datum *", f.datum), feld(n.neu ? "Monteur *" : "Monteur (eingereicht von)", f.ma), feld("Auftraggeber", f.auftraggeber), feld("Baustelle", f.baustelle),
     feld("Auftragsnummer", f.nr), feld("Unterschrift Kunde (Name)", f.sig), feld("Serviceauftrag", f.sa, true), feld("Leistungsbeschreibung", f.leistung, true)]));
@@ -1737,15 +1779,23 @@ function renderEdit(){
   });
   // Beim Korrigieren mit den geänderten Werten neu prüfen (z. B. falsch gelesenes Datum)
   if(istScan){
-    var doppNeu = function(ev){
+    var doppNeu = function(){
       doppeltPruefen(dopp, { id:n.id, datum:f.datum.value, auftraggeber:f.auftraggeber.value, baustelle:f.baustelle.value, auftragsnummer:f.nr.value,
-        personen:[].concat(zeiten.get(), regie.get(), werk.get()).map(function(z){ return z.name; }).filter(Boolean) }, !!ev);
+        personen:[].concat(zeiten.get(), regie.get(), werk.get()).map(function(z){ return z.name; }).filter(Boolean) });
     };
     p.addEventListener("change", doppNeu); doppNeu();
   }
   var save = el("button", { cls:"btn" + (istScan ? "" : " primary"), type:"button", text: n.neu ? "Nachweis anlegen" : istScan ? "Speichern" : "Änderungen speichern" });
   var saveUeb = istScan ? el("button", { cls:"btn primary", type:"button", text:"Speichern und übernehmen", title:"Korrigierte Werte speichern; zählt ab jetzt in den Auswertungen" }) : null;
-  var uebernehmen = false;
+  var uebernehmen = false, danach = null;
+  var w0 = wache = {
+    stand: function(){
+      var o = {}; Object.keys(f).forEach(function(k){ o[k] = f[k].value; });
+      o.zeilen = [zeiten.get(), regie.get(), werk.get(), abw.get()]; o.fotosNeu = neu.length; o.fotosWeg = Object.keys(weg).filter(function(k){ return weg[k]; }); return o;
+    },
+    speichern: function(weiter){ danach = weiter; save.click(); danach = null; }
+  };
+  w0.vorher = w0.stand();
   if(saveUeb) saveUeb.addEventListener("click", function(){
     if(n.daten && n.daten.scan && n.daten.scan.zuordnung && f.ma.value === n.erstellt_von){ f.ma.focus(); toast("Bitte zuerst bei „Monteur“ den richtigen Mitarbeiter wählen.", true); return; }
     var falsch = p.querySelector("input.name-unbekannt");
@@ -1753,7 +1803,7 @@ function renderEdit(){
     uebernehmen = true; save.click();
   });
   save.addEventListener("click", function(){
-    var ueb = uebernehmen; uebernehmen = false;
+    var ueb = uebernehmen, weiter = danach; uebernehmen = false;
     if(!f.datum.value){ f.datum.focus(); toast("Bitte ein Datum eintragen.", true); return; }
     var zeitenWerte = zeiten.get(), abwWerte = abw.get().filter(function(a){ return a.art; });
     if(n.neu){
@@ -1781,16 +1831,17 @@ function renderEdit(){
     }).then(function(r){
       save.disabled = false; if(saveUeb) saveUeb.disabled = false;
       if(r.error){ if(n.neu && pfade.length) sb.storage.from("nachweise").remove(pfade); toast("Speichern nicht möglich: " + r.error.message, true); return; }
-      if(n.neu){ toast("Nachweis angelegt"); if(current === n) openDetail(r.data.id); return; }
+      if(wache === w0) wache = null;
+      if(n.neu){ toast("Nachweis angelegt"); if(current === n){ if(weiter) weiter(); else openDetail(r.data.id); } return; }
       if(loeschen.length) sb.storage.from("nachweise").remove(loeschen.map(function(x){ return x.pfad; }));
       if(ueb) return sb.from("nachweise").update({ status:"eingereicht", bemerkung_verwaltung:null }).eq("id", n.id).then(function(r2){
         if(r2.error){ toast("Gespeichert, aber Übernehmen nicht möglich: " + r2.error.message, true); openDetail(n.id); return; }
         toast("Korrigiert und übernommen – zählt jetzt in den Auswertungen"); if(current === n) zurueckVomNachweis();
       });
-      toast(istScan ? "Gespeichert – Zettel bleibt zum Prüfen offen" : "Nachweis gespeichert"); if(current === n) zurueckVomNachweis();
+      toast(istScan ? "Gespeichert – Zettel bleibt zum Prüfen offen" : "Nachweis gespeichert"); if(current === n){ if(weiter) weiter(); else zurueckVomNachweis(); }
     }, function(e){ save.disabled = false; if(saveUeb) saveUeb.disabled = false; toast("Foto-Upload fehlgeschlagen: " + (e && e.message || e), true); });
   });
-  p.appendChild(el("div", { cls:"actions" }, [saveUeb, save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ if(n.neu){ closeDetail(); loadList(); } else renderDetail(); } })]));
+  p.appendChild(el("div", { cls:"actions" }, [saveUeb, save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ verlassen(function(){ if(n.neu){ closeDetail(); loadList(); } else renderDetail(); }, false); } })]));
   window.scrollTo(0, 0);
 }
 
@@ -2010,14 +2061,14 @@ function aktivRender(){
 }
 function aktivInit(){
   if(!can("verwaltung")){ $("aktivBtn").classList.add("hidden"); return; }
-  $("aktivBtn").addEventListener("click", function(){
+  $("aktivBtn").addEventListener("click", function(){ verlassen(function(){
     var p = $("aktivPanel"), auf = p.classList.contains("hidden") || document.querySelector('[data-pane="nachweise"]').classList.contains("hidden");
     if(auf && document.querySelector('[data-pane="nachweise"]').classList.contains("hidden")) show("nachweise");
     if(auf) closeDetail();
     p.classList.toggle("hidden", !auf); $("aktivBtn").setAttribute("aria-expanded", auf ? "true" : "false");
     if(auf) window.scrollTo(0, 0);
     if(auf){ aktivRender(); try{ localStorage.setItem(aktivKey(), new Date().toISOString()); }catch(e){} aktivBadge(); }
-  });
+  }); });
   $("aktivClose").addEventListener("click", function(){ $("aktivPanel").classList.add("hidden"); $("aktivBtn").setAttribute("aria-expanded", "false"); });
   aktivLaden();
   setInterval(function(){ if(!document.hidden) aktivLaden(); }, 60000);
