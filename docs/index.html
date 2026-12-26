@@ -1217,7 +1217,6 @@ function renderService(){
   $("saListWrap").classList.add("hidden"); w.classList.remove("hidden"); w.replaceChildren();
   var neu = !a.id;
   w.appendChild(el("div", { cls:"head" }, [
-    el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeService(); loadService(); } }),
     el("h1", { text: neu ? "Neuer Serviceauftrag" : "Serviceauftrag " + a.nummer }), neu ? null : saPill(a.status), el("span", { cls:"sp" }),
     neu ? null : el("button", { cls:"btn print", text:"Servicebericht", onclick:function(){ renderBericht(); } })
   ]));
@@ -1260,7 +1259,7 @@ function renderService(){
       if(neu) openService(r.data.id); else { closeService(); loadService(); }
     });
   } });
-  var acts = el("div", { cls:"actions" }, [save]);
+  var acts = el("div", { cls:"actions" }, [save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ closeService(); loadService(); window.scrollTo(0, 0); } })]);
   if(!neu && can("admin")) acts.appendChild(confirmButton("Auftrag löschen", "Endgültig löschen?", function(){
     var pf = (a.serviceauftrag_fotos || []).map(function(x){ return x.pfad; });
     sb.from("serviceauftraege").delete().eq("id", a.id).then(function(r){
