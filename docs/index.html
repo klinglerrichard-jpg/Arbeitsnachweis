@@ -343,11 +343,16 @@ tr.km-ueber td{ background:#fde2e2 !important; }
 .frage::backdrop{background:rgba(10,25,35,.45)}
 .frage h2{margin:0 0 8px;font-size:1.15rem}
 .frage p{margin:0}
+/* Liste der Arbeitsnachweise nutzt auf breiten Bildschirmen den Platz links und rechts */
+@media screen and (min-width:1330px){ #listWrap>.panel:not(.aktiv-panel){ --b:min(1760px,calc(100vw - 48px)); width:var(--b); margin-left:calc((100% - var(--b)) / 2); } }
+.leist-sp{width:30%;min-width:240px}
+.leist-kurz{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+@media print{ .leist-sp{width:auto;min-width:0} .leist-kurz{display:block;overflow:visible} #listWrap th,#listWrap td{padding:5px 6px} #listWrap .tw{overflow:visible} #listWrap th{white-space:normal} #listWrap table{font-size:9pt} }
 .mark{width:44px;padding:0!important;text-align:center}
 .mark label{user-select:none;display:flex;align-items:center;justify-content:center;min-height:34px;cursor:pointer}
 .mark input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--brand)}
 tbody tr.markiert td{background:var(--sel)}
-.mark-leiste{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;background:var(--sel);color:var(--sel-ink);border-bottom:1px solid var(--sel-line)}
+.mark-leiste{position:sticky;top:0;z-index:15;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;background:var(--sel);color:var(--sel-ink);border-bottom:1px solid var(--sel-line)}
 .mark-leiste.hidden{display:none}
 .mark-leiste .exp-menu{left:0;right:auto;color:var(--ink)}
 .frage ul{margin:10px 0 0;padding-left:20px;max-height:32vh;overflow:auto}
@@ -444,13 +449,14 @@ tbody tr.markiert td{background:var(--sel)}
             <button class="btn" type="button" id="nmLeer">Markierung aufheben</button>
           </div>
           <div class="tw"><table>
-            <thead id="listHead"><tr><th class="mark no-print"><label title="Alle angezeigten Zeilen markieren"><input type="checkbox" id="nmAlle" aria-label="Alle angezeigten Zeilen markieren"></label></th><th data-sort="datum">Datum</th><th data-sort="monteur">Monteur</th><th data-sort="auftraggeber">Auftraggeber</th><th data-sort="baustelle">Baustelle / Auftrag</th><th class="r" data-sort="regie">Regiestd.</th><th class="r" data-sort="zeit">Arbeitszeit</th><th data-sort="status">Status</th></tr>
+            <thead id="listHead"><tr><th class="mark no-print"><label title="Alle angezeigten Zeilen markieren"><input type="checkbox" id="nmAlle" aria-label="Alle angezeigten Zeilen markieren"></label></th><th data-sort="datum">Datum</th><th data-sort="monteur">Monteur</th><th data-sort="auftraggeber">Auftraggeber</th><th data-sort="baustelle">Baustelle / Auftrag</th><th class="leist-sp" data-sort="leistung">Leistungsbeschreibung</th><th class="r" data-sort="regie">Regiestd.</th><th class="r" data-sort="zeit">Arbeitszeit</th><th data-sort="status">Status</th></tr>
               <tr class="filterzeile no-print">
                 <th></th>
                 <th><input type="search" id="cfDatum" placeholder="Filter" aria-label="Filter Datum"></th>
                 <th><span id="fMaWrap"><select id="fMa" aria-label="Filter Monteur"><option value="">Alle</option></select></span></th>
                 <th><input type="search" id="cfAuftr" placeholder="Filter" aria-label="Filter Auftraggeber"></th>
                 <th><input type="search" id="cfBau" placeholder="Filter" aria-label="Filter Baustelle / Auftrag"></th>
+                <th><input type="search" id="cfLeist" placeholder="Filter" aria-label="Filter Leistungsbeschreibung"></th>
                 <th></th><th></th>
                 <th><select id="fStatus" aria-label="Filter Status"><option value="">Alle</option><option value="eingereicht">Offen</option><option value="korrigiert">Korrigiert zurück</option><option value="korrektur">Zur Korrektur</option><option value="scan">Vom Scan – prüfen</option><option value="freigegeben">Freigegeben</option><option value="regie">Mit Regiestunden</option></select></th>
               </tr></thead>
@@ -857,10 +863,10 @@ function initFilters(){
   $("scanFilterAus").addEventListener("click", function(){ $("fStatus").value = ""; loadList(); });
   ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ if($("fStatus").value === "scan") $("fStatus").value = ""; nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
   nAnsichtInit();
-  ["cfDatum","cfAuftr","cfBau"].forEach(function(id){ $(id).addEventListener("input", renderList); });
+  ["cfDatum","cfAuftr","cfBau","cfLeist"].forEach(function(id){ $(id).addEventListener("input", renderList); });
   stundenInit();
 }
-var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,status,erstellt_von,korrigiert_am,regiestunden(stunden,mitarbeiter_name),zeiten(stunden,mitarbeiter_name),werkstattstunden(stunden,mitarbeiter_name)";
+var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,leistung,status,erstellt_von,korrigiert_am,regiestunden(stunden,mitarbeiter_name),zeiten(stunden,mitarbeiter_name),werkstattstunden(stunden,mitarbeiter_name)";
 function loadList(){
   var q = sb.from("nachweise").select(SELECT_LIST).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(1000);
   // Scans zum Prüfen immer vollständig zeigen – unabhängig vom Zeitraum (Zettel können älter sein)
@@ -875,7 +881,7 @@ function loadList(){
   var qScan = sb.from("nachweise").select("id", { count:"exact", head:true }).eq("status", "scan");
   var maId = $("fMa").value, maName = maId ? nameKey(profName(maId)) : "";
   var body = $("listBody");
-  body.replaceChildren(el("tr", null, [el("td", { colspan:8, cls:"empty", text:"Lädt …" })]));
+  body.replaceChildren(el("tr", null, [el("td", { colspan:9, cls:"empty", text:"Lädt …" })]));
   Promise.all([q, qScan]).then(function(res){
     var r = res[0], scanGesamt = res[1] && !res[1].error ? (res[1].count || 0) : null;
     if(r.error){ toast("Nachweise konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
@@ -1955,7 +1961,7 @@ function markZeigen(name){
   var n = Object.keys(da).length, alle = $(name + "Alle");
   $(m.body).querySelectorAll(".mark input").forEach(function(c){ var an = !!da[c.getAttribute("data-id")]; c.checked = an; c.closest("tr").classList.toggle("markiert", an); });
   alle.checked = n > 0 && n === m.zeilen.length; alle.indeterminate = n > 0 && n < m.zeilen.length; alle.disabled = !m.zeilen.length;
-  $(name + "Anz").textContent = n === 1 ? "1 Zeile markiert" : n + " Zeilen markiert"; $(name + "Leiste").classList.toggle("hidden", !n);
+  $(name + "Anz").textContent = n === 1 ? "1 Zeile markiert" : n + " Zeilen markiert"; $(name + "Leiste").classList.toggle("hidden", !n); $(name + "Leiste").style.top = document.querySelector(".top").offsetHeight + "px";   // unter der festen Kopfzeile
   if(name === "nm"){
     var ms = markierte("nm");
     $("nmFrei").disabled = !ms.some(function(x){ return x.status === "eingereicht"; }); $("nmAuf").disabled = !ms.some(function(x){ return x.status === "freigegeben"; });
@@ -2086,6 +2092,7 @@ function sortKoepfe(theadId, name, neuZeichnen){
 var LIST_GET = {
   datum:function(n){ return n.datum; }, monteur:function(n){ return profName(n.erstellt_von); }, auftraggeber:function(n){ return n.auftraggeber; },
   baustelle:function(n){ return [n.baustelle, n.auftragsnummer].filter(Boolean).join(" · "); },
+  leistung:function(n){ return n.leistung; },
   regie:function(n){ return sum(n.regiestunden, function(y){ return y.stunden; }); }, zeit:function(n){ return sum(n.zeiten, function(y){ return y.stunden; }); },
   status:function(n){ return STATUS_RANG[(n.status === "eingereicht" && n.korrigiert_am) ? "korrigiert" : n.status]; }
 };
@@ -2097,13 +2104,14 @@ var SA_GET = {
 var listRows = [], saRows = [];
 function renderList(){
   var body = $("listBody"); body.replaceChildren(); MARK.nm.zeilen = [];
-  var fD = $("cfDatum").value.trim().toLowerCase(), fA = $("cfAuftr").value.trim().toLowerCase(), fB = $("cfBau").value.trim().toLowerCase();
+  var fD = $("cfDatum").value.trim().toLowerCase(), fA = $("cfAuftr").value.trim().toLowerCase(), fB = $("cfBau").value.trim().toLowerCase(), fL = $("cfLeist").value.trim().toLowerCase();
   var zeilen = listRows.filter(function(n){
     return (!fD || fmtDate(n.datum).indexOf(fD) >= 0 || String(n.datum).indexOf(fD) >= 0)
         && (!fA || String(n.auftraggeber || "").toLowerCase().indexOf(fA) >= 0)
-        && (!fB || [n.baustelle, n.auftragsnummer].filter(Boolean).join(" ").toLowerCase().indexOf(fB) >= 0);
+        && (!fB || [n.baustelle, n.auftragsnummer].filter(Boolean).join(" ").toLowerCase().indexOf(fB) >= 0)
+        && (!fL || String(n.leistung || "").toLowerCase().indexOf(fL) >= 0);
   });
-  if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:8, cls:"empty", text: listRows.length ? "Keine Nachweise für diese Spaltenfilter." : "Keine Nachweise für diese Auswahl." })])); markZeigen("nm"); return; }
+  if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:9, cls:"empty", text: listRows.length ? "Keine Nachweise für diese Spaltenfilter." : "Keine Nachweise für diese Auswahl." })])); markZeigen("nm"); return; }
   (MARK.nm.zeilen = sortieren(zeilen, LIST_GET, SORT.list)).forEach(function(n, i){
     body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openDetail(n.id); }, onkeydown:function(e){ if(e.key === "Enter") openDetail(n.id); } }, [
       markZelle("nm", n, i, fmtDate(n.datum) + " " + (n.auftraggeber || "")),
@@ -2111,6 +2119,7 @@ function renderList(){
       monteurZelle(n),
       el("td", { text: n.auftraggeber || "" }),
       el("td", { text: [n.baustelle, n.auftragsnummer].filter(Boolean).join(" · ") }),
+      el("td", { cls:"leist-sp" }, [el("div", { cls:"leist-kurz", title:n.leistung || null, text:n.leistung || "" })]),
       stundenZelle(n.regiestunden),
       stundenZelle(n.zeiten),
       el("td", null, [npill(n)])
@@ -3206,6 +3215,12 @@ function exportPdf(btn, titel){
     toast("PDF heruntergeladen");
   }, function(){ toast("PDF-Erstellung konnte nicht geladen werden – bitte Internetverbindung prüfen.", true); });
 }
+/* Nachweis-Liste mit Leistungsbeschreibung im Querformat drucken (auch über Strg + P); alles andere bleibt im Hochformat */
+(function(){
+  var quer = el("style", { text:"@page{size:A4 landscape;margin:10mm}" });
+  window.addEventListener("beforeprint", function(){ if($("listWrap").offsetParent !== null) document.head.appendChild(quer); else quer.remove(); });
+  window.addEventListener("afterprint", function(){ quer.remove(); });
+})();
 function exportDrucken(titel, nurMark){
   if(nurMark){ document.body.classList.add("nur-markierte"); window.addEventListener("afterprint", function(){ document.body.classList.remove("nur-markierte"); }, { once:true }); }
   $("printTitle").textContent = titel + " · gedruckt am " + fmtDate(iso(new Date())); window.print();
