@@ -51,6 +51,9 @@ main{max-width:1280px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-ri
 .head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:14px}
 .head h1{font-size:1.6rem}
 .head .sp{flex:1}
+/* Knöpfe rechts oben in allen Listen gleich groß */
+.head.liste>.btn,.head.liste>.exp>.btn{width:196px;height:38px;padding:0 10px;justify-content:center;white-space:nowrap}
+@media (max-width:760px){ .head.liste>h1{width:100%} .head.liste>.sp{display:none} .head.liste>.btn,.head.liste>.exp{flex:1 1 100%} .head.liste>.btn,.head.liste>.exp>.btn{width:100%} }
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
 .pad{padding:16px}
 
@@ -207,7 +210,7 @@ tr.ausgewaehlt td{background:var(--sel)}
 .exp-menu button small{color:var(--muted);font-weight:500}
 .exp-menu button:hover,.exp-menu button:focus-visible{background:var(--brand-soft)}
 #saImpMenu{min-width:min(340px,86vw)}
-@media (max-width:560px){ #listWrap>.head h1,#saListWrap>.head h1{width:100%} #saListWrap>.head{position:relative} #saImp{position:static} #saImpMenu{left:0;right:0;min-width:0} }
+@media (max-width:560px){ #listWrap>.head h1,#saListWrap>.head h1{width:100%} #saImpMenu{left:0;right:0;min-width:0} }
 .exp-menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 .beleg-link{all:unset;cursor:pointer;color:var(--brand);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:2px 4px;border-radius:4px}
 .beleg-link:hover,.beleg-link:focus-visible{background:var(--sel);color:var(--sel-ink);text-decoration:none}
@@ -388,7 +391,8 @@ tr.km-ueber td{ background:#fde2e2 !important; }
     <!-- NACHWEISE -->
     <section data-pane="nachweise">
       <div id="listWrap">
-        <div class="head"><h1>Arbeitsnachweise</h1><span class="sp"></span>
+        <div class="head liste"><h1>Arbeitsnachweise</h1><span class="sp"></span>
+          <button class="btn primary no-print hidden" type="button" id="nwNeuBtn">Neuer Nachweis</button>
           <button class="btn primary no-print hidden" type="button" id="nwImpBtn">Importieren</button>
           <button class="btn print" data-print="Arbeitsnachweise">Drucken</button>
         </div>
@@ -438,7 +442,8 @@ tr.km-ueber td{ background:#fde2e2 !important; }
     <!-- SERVICEAUFTRÄGE -->
     <section data-pane="service" class="hidden">
       <div id="saListWrap">
-        <div class="head"><h1>Serviceaufträge</h1><span class="sp"></span>
+        <div class="head liste"><h1>Serviceaufträge</h1><span class="sp"></span>
+          <button class="btn primary no-print" type="button" id="saNewBtn">Neuen Auftrag erstellen</button>
           <div class="exp no-print" id="saImp">
             <button class="btn primary" type="button" id="saImpBtn" aria-haspopup="menu" aria-expanded="false">Importieren ▾</button>
             <div class="exp-menu hidden" role="menu" id="saImpMenu">
@@ -446,8 +451,6 @@ tr.km-ueber td{ background:#fde2e2 !important; }
               <button type="button" role="menuitem" id="erpFileBtn">Excel-Datei importieren<small>.xls, .xlsx, .csv</small></button>
               <button type="button" role="menuitem" id="erpConnectBtn">ERP-Ordner verbinden</button>
               <div class="erp-ordner" id="erpOrdner"></div>
-              <hr>
-              <button type="button" role="menuitem" id="saNewBtn">Neuer Serviceauftrag<small>von Hand anlegen</small></button>
             </div>
             <input type="file" id="erpFile" accept=".xls,.xlsx,.csv" multiple class="hidden">
           </div>
@@ -493,7 +496,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
 
     <!-- AUSWERTUNG -->
     <section data-pane="auswertung" class="hidden">
-      <div class="head"><h1 id="aTitel">Stundenauswertung</h1><span class="sp"></span>
+      <div class="head liste"><h1 id="aTitel">Stundenauswertung</h1><span class="sp"></span>
         <button class="btn hidden" id="aLohnBtn" aria-pressed="false" hidden>Lohnvorbereitungsliste</button>
         <button class="btn" id="aReload">Aktualisieren</button>
         <button class="btn print" data-print="Stundenauswertung">Drucken</button>
@@ -541,7 +544,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
 
     <!-- MITARBEITER -->
     <section data-pane="km" class="hidden">
-      <div class="head"><h1>KM-Geld</h1><span class="sp"></span>
+      <div class="head liste"><h1>KM-Geld</h1><span class="sp"></span>
         <button class="btn" id="kReload">Aktualisieren</button>
         <button class="btn print" data-print="KM-Geld">Drucken</button>
       </div>
@@ -594,7 +597,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
     </section>
 
     <section data-pane="jahr" class="hidden">
-      <div class="head"><h1 id="jTitel">Jahreszusammenstellung</h1><span class="sp"></span>
+      <div class="head liste"><h1 id="jTitel">Jahreszusammenstellung</h1><span class="sp"></span>
         <button class="btn" id="jReload">Aktualisieren</button>
         <button class="btn print" data-print="Jahreszusammenstellung">Drucken</button>
       </div>
@@ -634,7 +637,7 @@ tr.km-ueber td{ background:#fde2e2 !important; }
     </section>
 
     <section data-pane="mitarbeiter" class="hidden">
-      <div class="head"><h1>Mitarbeiter</h1><span class="sp"></span><button class="btn print" data-print="Mitarbeiterliste">Drucken</button></div>
+      <div class="head liste"><h1>Mitarbeiter</h1><span class="sp"></span><button class="btn print" data-print="Mitarbeiterliste">Drucken</button></div>
       <div class="panel pad no-print" style="margin-bottom:14px" id="maAnlegen">
         <h3 style="margin-bottom:10px">Mitarbeiter anlegen</h3>
         <form id="newMaForm" class="formrow">
@@ -796,6 +799,7 @@ function initFilters(){
   $("fBis").value = iso(now);
   ["fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
   $("nwImpBtn").classList.toggle("hidden", !can("verwaltung")); $("nwImpBtn").addEventListener("click", zettelDialog);
+  $("nwNeuBtn").classList.toggle("hidden", !can("verwaltung")); $("nwNeuBtn").addEventListener("click", neuerNachweis);
   $("scanFilterAus").addEventListener("click", function(){ $("fStatus").value = ""; loadList(); });
   ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ if($("fStatus").value === "scan") $("fStatus").value = ""; nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
   nAnsichtInit();
@@ -912,7 +916,7 @@ function renderDetail(){
   w.append(head, p);
   if(n.korrigiert_am) p.appendChild(el("div", { cls:"note korr" }, [el("b", { text:"Korrigiert eingereicht: " }), new Date(n.korrigiert_am).toLocaleString("de-AT") + (n.bemerkung_verwaltung ? " · Ihre Rückmeldung war: „" + n.bemerkung_verwaltung + "“" : "")]));
   if(n.nachgetragen_am) p.appendChild(el("div", { cls:"note korr" }, [el("b", { text:"Vom Monteur nachträglich geändert: " }), new Date(n.nachgetragen_am).toLocaleString("de-AT") + " – Unterschiede siehe „Was wurde geändert“"]));
-  if(n.bearbeitet_am) p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" }, [el("b", { text:"Vom Büro bearbeitet: " }), new Date(n.bearbeitet_am).toLocaleString("de-AT") + " von " + profName(n.bearbeitet_von)]));
+  if(n.bearbeitet_am) p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" }, [el("b", { text: vomBueroAngelegt(n) && (n._fassungen || []).length < 2 ? "Vom Büro angelegt: " : "Vom Büro bearbeitet: " }), new Date(n.bearbeitet_am).toLocaleString("de-AT") + " von " + profName(n.bearbeitet_von)]));
   if(n.status === "korrektur" && n.bemerkung_verwaltung) p.appendChild(el("div", { cls:"note" }, [el("b", { text:"Rückmeldung an den Monteur: " }), n.bemerkung_verwaltung]));
   if(n.daten && n.daten.scan) p.appendChild(scanHinweis(n));
   var unbek = unbekannteNamen(n);
@@ -1633,23 +1637,55 @@ function zeilenEditor(cols, rows, onRow){
       .filter(function(o){ return Object.keys(o).some(function(k){ return o[k] !== "" && k !== "art" && k !== "einheit" && k !== "position"; }) || (o.art && o.art !== ""); });
   } };
 }
+/* ---------- Neuer Nachweis: leeres Formular, gespeichert wird erst beim Klick auf „Nachweis anlegen“ ---------- */
+function neuerNachweis(){
+  belegHerkunft = null; doppeltVon = null;
+  current = { neu:true, id:null, client_id:"buero-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), status:"eingereicht", datum:iso(new Date()), erstellt_von:"", zeiten:[{}] };
+  $("listWrap").classList.add("hidden"); $("detailWrap").classList.remove("hidden"); renderEdit();
+}
+function vomBueroAngelegt(n){ return /^buero-/.test(n.client_id || ""); }
+/* Formularstand für die App, damit der Monteur den Nachweis bei „Zur Korrektur“ ausgefüllt öffnet (Aufbau wie scan_entwurf_auffrischen) */
+function appEntwurf(q){
+  var abw = {}, kurz = { urlaub:"Url", krankenstand:"Kr", schule:"Sc" };
+  q.abwesenheiten.forEach(function(a){
+    var k = kurz[a.art], t = a.tag || q.datum;
+    if(k){ abw["abw" + k + "An"] = true; if(!abw["abw" + k + "Von"] || t < abw["abw" + k + "Von"]) abw["abw" + k + "Von"] = t; if(!abw["abw" + k + "Bis"] || t > abw["abw" + k + "Bis"]) abw["abw" + k + "Bis"] = t; }
+    if(a.art === "feiertag") abw.abwFeiertag = true;
+    if(a.art === "fortzahlung"){ abw.abwFortz = true; abw.abwFortzStd = String(a.menge || "").replace(".", ","); }
+  });
+  return { header:{ auftraggeber:q.auftraggeber, datum:q.datum, adresse:q.baustelle, auftragsnr:q.auftragsnummer, geschoss:"", raum:"", leistung:q.leistung, beschreibung:"", sigName:q.unterschrift_name },
+    zeit:q.zeiten.map(function(z){ return { beginn:z.beginn, ende:z.ende, pause:z.pause, name:z.name }; }),
+    regie:q.regie.map(function(z){ return { std:z.stunden.replace(".", ","), name:z.name }; }),
+    ws:q.werkstatt.map(function(z){ return { beginn:z.beginn, ende:z.ende, name:z.name, desc:z.beschreibung }; }),
+    cal:{}, zulage:q.abwesenheiten.some(function(a){ return a.art === "zulage"; }), sig:null, abwNeu:abw };
+}
+function nachweisAnlegen(n, q){
+  // Anlegen geht nur auf den eigenen Namen, Monteur und Zeiten setzt nachweis_bearbeiten in einem Schritt
+  return sb.from("nachweise").insert({ client_id:n.client_id, erstellt_von:me.id, datum:q.datum, status:"eingereicht", daten:appEntwurf(q) }).select("id").single().then(function(r){
+    if(r.error) return r;
+    var id = r.data.id; q.id = id;
+    function weg(e){ return sb.from("nachweise").delete().eq("id", id).then(function(){ return { error:e }; }, function(){ return { error:e }; }); }   // nichts Halbfertiges zurücklassen
+    return sb.rpc("nachweis_bearbeiten", { p:q }).then(function(r2){ return r2.error ? weg(r2.error) : { data:{ id:id } }; }, weg);
+  });
+}
 function renderEdit(){
   var n = current, w = $("detailWrap");
   w.replaceChildren();
   var namen = profiles.map(function(p){ return p.name; }).filter(Boolean);
   w.appendChild(datalist("dlPos", POSITIONEN)); w.appendChild(datalist("dlNamen", namen));
   var istScan = n.status === "scan";
-  w.appendChild(el("div", { cls:"head" }, [el("h1", { text: istScan ? "Scan prüfen und korrigieren" : "Nachweis bearbeiten" }), pill(n.status), el("span", { cls:"sp" })]));
+  w.appendChild(el("div", { cls:"head" }, [el("h1", { text: n.neu ? "Neuer Nachweis" : istScan ? "Scan prüfen und korrigieren" : "Nachweis bearbeiten" }), n.neu ? null : pill(n.status), el("span", { cls:"sp" })]));
   var p = el("div", { cls:"panel pad" }); w.appendChild(p);
   if(istScan && n.daten && n.daten.scan) p.appendChild(scanHinweis(n, true));
   var dopp = el("div"); if(istScan) p.appendChild(dopp);
   p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" },
-    [istScan && n.daten && n.daten.scan && n.daten.scan.quelle === "import" ? "Werte vom Zettel hier eintragen. Mit „Speichern“ bleibt der Zettel zum Prüfen offen, mit „Speichern und übernehmen“ zählt er sofort in den Auswertungen."
+    [n.neu ? "Der Nachweis wird erst mit „Nachweis anlegen“ gespeichert und zählt dann sofort in den Auswertungen. Er erscheint auch in der App des gewählten Monteurs."
+     : istScan && n.daten && n.daten.scan && n.daten.scan.quelle === "import" ? "Werte vom Zettel hier eintragen. Mit „Speichern“ bleibt der Zettel zum Prüfen offen, mit „Speichern und übernehmen“ zählt er sofort in den Auswertungen."
      : istScan ? "Werte mit dem Original-Scan vergleichen und falsch gelesene Felder hier ändern. Mit „Speichern“ bleibt der Zettel zum Prüfen offen (der Mitarbeiter sieht die korrigierten Werte in der App), mit „Speichern und übernehmen“ zählt er sofort in den Auswertungen."
      : "Änderungen werden mit Datum und Ihrem Namen protokolliert. Das ursprüngliche PDF bleibt als Stand beim Einreichen erhalten."]));
   var f = {
     datum: el("input", { type:"date", value:n.datum || "" }),
-    ma: el("select", null, profiles.map(function(x){ var o = el("option", { value:x.id, text:x.name || x.email }); if(x.id === n.erstellt_von) o.selected = true; return o; })),
+    ma: el("select", null, (n.neu ? [el("option", { value:"", text:"– Monteur wählen –" })] : []).concat(profiles.filter(function(x){ return !n.neu || (!istGeloescht(x) && x.aktiv !== false); }).map(function(x){ var o = el("option", { value:x.id, text:x.name || x.email }); if(x.id === n.erstellt_von) o.selected = true; return o; }))),
     auftraggeber: el("input", { value:n.auftraggeber || "" }), baustelle: el("input", { value:n.baustelle || "" }),
     nr: el("input", { value:n.auftragsnummer || "" }), sig: el("input", { value:n.unterschrift_name || "" }),
     sa: el("select", null, [el("option", { value:"", text:"– kein Serviceauftrag –" })]),
@@ -1659,7 +1695,7 @@ function renderEdit(){
   sb.from("serviceauftraege").select("id,nummer,kunde").order("created_at", { ascending:false }).limit(300).then(function(r){
     (r.data || []).forEach(function(a){ var o = el("option", { value:a.id, text:a.nummer + " · " + a.kunde }); if(a.id === n.serviceauftrag_id) o.selected = true; f.sa.appendChild(o); });
   });
-  p.appendChild(el("div", { cls:"sa-form" }, [feld("Datum *", f.datum), feld("Monteur (eingereicht von)", f.ma), feld("Auftraggeber", f.auftraggeber), feld("Baustelle", f.baustelle),
+  p.appendChild(el("div", { cls:"sa-form" }, [feld("Datum *", f.datum), feld(n.neu ? "Monteur *" : "Monteur (eingereicht von)", f.ma), feld("Auftraggeber", f.auftraggeber), feld("Baustelle", f.baustelle),
     feld("Auftragsnummer", f.nr), feld("Unterschrift Kunde (Name)", f.sig), feld("Serviceauftrag", f.sa, true), feld("Leistungsbeschreibung", f.leistung, true)]));
   var pos = [["",""]].concat(POSITIONEN.map(function(x){ return [x, x]; }));
   var zeiten = zeilenEditor([{ key:"position", label:"Position", list:"dlPos", w:120 }, { key:"name", label:"Name", list:"dlNamen", w:150 }, { key:"beginn", label:"Beginn", type:"time" },
@@ -1678,6 +1714,14 @@ function renderEdit(){
   [["Arbeitszeiten", zeiten], ["Regiestunden", regie], ["Werkstattstunden", werk], ["Sonstiges (Krankenstand, Urlaub, Zulage …)", abw]].forEach(function(x){
     p.appendChild(el("div", { cls:"sec" }, [el("h3", { text:x[0] }), x[1].el]));
   });
+  if(n.neu){
+    // Monteur gleich in die erste Arbeitszeit-Zeile übernehmen, solange dort kein anderer Name eingetragen wurde
+    var autoName = "", ersteZeile = zeiten.el.querySelector('input[list="dlNamen"]');
+    f.ma.addEventListener("change", function(){
+      if(!ersteZeile || ersteZeile.value !== autoName) return;
+      autoName = f.ma.value ? profName(f.ma.value) : ""; ersteZeile.value = autoName; ersteZeile.dispatchEvent(new Event("input"));
+    });
+  }
   // Fotos
   var weg = {}, neu = [];
   var grid = el("div", { cls:"photos" }), neuInfo = el("span", { style:"color:var(--muted);font-size:.85rem;margin-left:8px" });
@@ -1700,7 +1744,7 @@ function renderEdit(){
     };
     p.addEventListener("change", doppNeu); doppNeu();
   }
-  var save = el("button", { cls:"btn" + (istScan ? "" : " primary"), type:"button", text: istScan ? "Speichern" : "Änderungen speichern" });
+  var save = el("button", { cls:"btn" + (istScan ? "" : " primary"), type:"button", text: n.neu ? "Nachweis anlegen" : istScan ? "Speichern" : "Änderungen speichern" });
   var saveUeb = istScan ? el("button", { cls:"btn primary", type:"button", text:"Speichern und übernehmen", title:"Korrigierte Werte speichern; zählt ab jetzt in den Auswertungen" }) : null;
   var uebernehmen = false;
   if(saveUeb) saveUeb.addEventListener("click", function(){
@@ -1712,6 +1756,14 @@ function renderEdit(){
   save.addEventListener("click", function(){
     var ueb = uebernehmen; uebernehmen = false;
     if(!f.datum.value){ f.datum.focus(); toast("Bitte ein Datum eintragen.", true); return; }
+    var zeitenWerte = zeiten.get(), abwWerte = abw.get().filter(function(a){ return a.art; });
+    if(n.neu){
+      zeitenWerte = zeitenWerte.filter(function(z){ return z.beginn || z.ende || z.stunden; });   // Zeile nur mit Namen ist kein Eintrag
+      if(!f.ma.value){ f.ma.focus(); toast("Bitte den Monteur wählen.", true); return; }
+      var falschN = p.querySelector("input.name-unbekannt");
+      if(falschN){ falschN.focus(); toast("„" + falschN.value.trim() + "“ steht nicht in der Mitarbeiterliste. Bitte den richtigen Namen wählen.", true); return; }
+      if(!f.auftraggeber.value.trim() && !zeitenWerte.length && !regie.get().length && !werk.get().length && !abwWerte.length){ f.auftraggeber.focus(); toast("Bitte den Auftraggeber oder Stunden eintragen.", true); return; }
+    }
     save.disabled = true; if(saveUeb) saveUeb.disabled = true; toast("Wird gespeichert …");
     var basis = (f.ma.value || n.erstellt_von) + "/" + (n.client_id || n.id) + "/", pfade = [], kette = Promise.resolve();
     neu.forEach(function(fl, i){
@@ -1722,13 +1774,15 @@ function renderEdit(){
     });
     var loeschen = (n.fotos || []).filter(function(x){ return weg[x.id]; });
     kette.then(function(){
-      return sb.rpc("nachweis_bearbeiten", { p:{ id:n.id, datum:f.datum.value, erstellt_von:f.ma.value, auftraggeber:f.auftraggeber.value.trim(), baustelle:f.baustelle.value.trim(),
+      var q = { id:n.id, datum:f.datum.value, erstellt_von:f.ma.value, auftraggeber:f.auftraggeber.value.trim(), baustelle:f.baustelle.value.trim(),
         auftragsnummer:f.nr.value.trim(), unterschrift_name:f.sig.value.trim(), leistung:f.leistung.value.trim(), serviceauftrag_id:f.sa.value,
-        zeiten:zeiten.get(), regie:regie.get(), werkstatt:werk.get(), abwesenheiten:abw.get().filter(function(a){ return a.art; }),
-        fotos_loeschen:loeschen.map(function(x){ return x.id; }), fotos_neu:pfade } });
+        zeiten:zeitenWerte, regie:regie.get(), werkstatt:werk.get(), abwesenheiten:abwWerte,
+        fotos_loeschen:loeschen.map(function(x){ return x.id; }), fotos_neu:pfade };
+      return n.neu ? nachweisAnlegen(n, q) : sb.rpc("nachweis_bearbeiten", { p:q });
     }).then(function(r){
       save.disabled = false; if(saveUeb) saveUeb.disabled = false;
-      if(r.error){ toast("Speichern nicht möglich: " + r.error.message, true); return; }
+      if(r.error){ if(n.neu && pfade.length) sb.storage.from("nachweise").remove(pfade); toast("Speichern nicht möglich: " + r.error.message, true); return; }
+      if(n.neu){ toast("Nachweis angelegt"); if(current === n) openDetail(r.data.id); return; }
       if(loeschen.length) sb.storage.from("nachweise").remove(loeschen.map(function(x){ return x.pfad; }));
       if(ueb) return sb.from("nachweise").update({ status:"eingereicht", bemerkung_verwaltung:null }).eq("id", n.id).then(function(r2){
         if(r2.error){ toast("Gespeichert, aber Übernehmen nicht möglich: " + r2.error.message, true); openDetail(n.id); return; }
@@ -1737,7 +1791,7 @@ function renderEdit(){
       toast(istScan ? "Gespeichert – Zettel bleibt zum Prüfen offen" : "Nachweis gespeichert"); if(current === n) zurueckVomNachweis();
     }, function(e){ save.disabled = false; if(saveUeb) saveUeb.disabled = false; toast("Foto-Upload fehlgeschlagen: " + (e && e.message || e), true); });
   });
-  p.appendChild(el("div", { cls:"actions" }, [saveUeb, save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ renderDetail(); } })]));
+  p.appendChild(el("div", { cls:"actions" }, [saveUeb, save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ if(n.neu){ closeDetail(); loadList(); } else renderDetail(); } })]));
   window.scrollTo(0, 0);
 }
 
@@ -1783,6 +1837,7 @@ function unterschiede(alt, neu){
   return out;
 }
 function fassungenAnzeigen(p, n, fassungen){
+  if(vomBueroAngelegt(n)) fassungen = (fassungen || []).slice(0, -1);   // älteste Fassung ist das leere Formular beim Anlegen
   if(!fassungen || !fassungen.length) return;
   var box = el("div", { cls:"sec diff-box" });
   var sel = el("select", { "aria-label":"Fassung zum Vergleichen" }, fassungen.map(function(f, i){
@@ -1917,7 +1972,7 @@ function aktivGesehen(){ try{ return localStorage.getItem(aktivKey()) || ""; }ca
 function aktivLaden(){
   if(!can("verwaltung")) return;
   var seit = new Date(Date.now() - 30 * 864e5).toISOString();
-  sb.from("nachweise").select("id,datum,auftraggeber,erstellt_von,status,created_at,korrigiert_am,nachgetragen_am")
+  sb.from("nachweise").select("id,client_id,datum,auftraggeber,erstellt_von,status,created_at,korrigiert_am,nachgetragen_am")
     .or("created_at.gte." + seit + ",korrigiert_am.gte." + seit + ",nachgetragen_am.gte." + seit).order("created_at", { ascending:false }).limit(300).then(function(r){
     if(r.error) return;
     var ev = [];
@@ -1944,7 +1999,7 @@ function aktivRender(){
   if(!aktivEvents.length){ list.appendChild(el("div", { cls:"empty", text:"In den letzten 30 Tagen keine Aktivitäten." })); return; }
   aktivEvents.forEach(function(e){
     var n = e.n, wer = profName(n.erstellt_von);
-    var text = e.art === "korrigiert" ? wer + " hat den Nachweis korrigiert zurückgeschickt" : e.art === "geaendert" ? wer + " hat den Nachweis nachträglich geändert" : wer + " hat einen Nachweis eingereicht";
+    var text = e.art === "korrigiert" ? wer + " hat den Nachweis korrigiert zurückgeschickt" : e.art === "geaendert" ? wer + " hat den Nachweis nachträglich geändert" : vomBueroAngelegt(n) ? "Büro hat einen Nachweis für " + wer + " angelegt" : wer + " hat einen Nachweis eingereicht";
     list.appendChild(el("div", { cls:"aktiv-item" + (e.zeit > g ? " ungelesen" : "") + (e.art === "korrigiert" ? " korr" : ""), tabindex:"0",
       onclick:function(){ $("aktivPanel").classList.add("hidden"); openDetail(n.id); }, onkeydown:function(ev){ if(ev.key === "Enter"){ $("aktivPanel").classList.add("hidden"); openDetail(n.id); } } }, [
       el("span", { cls:"aktiv-icon", text: e.art === "korrigiert" ? "↺" : e.art === "geaendert" ? "✎" : "＋", "aria-hidden":"true" }),
