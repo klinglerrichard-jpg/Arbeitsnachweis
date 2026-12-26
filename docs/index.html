@@ -936,13 +936,13 @@ function renderDetail(){
     doppeltVon && doppeltVon.nachweis === n.id ? el("button", { cls:"btn no-print", text:"← Zurück zum Scan", onclick:function(){ var id = doppeltVon.scan; doppeltVon = null; openDetail(id); } }) : null,
     el("h1", { text:"Arbeitsnachweis vom " + fmtDate(n.datum) }), npill(n), el("span", { cls:"sp" }),
     can("verwaltung") ? el("button", { cls:"btn primary no-print", text: n.status === "scan" ? "Werte korrigieren" : "Bearbeiten", onclick:function(){ renderEdit(); } }) : null,
-    n.pdf_pfad ? el("button", { cls:"btn", text: n.bearbeitet_am ? "PDF (Stand beim Einreichen)" : "PDF öffnen", onclick:function(){ openFile(n.pdf_pfad); } }) : null,
-    el("button", { cls:"btn print", text:"Drucken", onclick:function(){ $("printTitle").textContent = "Arbeitsnachweis · gedruckt am " + fmtDate(iso(new Date())); window.print(); } })
+    n.pdf_pfad ? el("button", { cls:"btn no-print", text: n.bearbeitet_am ? "PDF (Stand beim Einreichen)" : "PDF öffnen", onclick:function(){ openFile(n.pdf_pfad); } }) : null,
+    el("button", { cls:"btn print no-print", text:"Drucken", onclick:function(){ $("printTitle").textContent = "Arbeitsnachweis · gedruckt am " + fmtDate(iso(new Date())); window.print(); } })
   ]);
   var p = el("div", { cls:"panel pad" });
   w.append(head, p);
   if(n.korrigiert_am) p.appendChild(el("div", { cls:"note korr" }, [el("b", { text:"Korrigiert eingereicht: " }), new Date(n.korrigiert_am).toLocaleString("de-AT") + (n.bemerkung_verwaltung ? " · Ihre Rückmeldung war: „" + n.bemerkung_verwaltung + "“" : "")]));
-  if(n.nachgetragen_am) p.appendChild(el("div", { cls:"note korr" }, [el("b", { text:"Vom Monteur nachträglich geändert: " }), new Date(n.nachgetragen_am).toLocaleString("de-AT") + " – Unterschiede siehe „Was wurde geändert“"]));
+  if(n.nachgetragen_am) p.appendChild(el("div", { cls:"note korr" }, [el("b", { text:"Vom Monteur nachträglich geändert: " }), new Date(n.nachgetragen_am).toLocaleString("de-AT"), el("span", { cls:"no-print", text:" – Unterschiede siehe „Was wurde geändert“" })]));
   if(n.bearbeitet_am) p.appendChild(el("div", { cls:"note", style:"border-left-color:var(--brand);background:var(--brand-soft);color:var(--ink)" }, [el("b", { text: vomBueroAngelegt(n) && (n._fassungen || []).length < 2 ? "Vom Büro angelegt: " : "Vom Büro bearbeitet: " }), new Date(n.bearbeitet_am).toLocaleString("de-AT") + " von " + profName(n.bearbeitet_von)]));
   if(n.status === "korrektur" && n.bemerkung_verwaltung) p.appendChild(el("div", { cls:"note" }, [el("b", { text:"Rückmeldung an den Monteur: " }), n.bemerkung_verwaltung]));
   if(n.daten && n.daten.scan) p.appendChild(scanHinweis(n));
@@ -1889,7 +1889,7 @@ function unterschiede(alt, neu){
 function fassungenAnzeigen(p, n, fassungen){
   if(vomBueroAngelegt(n)) fassungen = (fassungen || []).slice(0, -1);   // älteste Fassung ist das leere Formular beim Anlegen
   if(!fassungen || !fassungen.length) return;
-  var box = el("div", { cls:"sec diff-box" });
+  var box = el("div", { cls:"sec diff-box no-print" });
   var sel = el("select", { "aria-label":"Fassung zum Vergleichen" }, fassungen.map(function(f, i){
     return el("option", { value:String(i), text:"Stand vor " + (f.anlass === "buero" ? "der Bearbeitung durch das Büro" : f.anlass === "nachtrag" ? "der Änderung durch den Monteur" : "der Korrektur durch den Monteur") + " (" + new Date(f.erstellt_am).toLocaleString("de-AT") + ")" });
   }));
