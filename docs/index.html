@@ -286,6 +286,21 @@ tr.ausgewaehlt td{background:var(--sel)}
 }
 .km-neu-t{ font-weight:700; margin:0; padding:14px 16px 0; }
 .panel + .panel{ margin-top:14px; }
+#baPanel{ margin-bottom:18px; }
+.ba-kopf{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); }
+.ba-kopf h2{ font-size:1.25rem; margin:0; } .ba-kopf .sp{ flex:1; }
+.ba-info{ color:var(--muted); font-size:.85rem; }
+.ba-alle{ display:flex; align-items:center; gap:6px; font-size:.85rem; color:var(--muted); cursor:pointer; }
+#baFilter{ padding:6px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:.9rem; width:180px; background:var(--surface); color:var(--ink); }
+.ba-tw{ max-height:340px; overflow:auto; }
+.ba-tw td.akt{ white-space:nowrap; text-align:right; } .ba-tw td.akt .btn{ padding:4px 9px; font-size:.8rem; }
+.ba-tw td.besch{ max-width:360px; white-space:pre-wrap; color:var(--muted); font-size:.88rem; }
+.ba-tw tr.zu td{ opacity:.65; }
+.ba-hinweis{ padding:8px 16px 12px; font-size:.8rem; color:var(--muted); }
+.pill.abgeschlossen{ background:var(--bg); color:var(--muted); border:1px solid var(--line); }
+.ba-dlg .sa-form{ margin:12px 0; } .ba-dlg{ width:min(640px,calc(100vw - 24px)); }
+.ba-dlg input, .ba-dlg textarea{ font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink); text-transform:none; letter-spacing:0; font-weight:400; }
+.ba-dlg .actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
 .km-neu .filters{ align-items:flex-end; }
 .km-zahl input,.km-zahl select{ width:90px; } .km-zweck input{ min-width:220px; }
 .km-route{ font-size:.9rem; margin-top:8px; min-height:1.2em; color:var(--ink); }
@@ -391,7 +406,7 @@ tbody tr.markiert td{background:var(--sel)}
       <div class="brand"><img src="klingler-logo.jpg" alt=""><b>Arbeitsnachweis</b></div>
       <div class="who"><button class="tab konto-tab" role="tab" data-view="konto" title="Mein Konto – Passwort ändern">👤 <span id="meName"></span></button><span class="rolle" id="meRolle"></span><button class="linkbtn" id="themeBtn" title="Hell / Dunkel umschalten"></button><button class="linkbtn" id="logoutBtn">Abmelden</button></div>
       <nav class="tabs" role="tablist">
-        <button class="tab" role="tab" data-view="nachweise">Arbeitsnachweise</button>
+        <button class="tab" role="tab" data-view="nachweise">Baustellen-Aufträge</button>
         <button class="tab" role="tab" data-view="service" data-min="verwaltung">Serviceaufträge</button>
         <div class="tab-gruppe" id="tabAusw">
           <button class="tab-gruppe-btn" type="button" aria-haspopup="menu" aria-expanded="false" id="tabAuswBtn">Auswertungen <span aria-hidden="true">▾</span><small id="tabAuswAkt"></small></button>
@@ -414,6 +429,18 @@ tbody tr.markiert td{background:var(--sel)}
     <!-- NACHWEISE -->
     <section data-pane="nachweise">
       <div id="listWrap">
+        <div class="panel no-print hidden" id="baPanel" role="region" aria-labelledby="baTitel">
+          <div class="ba-kopf"><h2 id="baTitel">Baustellen-Aufträge</h2><span class="ba-info" id="baInfo"></span><span class="sp"></span>
+            <label class="ba-alle"><input type="checkbox" id="baAlle"> abgeschlossene zeigen</label>
+            <input type="search" id="baFilter" placeholder="Filter" aria-label="Baustellen-Aufträge filtern">
+            <button class="btn print" type="button" id="baDruck">Drucken</button>
+            <button class="btn primary" type="button" id="baNeuBtn">Neuer Baustellen-Auftrag</button></div>
+          <div class="tw ba-tw"><table>
+            <thead><tr><th>Nr.</th><th>Auftraggeber</th><th>Adresse / Baustelle</th><th>Beschreibung</th><th class="r">Nachweise</th><th>Status</th><th></th></tr></thead>
+            <tbody id="baBody"></tbody>
+          </table></div>
+          <div class="ba-hinweis">Offene Baustellen-Aufträge sehen alle Monteure in der App unter „Auftrag · Baustelle“ und schreiben ihre Arbeitsnachweise dazu.</div>
+        </div>
         <div class="suche no-print" id="nwSuche" role="search">
           <input type="search" id="nwSuchFeld" autocomplete="off" placeholder="Alle Arbeitsnachweise durchsuchen: Kunde, Baustelle, Auftragsnummer, Leistung, Monteur, Datum" aria-label="Alle Arbeitsnachweise durchsuchen: Kunde, Baustelle, Auftragsnummer, Leistung, Monteur, Datum">
           <div class="suche-info hidden" id="nwSuchInfo"><span id="nwSuchText" role="status"></span><button class="btn hidden" type="button" id="nwSuchFilter">Filter aufheben</button><button class="btn" type="button" id="nwSuchEnde">Suche beenden</button></div>
@@ -845,7 +872,7 @@ function show(view, vonTab){
   if(view === "lohn" && !vonTab){ $("aTitel").textContent = "Lohnvorbereitungsliste"; loadAuswertung(); return; }
   if(view === "lohn"){ aStand.lohn = true; aStand.modus = "monat"; ausLohnliste = false; aMarkieren = null; $("aMa").value = ""; $("aTitel").textContent = "Lohnvorbereitungsliste"; loadAuswertung(); return; }
   if(view === "auswertung" && vonTab){ aStand.lohn = false; ausLohnliste = false; aMarkieren = null; $("aTitel").textContent = "Stundenauswertung"; }
-  if(view === "nachweise"){ closeDetail(); loadList(); }
+  if(view === "nachweise"){ closeDetail(); loadList(); baLaden(); }
   if(view === "auswertung") loadAuswertung();
   if(view === "mitarbeiter") renderMitarbeiter();
   if(view === "km") kmLaden();
@@ -866,6 +893,98 @@ document.querySelectorAll("[data-print]").forEach(function(b){
   exportMenu(b);
 });
 
+/* ---------- Baustellen-Aufträge (App: „Auftrag · Baustelle“) ---------- */
+var baDaten = [], baZahl = {};
+var BA_STATUS = { offen:"Offen", abgeschlossen:"Abgeschlossen" };
+function baInit(){
+  if(!can("verwaltung")) return;
+  $("baNeuBtn").addEventListener("click", function(){ baDialog({ status:"offen" }); });
+  $("baAlle").addEventListener("change", baLaden);
+  $("baFilter").addEventListener("input", baZeigen);
+  $("baDruck").addEventListener("click", baDrucken);
+}
+function baLaden(){
+  if(!can("verwaltung")){ $("baPanel").classList.add("hidden"); return; }
+  $("baPanel").classList.remove("hidden");
+  var q = sb.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse,beschreibung,status,created_at").order("status", { ascending:false }).order("auftraggeber");
+  if(!$("baAlle").checked) q = q.eq("status", "offen");
+  Promise.all([q, sb.from("nachweise").select("baustellen_auftrag_id").not("baustellen_auftrag_id", "is", null).limit(20000)]).then(function(r){
+    if(r[0].error){ $("baBody").replaceChildren(el("tr", null, [el("td", { colspan:"7", cls:"empty", text:"Baustellen-Aufträge nicht verfügbar: " + r[0].error.message })])); return; }
+    baDaten = r[0].data || []; baZahl = {};
+    (r[1].data || []).forEach(function(n){ baZahl[n.baustellen_auftrag_id] = (baZahl[n.baustellen_auftrag_id] || 0) + 1; });
+    baZeigen();
+  });
+}
+function baGefiltert(){
+  var q = $("baFilter").value.trim().toLowerCase();
+  return baDaten.filter(function(b){ return !q || [b.nummer, b.auftraggeber, b.adresse, b.beschreibung].join(" ").toLowerCase().indexOf(q) >= 0; });
+}
+function baZeigen(){
+  var body = $("baBody"), liste = baGefiltert(); body.replaceChildren();
+  var offen = baDaten.filter(function(b){ return b.status === "offen"; }).length;
+  $("baInfo").textContent = offen === 1 ? "1 offener Auftrag" : offen + " offene Aufträge";
+  if(!liste.length) body.appendChild(el("tr", null, [el("td", { colspan:"7", cls:"empty", text: baDaten.length ? "Kein Auftrag passt zum Filter." : "Noch keine Baustellen-Aufträge. Mit „Neuer Baustellen-Auftrag“ anlegen – die Monteure sehen sie dann in der App." })]));
+  liste.forEach(function(b){
+    var z = baZahl[b.id] || 0;
+    body.appendChild(el("tr", { cls: b.status === "offen" ? "" : "zu" }, [
+      el("td", { cls:"num", text:b.nummer || "–" }), el("td", null, [el("b", { text:b.auftraggeber })]), el("td", { text:b.adresse || "" }),
+      el("td", { cls:"besch", text:b.beschreibung || "" }),
+      el("td", { cls:"r" }, [z ? el("button", { cls:"linkbtn", type:"button", title:"Arbeitsnachweise zu diesem Auftrag suchen", text:String(z), onclick:function(){ baNachweiseSuchen(b); } }) : "0"]),
+      el("td", null, [el("span", { cls:"pill " + b.status, text:BA_STATUS[b.status] || b.status })]),
+      el("td", { cls:"akt" }, [
+        el("button", { cls:"btn", type:"button", text:"Bearbeiten", onclick:function(){ baDialog(b); } }), " ",
+        el("button", { cls:"btn", type:"button", text: b.status === "offen" ? "Abschließen" : "Wieder öffnen", onclick:function(){ baStatus(b, b.status === "offen" ? "abgeschlossen" : "offen"); } })
+      ])
+    ]));
+  });
+}
+function baNachweiseSuchen(b){
+  var f = $("nwSuchFeld"); f.value = b.nummer || b.auftraggeber;
+  f.dispatchEvent(new KeyboardEvent("keydown", { key:"Enter" })); f.scrollIntoView({ behavior:"smooth", block:"start" });
+}
+function baStatus(b, st){
+  sb.from("baustellen_auftraege").update({ status:st }).eq("id", b.id).then(function(r){
+    if(r.error){ toast(r.error.message, true); return; }
+    toast(st === "offen" ? "Auftrag wieder geöffnet – in der App sichtbar" : "Auftrag abgeschlossen – in der App nicht mehr sichtbar"); baLaden();
+  });
+}
+function baDialog(b){
+  var neu = !b.id, d = el("dialog", { cls:"frage ba-dlg no-print", "aria-labelledby":"baDlgTitel" });
+  var f = { nummer: el("input", { value:b.nummer || "", placeholder:"z. B. aus VenDoc" }), auftraggeber: el("input", { value:b.auftraggeber || "", required:"required" }),
+            adresse: el("input", { value:b.adresse || "", placeholder:"Straße, PLZ Ort" }), beschreibung: el("textarea", { rows:"4", placeholder:"Was ist auf der Baustelle zu tun? Erscheint in der App." }) };
+  f.beschreibung.value = b.beschreibung || "";
+  function zu(){ d.close(); d.remove(); }
+  var aktionen = [
+    el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:zu }),
+    el("button", { cls:"btn primary", type:"button", text: neu ? "Auftrag anlegen" : "Speichern", onclick:function(){
+      var o = { nummer: f.nummer.value.trim() || null, auftraggeber: f.auftraggeber.value.trim(), adresse: f.adresse.value.trim() || null, beschreibung: f.beschreibung.value.trim() || null };
+      if(!o.auftraggeber){ toast("Bitte den Auftraggeber eintragen.", true); f.auftraggeber.focus(); return; }
+      var dup = o.nummer && baDaten.find(function(x){ return x.id !== b.id && x.nummer && x.nummer.toLowerCase() === o.nummer.toLowerCase(); });
+      if(dup && !confirm("Die Auftragsnummer " + o.nummer + " gibt es schon (" + dup.auftraggeber + "). Trotzdem speichern?")) return;
+      (neu ? sb.from("baustellen_auftraege").insert(o) : sb.from("baustellen_auftraege").update(o).eq("id", b.id)).then(function(r){
+        if(r.error){ toast(r.error.message, true); return; }
+        zu(); toast(neu ? "Baustellen-Auftrag angelegt – in der App sichtbar" : "Gespeichert"); baLaden();
+      });
+    } })
+  ];
+  if(!neu && can("admin")) aktionen.unshift(el("button", { cls:"btn bad", type:"button", text:"Löschen", onclick:function(){
+    if(!confirm("Baustellen-Auftrag „" + b.auftraggeber + "“ endgültig löschen? Die Arbeitsnachweise dazu bleiben erhalten.")) return;
+    sb.from("baustellen_auftraege").delete().eq("id", b.id).then(function(r){ if(r.error){ toast(r.error.message, true); return; } zu(); toast("Gelöscht"); baLaden(); });
+  } }));
+  d.appendChild(el("h2", { id:"baDlgTitel", text: neu ? "Neuer Baustellen-Auftrag" : "Baustellen-Auftrag bearbeiten" }));
+  d.appendChild(el("div", { cls:"sa-form" }, [feld("Auftragsnummer", f.nummer), feld("Auftraggeber *", f.auftraggeber), feld("Adresse / Baustelle", f.adresse, true), feld("Beschreibung", f.beschreibung, true)]));
+  d.appendChild(el("div", { cls:"actions" }, aktionen));
+  d.addEventListener("cancel", function(e){ e.preventDefault(); zu(); });
+  document.body.appendChild(d); d.showModal(); (neu ? f.auftraggeber : f.beschreibung).focus();
+}
+function baDrucken(){
+  var esc = function(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]; }); };
+  var zeilen = baGefiltert().map(function(b){ return "<tr><td>" + esc(b.nummer) + "</td><td><b>" + esc(b.auftraggeber) + "</b></td><td>" + esc(b.adresse) + "</td><td>" + esc(b.beschreibung) + "</td><td style='text-align:right'>" + (baZahl[b.id] || 0) + "</td><td>" + esc(BA_STATUS[b.status]) + "</td></tr>"; }).join("");
+  var w = window.open("", "_blank"); if(!w){ toast("Bitte Pop-ups für das Portal erlauben.", true); return; }
+  w.document.write("<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><title>Baustellen-Aufträge</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 14px;color:#555;font-size:12px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccc;padding:5px 7px;text-align:left;vertical-align:top}th{background:#eef2f6}.dr{position:fixed;top:16px;right:16px;padding:10px 18px;font-size:15px;font-weight:700;background:#1f4f7a;color:#fff;border:0;border-radius:6px;cursor:pointer}@media print{.dr{display:none}}</style></head><body><button class='dr' onclick='window.print()'>Drucken</button><h1>Baustellen-Aufträge</h1><p>Installationen Klingler GmbH · Stand " + fmtDate(iso(new Date())) + "</p><table><thead><tr><th>Nr.</th><th>Auftraggeber</th><th>Adresse / Baustelle</th><th>Beschreibung</th><th>Nachweise</th><th>Status</th></tr></thead><tbody>" + (zeilen || "<tr><td colspan='6'>Keine Aufträge</td></tr>") + "</tbody></table></body></html>");
+  w.document.close();
+}
+
 /* ---------- Nachweise ---------- */
 function initFilters(){
   var now = new Date();
@@ -876,7 +995,7 @@ function initFilters(){
   $("nwNeuBtn").classList.toggle("hidden", !can("verwaltung")); $("nwNeuBtn").addEventListener("click", neuerNachweis);
   $("scanFilterAus").addEventListener("click", function(){ $("fStatus").value = ""; loadList(); });
   ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ if(!sucht("nw") && $("fStatus").value === "scan") $("fStatus").value = ""; nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
-  nAnsichtInit(); sucheInit("nw");
+  nAnsichtInit(); sucheInit("nw"); baInit();
   ["cfDatum","cfAuftr","cfBau","cfLeist"].forEach(function(id){ $(id).addEventListener("input", renderList); });
   stundenInit();
 }
