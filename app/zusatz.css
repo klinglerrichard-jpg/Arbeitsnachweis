@@ -158,3 +158,23 @@
   .tabbar .tab{ position:relative; } .tabbar .tab[hidden]{ display:none !important; }
   .tab-mark{ position:absolute; top:4px; right:calc(50% - 20px); min-width:15px; height:15px; border-radius:999px; font-size:10px; line-height:15px; font-weight:800; text-align:center; color:#fff; display:none; }
   .tab-mark.ok{ display:block; background:#2e8b57; } .tab-mark.fehlt{ display:block; background:#d93025; }
+  /* Dezember 27: Auftrag/Baustelle + Serviceauftrag/Reparatur in der Leiste, Meine Nachweise/Stunden oben */
+  .acct-bar{ gap:6px; }
+  .acct-bar .bar-zwei{ display:inline-flex; flex-direction:column; align-items:flex-start; line-height:1.1; padding:4px 10px; border-radius:10px; text-align:left; }
+  .acct-bar .bar-zwei small{ font-size:.66rem; font-weight:500; opacity:.8; }
+  .acct-bar .bar-zwei .zahl{ position:absolute; margin:-8px 0 0 0; }
+  .acct-bar #baBtn, .acct-bar #saBtn{ position:relative; }
+  .acct-bar #baBtn .zahl, .acct-bar #saBtn .zahl{ top:-4px; right:-6px; margin:0; }
+  .acct-bar #acctBtn{ margin-left:auto; }
+  .kopf-knoepfe{ display:flex; gap:6px; margin-left:auto; flex:none; }
+  .kopf-btn{ position:relative; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.12); color:#fff; border-radius:9px; padding:4px 8px; font:inherit; font-size:.7rem; font-weight:700; line-height:1.15; text-align:center; cursor:pointer; min-width:64px; }
+  .kopf-btn .zahl{ position:absolute; top:-6px; right:-6px; background:#d93025; color:#fff; border-radius:999px; padding:0 6px; font-size:.68rem; line-height:16px; }
+  .sa-zu{ align-self:flex-start; font-size:.72rem; font-weight:700; padding:2px 8px; border-radius:999px; background:#eef1f4; color:#4a5a67; }
+  .sa-zu.mir{ background:#e4f3e9; color:#1d6b3e; }
+  .my-item[hidden]{ display:none !important; }
+  .my-suche[hidden]{ display:none; }
+  .ba-banner{ background:#e8f4ec; color:#1d5a36; border-left-color:#2e8b57; }
+  .ba-banner button{ color:#1d5a36; }
+  .vorschlag.ba b::before{ content:"Baustelle · "; color:#2e8b57; font-weight:600; }
+  .vorschlag.sa b::before{ content:"Service · "; }
+  .topbar:has(.kopf-knoepfe) h1{ font-size:1.05rem; }

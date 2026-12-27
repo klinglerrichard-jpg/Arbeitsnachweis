@@ -12,8 +12,9 @@
   <div class="acct-bar" id="acctBar" hidden>
     <span class="who" id="acctWho"></span>
     <span class="outbox-badge" id="outboxBadge" hidden></span>
-    <button type="button" id="saBtn">Aufträge</button>
-    <button type="button" id="myListBtn">Meine Nachweise</button>
+    <button type="button" id="baBtn" class="bar-zwei">Auftrag<small>Baustelle</small></button>
+    <button type="button" id="saBtn" class="bar-zwei">Serviceauftrag<small>Reparatur</small></button>
+    <button type="button" id="myListBtn">Meine<br>Nachweise</button>
     <button type="button" id="acctBtn">Konto</button>
     <button type="button" id="updBarBtn" class="upd-btn" hidden>Update</button>
   </div>
@@ -28,11 +29,23 @@
     <button type="button" id="korrCancel">Korrektur abbrechen und neues Formular</button>
   </div>
 
-  <!-- Meine Aufträge -->
+  <!-- Baustellen-Aufträge -->
+  <div class="sheet-backdrop" id="baSheet" hidden>
+    <div class="sheet" role="dialog" aria-labelledby="baTitle">
+      <div class="sheet-title" id="baTitle">Aufträge · Baustellen</div>
+      <div class="sheet-sub">Vom Büro im Portal angelegt – antippen, um den Arbeitsnachweis dazu zu schreiben</div>
+      <input type="search" id="baSuche" class="my-suche" placeholder="Suchen: Auftraggeber, Nummer, Adresse …" autocomplete="off" hidden>
+      <div class="my-list" id="baList"></div>
+      <button type="button" class="ghost-btn" id="baClose">Schließen</button>
+    </div>
+  </div>
+
+  <!-- Serviceaufträge -->
   <div class="sheet-backdrop" id="saSheet" hidden>
     <div class="sheet" role="dialog" aria-labelledby="saTitle">
-      <div class="sheet-title" id="saTitle">Meine Aufträge</div>
-      <div class="sheet-sub">Serviceaufträge, die dir das Büro zugeteilt hat</div>
+      <div class="sheet-title" id="saTitle">Serviceaufträge · Reparaturen</div>
+      <div class="sheet-sub">Alle offenen Serviceaufträge, deine zuerst</div>
+      <input type="search" id="saSuche" class="my-suche" placeholder="Suchen: Nummer, Kunde, Adresse …" autocomplete="off" hidden>
       <div class="my-list" id="saList"></div>
       <button type="button" class="ghost-btn" id="saClose">Schließen</button>
     </div>

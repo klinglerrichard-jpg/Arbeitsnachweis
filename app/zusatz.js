@@ -8,7 +8,7 @@
   var sbc = null;
   try{ sbc = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:true, autoRefreshToken:true, storageKey:"arbeitsnachweis-anmeldung" } }); }catch(e){ sbc = null; }
   var account = { user:null, profile:null };
-  var CLIENT_KEY = "arbeitsnachweis-client-id", SENT_KEY = "arbeitsnachweis-gesendet", KORR_KEY = "arbeitsnachweis-korrektur", SA_KEY = "arbeitsnachweis-serviceauftrag";
+  var CLIENT_KEY = "arbeitsnachweis-client-id", SENT_KEY = "arbeitsnachweis-gesendet", KORR_KEY = "arbeitsnachweis-korrektur", SA_KEY = "arbeitsnachweis-serviceauftrag", BA_KEY = "arbeitsnachweis-baustelle";
 
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function lsSet(k, v){ try{ if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){} }
@@ -17,8 +17,9 @@
     return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
   }
   function clientId(){ var c = lsGet(CLIENT_KEY); if(!c){ c = neueId(); lsSet(CLIENT_KEY, c); } return c; }
-  function formularNeu(){ lsSet(CLIENT_KEY, null); lsSet(SENT_KEY, null); lsSet(KORR_KEY, null); lsSet(SA_KEY, null); zeigeKorrektur(); zeigeAuftrag(); }
+  function formularNeu(){ lsSet(CLIENT_KEY, null); lsSet(SENT_KEY, null); lsSet(KORR_KEY, null); lsSet(SA_KEY, null); lsSet(BA_KEY, null); zeigeKorrektur(); zeigeAuftrag(); }
   function aktSa(){ try{ return JSON.parse(lsGet(SA_KEY) || "null"); }catch(e){ return null; } }
+  function aktBa(){ try{ return JSON.parse(lsGet(BA_KEY) || "null"); }catch(e){ return null; } }
   function fmtD(d){ if(!d) return ""; var p = String(d).slice(0,10).split("-"); return p[2] + "." + p[1] + "." + p[0]; }
 
   /* ---------- Daten aus dem Formular für die Datenbank ---------- */
@@ -33,6 +34,7 @@
     try{ var kk = JSON.parse(lsGet(KORR_KEY) || "null"); if(kk && kk.art === "nachtrag") d.nachtrag = true; }catch(e){}
     var sa = aktSa();
     if(sa){ d.serviceauftrag_id = sa.id; if(sa.kunde) d.auftraggeber = sa.kunde; if(sa.nummer) d.auftragsnummer = sa.nummer; }
+    var ba = aktBa(); if(ba && !sa) d.baustellen_auftrag_id = ba.id;
     ZEIT_ROWS.forEach(function(pos, i){
       var b = val("z"+i+"beginn"), e = val("z"+i+"ende"), n = val("z"+i+"name").trim();
       if(!b && !e && !n) return;
@@ -200,7 +202,7 @@
     }
     sendBtn.disabled = true; ergebnis("Wird gesendet …", "wait");
     var item = { client_id:d.client_id, uid:account.user.id, erstellt:new Date().toISOString(), version:Date.now(), payload:d, pdf:pdfState.blob,
-                 korr:lsGet(KORR_KEY), sa:lsGet(SA_KEY), fotosDaten:photos.slice(),
+                 korr:lsGet(KORR_KEY), sa:lsGet(SA_KEY), ba:lsGet(BA_KEY), fotosDaten:photos.slice(),
                  fotos: (lsGet(KORR_KEY) && !photos.length) ? [] : photos.map(function(ph){ return dataUrlZuBlob(ph.data); }) };
     obPut(item).then(function(){
       lsSet(SENT_KEY, d.client_id);
@@ -269,6 +271,7 @@
       : n.art === "scan" ? { art:"scan", datum:n.datum, unsicher:(n.daten && n.daten.scan && n.daten.scan.unsicher) || [] }
       : { art:"korrektur", datum:n.datum, bemerkung:n.bemerkung_verwaltung || "" }));
     if(n.serviceauftrag_id) lsSet(SA_KEY, JSON.stringify({ id:n.serviceauftrag_id, nummer:n.auftragsnummer || "", kunde:n.auftraggeber || "", adresse:"" }));
+    else if(n.baustellen_auftrag_id) lsSet(BA_KEY, JSON.stringify({ id:n.baustellen_auftrag_id, nummer:n.auftragsnummer || "", auftraggeber:n.auftraggeber || "", adresse:"" }));
     zeigeKorrektur(); zeigeAuftrag(); showScreen("auftrag");
     document.getElementById("mySheet").hidden = true;
     toast(n.art === "nachtrag" ? "Nachweis zum Ändern geladen" : n.art === "scan" ? "Zettel vom Scan geladen – bitte prüfen" : "Nachweis zum Korrigieren geladen");
@@ -743,7 +746,7 @@
       photos = (o.fotosDaten || []).slice(); renderPhotos(); savePhotos();
       Object.keys(CAL_KEYS).forEach(renderCal); recalcAll();
       lsSet(CLIENT_KEY, o.client_id); lsSet(SENT_KEY, null);
-      lsSet(KORR_KEY, o.korr || null); lsSet(SA_KEY, o.sa || null);
+      lsSet(KORR_KEY, o.korr || null); lsSet(SA_KEY, o.sa || null); lsSet(BA_KEY, o.ba || null);
       zeigeKorrektur(); zeigeAuftrag(); saveDraft();
       return obDel(o.client_id);
     }).then(function(){
@@ -787,7 +790,7 @@
     var list = document.getElementById("myList"); list.textContent = "Lädt …";
     document.getElementById("mySuche").value = "";
     document.getElementById("mySheet").hidden = false;
-    Promise.all([obAll(), sbc.from("nachweise").select("id,client_id,datum,auftraggeber,auftragsnummer,serviceauftrag_id,status,bemerkung_verwaltung,daten,pdf_pfad,created_at,bearbeitet_am").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(100)])
+    Promise.all([obAll(), sbc.from("nachweise").select("id,client_id,datum,auftraggeber,auftragsnummer,serviceauftrag_id,baustellen_auftrag_id,status,bemerkung_verwaltung,daten,pdf_pfad,created_at,bearbeitet_am").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).order("created_at", { ascending:false }).limit(100)])
       .then(function(res){
         meineDaten = [];
         res[0].forEach(function(o){
@@ -874,13 +877,16 @@
       if(a){ var soll = id === "auftraggeber" ? a.kunde : a.nummer; if(soll && f.value !== soll){ f.value = soll; } }
     });
     if(a){ document.getElementById("saBannerTitel").textContent = "Serviceauftrag " + a.nummer; document.getElementById("saBannerText").textContent = a.kunde + (a.adresse ? ", " + a.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
+    var b = a ? null : aktBa(), sb_ = document.getElementById("saBanner");
+    sb_.classList.toggle("ba-banner", !!b);
+    if(b){ sb_.hidden = false; document.getElementById("saBannerTitel").textContent = "Baustellen-Auftrag" + (b.nummer ? " " + b.nummer : ""); document.getElementById("saBannerText").textContent = b.auftraggeber + (b.adresse ? ", " + b.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
   }
-  document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); zeigeAuftrag(); toast("Zuordnung aufgehoben"); });
+  document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); zeigeAuftrag(); toast("Zuordnung aufgehoben"); });
   function auftragsZahl(){
     if(!sbc || !account.user) return;
     sbc.from("serviceauftraege").select("id", { count:"exact", head:true }).eq("monteur_id", account.user.id).in("status", ["offen","in_bearbeitung"]).then(function(r){
       var b = document.getElementById("saBtn");
-      b.textContent = "Aufträge";
+      b.innerHTML = "Serviceauftrag<small>Reparatur</small>";
       if(!r.error && r.count){ var z = document.createElement("span"); z.className = "zahl"; z.textContent = String(r.count); b.appendChild(z); }
     });
   }
@@ -900,7 +906,7 @@
       };
     });
   }
-  function parkSchluessel(){ if(lsGet(KORR_KEY) && lsGet(CLIENT_KEY)) return "korr:" + lsGet(CLIENT_KEY); var a = aktSa(); return a ? "sa:" + a.id : "frei"; }
+  function parkSchluessel(){ if(lsGet(KORR_KEY) && lsGet(CLIENT_KEY)) return "korr:" + lsGet(CLIENT_KEY); var a = aktSa(); if(a) return "sa:" + a.id; var b = aktBa(); return b ? "ba:" + b.id : "frei"; }
   function formularHatInhalt(){
     if(photos.length) return true;
     var leer = true;
@@ -912,7 +918,7 @@
     if(lsGet(SENT_KEY) && lsGet(SENT_KEY) === lsGet(CLIENT_KEY)) return Promise.resolve(false);
     if(!formularHatInhalt()) return Promise.resolve(false);
     saveDraft();
-    var snap = { sa: aktSa(), draft: lsGet(STORAGE_KEY), photos: photos.slice(), client: lsGet(CLIENT_KEY), korr: lsGet(KORR_KEY),
+    var snap = { sa: aktSa(), ba: aktBa(), draft: lsGet(STORAGE_KEY), photos: photos.slice(), client: lsGet(CLIENT_KEY), korr: lsGet(KORR_KEY),
                  titel: val("auftraggeber") || "", gespeichert: Date.now() };
     return parkDo("readwrite", function(st){ return st.put(snap, parkSchluessel()); }).then(function(){ return true; }, function(){ return false; });
   }
@@ -931,7 +937,7 @@
     photos = (snap.photos || []).slice(); renderPhotos(); savePhotos();
     Object.keys(CAL_KEYS).forEach(renderCal); recalcAll();
     lsSet(CLIENT_KEY, snap.client); lsSet(SENT_KEY, null); lsSet(KORR_KEY, snap.korr);
-    lsSet(SA_KEY, snap.sa ? JSON.stringify(snap.sa) : null);
+    lsSet(SA_KEY, snap.sa ? JSON.stringify(snap.sa) : null); lsSet(BA_KEY, snap.ba ? JSON.stringify(snap.ba) : null);
     zeigeKorrektur(); zeigeAuftrag(); saveDraft();
   }
   function wechseln(key, neuAnlegen){
@@ -941,7 +947,7 @@
         if(snap){ wiederherstellen(snap); parkLoeschen(key); }
         else neuAnlegen();
         showScreen("auftrag");
-        document.getElementById("saSheet").hidden = true;
+        document.getElementById("saSheet").hidden = true; document.getElementById("baSheet").hidden = true;
         return { weiter: !!snap, geparkt: geparktOk && vorher !== key };
       });
     });
@@ -970,18 +976,23 @@
     var offenKey = parkSchluessel();
     geparkt().then(function(park){
     var freiSnap = park["frei"];
-    sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,telefon,auftragstext,termin,status").eq("monteur_id", account.user.id).in("status", ["offen","in_bearbeitung"]).order("termin", { ascending:true, nullsFirst:false }).then(function(r){
+    sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,telefon,auftragstext,termin,status,monteur_id").in("status", ["offen","in_bearbeitung"]).order("termin", { ascending:true, nullsFirst:false }).limit(300).then(function(r){
       list.textContent = "";
       if(r.error){ var e = document.createElement("div"); e.className = "send-result err"; e.textContent = "Aufträge nicht erreichbar – kein Netz?"; list.appendChild(e); return; }
-      (r.data || []).forEach(function(a){
+      var alle = (r.data || []).slice(), uid = account.user.id;
+      alle.sort(function(x, y){ return (x.monteur_id === uid ? 0 : 1) - (y.monteur_id === uid ? 0 : 1); });
+      saSuche.value = ""; saSuche.hidden = alle.length < 6;
+      alle.forEach(function(a){
         var extra = [];
+        var zu = document.createElement("span"); zu.className = "sa-zu" + (a.monteur_id === uid ? " mir" : "");
+        zu.textContent = a.monteur_id === uid ? "Dir zugeteilt" : a.monteur_id ? "Anderer Monteur zugeteilt" : "Noch niemand zugeteilt"; extra.push(zu);
         if(a.termin){ var t = document.createElement("span"); t.className = "d"; t.textContent = "Termin: " + fmtTerminApp(a.termin); extra.push(t); }
         if(a.adresse){ var ad = document.createElement("span"); ad.className = "d"; ad.textContent = a.adresse; extra.push(ad); }
         if(a.auftragstext){ var tx = document.createElement("div"); tx.className = "sa-text"; tx.textContent = a.auftragstext; extra.push(tx); }
         var links = document.createElement("div"); links.className = "sa-links";
         if(a.telefon){ var tb = document.createElement("button"); tb.type = "button"; tb.textContent = "Anrufen " + a.telefon; tb.addEventListener("click", function(){ aussenOeffnen("tel:" + a.telefon.replace(/[^\d+]/g, "")); }); links.appendChild(tb); }
         if(a.adresse){ var mb = document.createElement("button"); mb.type = "button"; mb.textContent = "Route"; mb.addEventListener("click", function(){ aussenOeffnen("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(a.adresse)); }); links.appendChild(mb); }
-        if(a.status === "offen"){ var bb = document.createElement("button"); bb.type = "button"; bb.textContent = "Begonnen"; bb.addEventListener("click", function(){
+        if(a.status === "offen" && (!a.monteur_id || a.monteur_id === uid)){ var bb = document.createElement("button"); bb.type = "button"; bb.textContent = "Begonnen"; bb.addEventListener("click", function(){
           sbc.from("serviceauftraege").update({ status:"in_bearbeitung" }).eq("id", a.id).then(function(x){ if(x.error){ toast("Nicht möglich: " + x.error.message, true); return; } toast("Auftrag in Bearbeitung"); document.getElementById("saBtn").click(); });
         }); links.appendChild(bb); }
         extra.push(links);
@@ -995,9 +1006,11 @@
         nb.textContent = istOffen ? "Zum Formular" : istAngefangen ? "Weiterschreiben" : "Arbeitsnachweis dazu schreiben";
         nb.addEventListener("click", function(){ auftragUebernehmen(a); });
         extra.push(nb);
-        list.appendChild(eintrag(a.nummer + " · " + a.kunde, null, a.status, SA_ST[a.status] || a.status, extra));
+        var it = eintrag(a.nummer + " · " + a.kunde, null, a.status, SA_ST[a.status] || a.status, extra);
+        it.setAttribute("data-suche", [a.nummer, a.kunde, a.adresse, a.telefon, a.auftragstext].join(" ").toLowerCase());
+        list.appendChild(it);
       });
-      if(!list.children.length) list.textContent = "Keine offenen Aufträge.";
+      if(!list.children.length) list.textContent = "Keine offenen Serviceaufträge.";
       if(offenKey !== "frei" || freiSnap){
         var fb = document.createElement("div"); fb.className = "my-item";
         var ft = document.createElement("div"); ft.className = "row";
@@ -1013,6 +1026,75 @@
     });
   });
   document.getElementById("saClose").addEventListener("click", function(){ document.getElementById("saSheet").hidden = true; });
+  /* Suche in der Serviceauftrags-Liste */
+  var saSuche = document.getElementById("saSuche");
+  function listeFiltern(feld, liste){
+    var q = feld.value.trim().toLowerCase();
+    Array.prototype.forEach.call(document.getElementById(liste).children, function(it){ var t = it.getAttribute("data-suche"); if(t === null) return; it.hidden = !!q && t.indexOf(q) < 0; });
+  }
+  saSuche.addEventListener("input", function(){ listeFiltern(saSuche, "saList"); });
+
+  /* ---------- Baustellen-Aufträge (vom Büro im Portal angelegt) ---------- */
+  function baustelleUebernehmen(b){
+    var key = "ba:" + b.id, titel = b.nummer ? "Auftrag " + b.nummer : b.auftraggeber;
+    if(parkSchluessel() === key){ document.getElementById("baSheet").hidden = true; showScreen("auftrag"); toast(titel + " ist bereits offen"); return; }
+    wechseln(key, function(){
+      formularZuruecksetzen();
+      var set = function(id, v){ var e = document.getElementById(id); if(e && v){ e.value = v; e.dispatchEvent(new Event("input", { bubbles:true })); } };
+      set("auftraggeber", b.auftraggeber); set("adresse", b.adresse); set("auftragsnr", b.nummer);
+      lsSet(BA_KEY, JSON.stringify({ id:b.id, nummer:b.nummer || "", auftraggeber:b.auftraggeber || "", adresse:b.adresse || "" }));
+      saveDraft(); zeigeAuftrag();
+    }).then(function(r){
+      toast((r.weiter ? titel + " – angefangener Nachweis geladen" : titel + " übernommen") + (r.geparkt ? " · voriger Nachweis zwischengespeichert" : ""));
+    });
+  }
+  var baSuche = document.getElementById("baSuche");
+  baSuche.addEventListener("input", function(){ listeFiltern(baSuche, "baList"); });
+  document.getElementById("baBtn").addEventListener("click", function(){
+    var list = document.getElementById("baList"); list.textContent = "Lädt …";
+    document.getElementById("baSheet").hidden = false; baSuche.value = "";
+    var offenKey = parkSchluessel();
+    geparkt().then(function(park){
+      var freiSnap = park["frei"];
+      sbc.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse,beschreibung,created_at").eq("status", "offen").order("auftraggeber").limit(500).then(function(r){
+        list.textContent = "";
+        if(r.error){ var e = document.createElement("div"); e.className = "send-result err"; e.textContent = "Aufträge nicht erreichbar – kein Netz?"; list.appendChild(e); return; }
+        var daten = r.data || [];
+        baSuche.hidden = daten.length < 6;
+        daten.forEach(function(b){
+          var extra = [];
+          if(b.adresse){ var ad = document.createElement("span"); ad.className = "d"; ad.textContent = b.adresse; extra.push(ad); }
+          if(b.beschreibung){ var tx = document.createElement("div"); tx.className = "sa-text"; tx.textContent = b.beschreibung; extra.push(tx); }
+          if(b.adresse){ var links = document.createElement("div"); links.className = "sa-links"; var mb = document.createElement("button"); mb.type = "button"; mb.textContent = "Route"; mb.addEventListener("click", function(){ aussenOeffnen("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(b.adresse)); }); links.appendChild(mb); extra.push(links); }
+          var key = "ba:" + b.id, istOffen = offenKey === key, istAngefangen = !!park[key];
+          if(istOffen || istAngefangen){
+            var hinweis = document.createElement("div"); hinweis.className = "sa-angefangen";
+            hinweis.textContent = istOffen ? "✎ Gerade im Formular geöffnet" : "✎ Angefangener Nachweis gespeichert (" + new Date(park[key].gespeichert).toLocaleString("de-AT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) + ")";
+            extra.push(hinweis);
+          }
+          var nb = document.createElement("button"); nb.type = "button"; nb.className = istAngefangen || istOffen ? "primary-btn" : "secondary-btn";
+          nb.textContent = istOffen ? "Zum Formular" : istAngefangen ? "Weiterschreiben" : "Arbeitsnachweis dazu schreiben";
+          nb.addEventListener("click", function(){ baustelleUebernehmen(b); });
+          extra.push(nb);
+          var it = eintrag((b.nummer ? b.nummer + " · " : "") + b.auftraggeber, null, "offen", "Offen", extra);
+          it.setAttribute("data-suche", [b.nummer, b.auftraggeber, b.adresse, b.beschreibung].join(" ").toLowerCase());
+          list.appendChild(it);
+        });
+        if(!list.children.length){ var l = document.createElement("div"); l.className = "my-leer"; l.textContent = "Keine offenen Baustellen-Aufträge. Das Büro legt sie im Portal an."; list.appendChild(l); }
+        if(offenKey !== "frei" || freiSnap){
+          var fb = document.createElement("div"); fb.className = "my-item";
+          var ft = document.createElement("div"); ft.className = "row";
+          var ftt = document.createElement("span"); ftt.className = "t"; ftt.textContent = "Nachweis ohne Auftrag"; ft.appendChild(ftt); fb.appendChild(ft);
+          if(freiSnap){ var fh = document.createElement("div"); fh.className = "sa-angefangen"; fh.textContent = "✎ Angefangen: " + (freiSnap.titel || "(ohne Auftraggeber)"); fb.appendChild(fh); }
+          var fbtn = document.createElement("button"); fbtn.type = "button"; fbtn.className = "secondary-btn";
+          fbtn.textContent = freiSnap ? "Weiterschreiben" : "Neuen freien Nachweis beginnen";
+          fbtn.addEventListener("click", freiOeffnen); fb.appendChild(fbtn);
+          list.appendChild(fb);
+        }
+      });
+    });
+  });
+  document.getElementById("baClose").addEventListener("click", function(){ document.getElementById("baSheet").hidden = true; });
 
 
   /* Roter Zähler bei „Meine Nachweise“, wenn das Büro etwas zur Korrektur zurückgeschickt hat */
@@ -1021,7 +1103,7 @@
     sbc.from("nachweise").select("id", { count:"exact", head:true }).eq("erstellt_von", account.user.id).in("status", ["korrektur", "scan"]).then(function(r){
       if(r.error) return;
       var b = document.getElementById("myListBtn");
-      b.textContent = "Meine Nachweise";
+      b.innerHTML = "Meine<br>Nachweise";
       if(r.count){ var z = document.createElement("span"); z.className = "zahl rot"; z.textContent = String(r.count); z.setAttribute("aria-label", r.count + " zur Korrektur oder Prüfung"); b.appendChild(z); }
     });
   }
@@ -1271,30 +1353,33 @@
   function vLaden(){
     if(vDaten || vLaedt || !sbc || !account.user) return; vLaedt = true;
     Promise.all([
-      sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,status").eq("monteur_id", account.user.id).in("status", ["offen","in_bearbeitung"]).limit(50),
-      sbc.from("nachweise").select("auftraggeber,baustelle,datum").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).limit(300)
+      sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,status").in("status", ["offen","in_bearbeitung"]).limit(300),
+      sbc.from("nachweise").select("auftraggeber,baustelle,datum").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).limit(300),
+      sbc.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse").eq("status", "offen").limit(500)
     ]).then(function(res){
-      vLaedt = false; var sa = (res[0] && res[0].data) || [], nw = (res[1] && res[1].data) || [], ges = {}, kunden = [];
+      vLaedt = false; var sa = (res[0] && res[0].data) || [], nw = (res[1] && res[1].data) || [], ba = (res[2] && !res[2].error && res[2].data) || [], ges = {}, kunden = [];
       nw.forEach(function(n){ var k = (n.auftraggeber || "").trim(); if(!k || k.length < 2) return; var key = k.toLowerCase(); if(ges[key]) return; ges[key] = 1; kunden.push({ kunde:k, adresse:(n.baustelle || "").split(" · ")[0] }); });
-      vDaten = { sa:sa, kunden:kunden }; vZeigen();
+      vDaten = { sa:sa, ba:ba, kunden:kunden }; vZeigen();
     }, function(){ vLaedt = false; });
   }
   function vZeigen(){
     if(!vDaten || document.activeElement !== aFeld){ vorschl.hidden = true; return; }
     var q = aFeld.value.trim().toLowerCase(), treffer = [];
+    vDaten.ba.forEach(function(b){ if(!q || (b.auftraggeber + " " + (b.nummer || "") + " " + (b.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ ba:b }); });
     vDaten.sa.forEach(function(a){ if(!q || (a.kunde + " " + a.nummer + " " + (a.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ sa:a }); });
     vDaten.kunden.forEach(function(k){ if(q && k.kunde.toLowerCase() === q) return; if(!q || k.kunde.toLowerCase().indexOf(q) >= 0) treffer.push({ k:k }); });
     treffer = treffer.slice(0, 8); vorschl.replaceChildren();
     if(!treffer.length){ vorschl.hidden = true; return; }
     treffer.forEach(function(t){
-      var b = mk("button", "vorschlag" + (t.sa ? " sa" : "")); b.type = "button";
-      b.appendChild(mk("b", null, t.sa ? t.sa.kunde : t.k.kunde));
-      var u = t.sa ? "Auftrag " + t.sa.nummer + (t.sa.adresse ? " · " + t.sa.adresse : "") : (t.k.adresse || "früherer Kunde");
+      var b = mk("button", "vorschlag" + (t.sa ? " sa" : t.ba ? " ba" : "")); b.type = "button";
+      b.appendChild(mk("b", null, t.sa ? t.sa.kunde : t.ba ? t.ba.auftraggeber : t.k.kunde));
+      var u = t.sa ? "Serviceauftrag " + t.sa.nummer + (t.sa.adresse ? " · " + t.sa.adresse : "") : t.ba ? (t.ba.nummer ? "Auftrag " + t.ba.nummer : "Baustellen-Auftrag") + (t.ba.adresse ? " · " + t.ba.adresse : "") : (t.k.adresse || "früherer Kunde");
       b.appendChild(mk("small", null, u));
       b.addEventListener("mousedown", function(e){ e.preventDefault(); });
       b.addEventListener("click", function(){
         vorschl.hidden = true;
         if(t.sa){ aFeld.blur(); auftragUebernehmen(t.sa); return; }
+        if(t.ba){ aFeld.blur(); baustelleUebernehmen(t.ba); return; }
         aFeld.value = t.k.kunde; aFeld.dispatchEvent(new Event("input", { bubbles:true }));
         var ad = $i("adresse"); if(ad && !ad.value.trim() && t.k.adresse){ ad.value = t.k.adresse; ad.dispatchEvent(new Event("input", { bubbles:true })); }
         aFeld.blur();
@@ -1377,4 +1462,14 @@
   };
   var rdBasis = restoreDraft; restoreDraft = function(){ var r = rdBasis.apply(this, arguments); regieBox.dataset.auto = ""; regieInhalt.hidden = true; setTimeout(status, 0); return r; };
   setTimeout(status, 0); setTimeout(status, 800);
+
+  /* 10) Kopfzeile: oben „Meine Nachweise“ + „Meine Stunden“, Leiste: Auftrag/Baustelle, Serviceauftrag/Reparatur, Konto, ⋯ */
+  var stdT = $i("stdTopBtn"), myB = $i("myListBtn");
+  if(stdT && myB){
+    var kopfKn = mk("div", "kopf-knoepfe"); stdT.parentNode.insertBefore(kopfKn, stdT);
+    myB.classList.add("kopf-btn"); stdT.className = "kopf-btn"; stdT.innerHTML = "Meine<br>Stunden";
+    kopfKn.appendChild(myB); kopfKn.appendChild(stdT);
+    var leiste = $i("acctBar"), kopfSync = function(){ myB.hidden = !!(leiste && leiste.hidden); };
+    if(leiste && window.MutationObserver){ new MutationObserver(kopfSync).observe(leiste, { attributes:true, attributeFilter:["hidden"] }); } kopfSync();
+  }
 })();
