@@ -347,11 +347,11 @@ tr.km-ueber td{ background:#fde2e2 !important; }
 .frage::backdrop{background:rgba(10,25,35,.45)}
 .frage h2{margin:0 0 8px;font-size:1.15rem}
 .frage p{margin:0}
-/* Liste der Arbeitsnachweise nutzt auf breiten Bildschirmen den Platz links und rechts */
-@media screen and (min-width:1330px){ #listWrap>.panel:not(.aktiv-panel){ --b:min(1760px,calc(100vw - 48px)); width:var(--b); margin-left:calc((100% - var(--b)) / 2); } }
+/* Listen der Arbeitsnachweise und Serviceaufträge nutzen auf breiten Bildschirmen den Platz links und rechts */
+@media screen and (min-width:1330px){ #listWrap>.panel:not(.aktiv-panel),#saListWrap>.panel{ --b:min(1760px,calc(100vw - 48px)); width:var(--b); margin-left:calc((100% - var(--b)) / 2); } }
 .leist-sp{width:30%;min-width:240px}
 .leist-kurz{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-@media print{ .leist-sp{width:auto;min-width:0} .leist-kurz{display:block;overflow:visible} #listWrap th,#listWrap td{padding:5px 6px} #listWrap .tw{overflow:visible} #listWrap th{white-space:normal} #listWrap table{font-size:9pt} }
+@media print{ .leist-sp{width:auto;min-width:0} .leist-kurz{display:block;overflow:visible} :is(#listWrap,#saListWrap) :is(th,td){padding:5px 6px} :is(#listWrap,#saListWrap) .tw{overflow:visible} :is(#listWrap,#saListWrap) th{white-space:normal} :is(#listWrap,#saListWrap) table{font-size:9pt} }
 .mark{width:44px;padding:0!important;text-align:center}
 .mark label{user-select:none;display:flex;align-items:center;justify-content:center;min-height:34px;cursor:pointer}
 .mark input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--brand)}
@@ -527,13 +527,14 @@ tbody tr.markiert td{background:var(--sel)}
             <button class="btn" type="button" id="smLeer">Markierung aufheben</button>
           </div>
           <div class="tw"><table>
-            <thead id="saHead"><tr><th class="mark no-print"><label title="Alle angezeigten Zeilen markieren"><input type="checkbox" id="smAlle" aria-label="Alle angezeigten Zeilen markieren"></label></th><th data-sort="nummer">Nummer</th><th data-sort="termin">Termin</th><th data-sort="kunde">Kunde</th><th data-sort="adresse">Adresse</th><th data-sort="monteur">Monteur</th><th class="r" data-sort="nachweise">Nachweise</th><th data-sort="status">Status</th></tr>
+            <thead id="saHead"><tr><th class="mark no-print"><label title="Alle angezeigten Zeilen markieren"><input type="checkbox" id="smAlle" aria-label="Alle angezeigten Zeilen markieren"></label></th><th data-sort="nummer">Nummer</th><th data-sort="termin">Termin</th><th data-sort="kunde">Kunde</th><th data-sort="adresse">Adresse</th><th class="leist-sp" data-sort="leistung">Leistungsbeschreibung</th><th data-sort="monteur">Monteur</th><th class="r" data-sort="nachweise">Nachweise</th><th data-sort="status">Status</th></tr>
               <tr class="filterzeile no-print">
                 <th></th>
                 <th><input type="search" id="sfNr" placeholder="Filter" aria-label="Filter Nummer"></th>
                 <th><input type="search" id="sfTermin" placeholder="Filter" aria-label="Filter Termin"></th>
                 <th><input type="search" id="sfKunde" placeholder="Filter" aria-label="Filter Kunde"></th>
                 <th><input type="search" id="sfAdr" placeholder="Filter" aria-label="Filter Adresse"></th>
+                <th><input type="search" id="sfLeist" placeholder="Filter" aria-label="Filter Leistungsbeschreibung"></th>
                 <th><select id="saFMa" aria-label="Filter Monteur"><option value="">Alle</option><option value="__ohne">– ohne Monteur –</option></select></th>
                 <th></th>
                 <th><select id="saFStatus" aria-label="Filter Status"><option value="">Alle außer hinfällig</option><option value="offen">Offen</option><option value="in_bearbeitung">In Bearbeitung</option><option value="fertig_rechnung">Fertig für Rechnung</option><option value="hinfaellig">Hinfällig</option><option value="alle">Alle</option></select></th>
@@ -882,7 +883,7 @@ function initFilters(){
 var SELECT_LIST = "id,datum,auftraggeber,baustelle,auftragsnummer,leistung,status,erstellt_von,korrigiert_am,regiestunden(stunden,mitarbeiter_name),zeiten(stunden,mitarbeiter_name),werkstattstunden(stunden,mitarbeiter_name)";
 /* ---------- Suche über alle Einträge: beim Start sind alle Filter aus, danach lassen sie sich zum Eingrenzen einschalten ---------- */
 var SUCHE = { nw:{ text:"", alt:null, lauf:0 }, sa:{ text:"", alt:null, lauf:0 } };
-var S_FELDER = { nw:["fMa","fStatus","fVon","fBis","cfDatum","cfAuftr","cfBau","cfLeist"], sa:["saFMa","saFStatus","sVon","sBis","sfNr","sfTermin","sfKunde","sfAdr"] };
+var S_FELDER = { nw:["fMa","fStatus","fVon","fBis","cfDatum","cfAuftr","cfBau","cfLeist"], sa:["saFMa","saFStatus","sVon","sBis","sfNr","sfTermin","sfKunde","sfAdr","sfLeist"] };
 function sucht(n){ return !!SUCHE[n].text; }
 function sucheStand(n){ return n === "nw" ? nStand : sStand; }
 function sucheAnsicht(n){ if(n === "nw") nAnsichtSetzen(true); else sAnsichtZeigen(); }
@@ -1300,7 +1301,7 @@ function initService(){
   profiles.forEach(function(p){ sel.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
   ["saFStatus","saFMa"].forEach(function(id){ $(id).addEventListener("change", loadService); });
   sAnsichtInit(); sucheInit("sa");
-  ["sfNr","sfTermin","sfKunde","sfAdr"].forEach(function(id){ $(id).addEventListener("input", renderSaRows); });
+  ["sfNr","sfTermin","sfKunde","sfAdr","sfLeist"].forEach(function(id){ $(id).addEventListener("input", renderSaRows); });
   $("saNewBtn").addEventListener("click", function(){ openService(null); });
   erpInit(); importMenuInit();
 }
@@ -1321,12 +1322,12 @@ function closeService(){ wache = null; $("saDetailWrap").classList.add("hidden")
 function loadService(){
   initService();
   var st = $("saFStatus").value, lauf = ++saLauf, suche = sucht("sa"), saMa = $("saFMa").value;
-  var q = sb.from("serviceauftraege").select("id,nummer,kunde,adresse,telefon,termin,monteur_id,status,created_at,nachweise(id)").order("termin", { ascending:true, nullsFirst:false }).order("created_at", { ascending:false }).limit(500);
+  var q = sb.from("serviceauftraege").select("id,nummer,kunde,adresse,telefon,termin,monteur_id,status,created_at,auftragstext,durchgefuehrt,nachweise(id,datum,leistung)").order("termin", { ascending:true, nullsFirst:false }).order("created_at", { ascending:false }).limit(500);
   if(suche) q = sucheAnwenden(q, SUCHE.sa.text, ["nummer","kunde","adresse","telefon","auftragstext","durchgefuehrt","bemerkung_intern"], "monteur_id", "termin", true);
   else if(st === "") q = q.neq("status", "hinfaellig"); else if(st !== "alle") q = q.eq("status", st);
   if(suche){} else if($("saFMa").value === "__ohne") q = q.is("monteur_id", null); else if($("saFMa").value) q = q.eq("monteur_id", $("saFMa").value);
   var body = $("saBody");
-  body.replaceChildren(el("tr", null, [el("td", { colspan:8, cls:"empty", text:"Lädt …" })]));
+  body.replaceChildren(el("tr", null, [el("td", { colspan:9, cls:"empty", text:"Lädt …" })]));
   Promise.all([q, sb.from("serviceauftraege").select("status")]).then(function(res){
     if(lauf !== saLauf) return;
     var r = res[0];
@@ -2183,6 +2184,7 @@ var LIST_GET = {
   status:function(n){ return STATUS_RANG[(n.status === "eingereicht" && n.korrigiert_am) ? "korrigiert" : n.status]; }
 };
 var SA_GET = {
+  leistung:function(a){ return saLeistung(a); },
   nummer:function(a){ return a.nummer; }, termin:function(a){ return a.termin; }, kunde:function(a){ return a.kunde; }, adresse:function(a){ return a.adresse; },
   monteur:function(a){ return a.monteur_id ? profName(a.monteur_id) : ""; }, nachweise:function(a){ return (a.nachweise || []).length; },
   status:function(a){ return STATUS_RANG[a.status]; }
@@ -2239,17 +2241,23 @@ function stundenZelle(rows){
   }
   return td;
 }
+/* Wie im Servicebericht: durchgeführte Arbeiten, sonst die Leistungen der Nachweise; ist noch nichts gemacht, der Auftragstext */
+function saLeistung(a){
+  if(a.durchgefuehrt) return a.durchgefuehrt;
+  var l = (a.nachweise || []).slice().sort(function(x, y){ return String(x.datum).localeCompare(String(y.datum)); }).map(function(n){ return String(n.leistung || "").trim(); });
+  return l.filter(function(x, i){ return x && l.indexOf(x) === i; }).join("\n") || a.auftragstext || "";
+}
 function renderSaRows(){
   var body = $("saBody"); body.replaceChildren(); MARK.sm.zeilen = [];
-  var f = function(id){ return $(id).value.trim().toLowerCase(); }, fN = f("sfNr"), fT = f("sfTermin"), fK = f("sfKunde"), fA = f("sfAdr");
+  var f = function(id){ return $(id).value.trim().toLowerCase(); }, fN = f("sfNr"), fT = f("sfTermin"), fK = f("sfKunde"), fA = f("sfAdr"), fL = f("sfLeist");
   var hat = function(v, q){ return !q || String(v || "").toLowerCase().indexOf(q) >= 0; };
-  var zeilen = saRows.filter(function(a){ return hat(a.nummer, fN) && hat(fmtTermin(a.termin), fT) && hat(a.kunde, fK) && hat(a.adresse, fA); });
+  var zeilen = saRows.filter(function(a){ return hat(a.nummer, fN) && hat(fmtTermin(a.termin), fT) && hat(a.kunde, fK) && hat(a.adresse, fA) && hat(saLeistung(a), fL); });
   sucheInfo("sa", zeilen.length);
-  if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:8, cls:"empty", text: saRows.length ? "Keine Serviceaufträge für diese Spaltenfilter." : "Keine Serviceaufträge für diese Auswahl." })])); markZeigen("sm"); return; }
+  if(!zeilen.length){ body.appendChild(el("tr", null, [el("td", { colspan:9, cls:"empty", text: saRows.length ? "Keine Serviceaufträge für diese Spaltenfilter." : "Keine Serviceaufträge für diese Auswahl." })])); markZeigen("sm"); return; }
   (MARK.sm.zeilen = sortieren(zeilen, SA_GET, SORT.sa)).forEach(function(a, i){
     body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openService(a.id); }, onkeydown:function(e){ if(e.key === "Enter") openService(a.id); } }, [
       markZelle("sm", a, i, a.nummer), el("td", { cls:"num", text:a.nummer }), el("td", { cls:"num", text:fmtTermin(a.termin) }), el("td", { text:a.kunde }),
-      el("td", { text:a.adresse || "" }), el("td", { text: a.monteur_id ? profName(a.monteur_id) : "–" }),
+      el("td", { text:a.adresse || "" }), el("td", { cls:"leist-sp" }, [el("div", { cls:"leist-kurz", title:saLeistung(a) || null, text:saLeistung(a) })]), el("td", { text: a.monteur_id ? profName(a.monteur_id) : "–" }),
       el("td", { cls:"r num", text:String((a.nachweise || []).length) }), el("td", null, [saPill(a.status)])
     ]));
   });
@@ -3308,7 +3316,7 @@ function exportPdf(btn, titel){
 /* Nachweis-Liste mit Leistungsbeschreibung im Querformat drucken (auch über Strg + P); alles andere bleibt im Hochformat */
 (function(){
   var quer = el("style", { text:"@page{size:A4 landscape;margin:10mm}" });
-  window.addEventListener("beforeprint", function(){ if($("listWrap").offsetParent !== null) document.head.appendChild(quer); else quer.remove(); });
+  window.addEventListener("beforeprint", function(){ if($("listWrap").offsetParent !== null || $("saListWrap").offsetParent !== null) document.head.appendChild(quer); else quer.remove(); });
   window.addEventListener("afterprint", function(){ quer.remove(); });
 })();
 function exportDrucken(titel, nurMark){
