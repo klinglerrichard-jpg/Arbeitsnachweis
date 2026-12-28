@@ -879,12 +879,18 @@
     if(a){ document.getElementById("saBannerTitel").textContent = "Serviceauftrag " + a.nummer; document.getElementById("saBannerText").textContent = a.kunde + (a.adresse ? ", " + a.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
     var b = a ? null : aktBa(), sb_ = document.getElementById("saBanner");
     sb_.classList.toggle("ba-banner", !!b);
-    // Farbe der App je nach Auftrag: Serviceauftrag grün, Baustellen-Auftrag blau, freier Nachweis Firmenblau (dunkel)
-    var ph = document.querySelector(".phone");
-    if(ph){ ph.classList.toggle("modus-sa", !!a); ph.classList.toggle("modus-ba", !!b); }
-    try{ var tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.content = a ? "#1d4d32" : b ? "#1a5a9c" : "#0d2c3e"; }catch(e){}
+    appFarbe(a ? "sa" : b ? "ba" : "");
     if(b){ sb_.hidden = false; document.getElementById("saBannerTitel").textContent = "Baustellen-Auftrag" + (b.nummer ? " " + b.nummer : ""); document.getElementById("saBannerText").textContent = b.auftraggeber + (b.adresse ? ", " + b.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
   }
+  // Farbe der App: Serviceauftrag grün, Baustellen-Auftrag blau, freier Nachweis Firmenblau (dunkel).
+  // Wechselt sofort beim Antippen des Reiters oben; beim Schließen ohne Auswahl zurück zur Farbe des offenen Nachweises.
+  function appFarbe(m){
+    var ph = document.querySelector(".phone");
+    if(ph){ ph.classList.toggle("modus-sa", m === "sa"); ph.classList.toggle("modus-ba", m === "ba"); }
+    ["saBtn", "baBtn"].forEach(function(id){ var x = document.getElementById(id); if(x) x.classList.toggle("an", (id === "saBtn" && m === "sa") || (id === "baBtn" && m === "ba")); });
+    try{ var tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.content = m === "sa" ? "#1d4d32" : m === "ba" ? "#1a5a9c" : "#0d2c3e"; }catch(e){}
+  }
+  function farbeVomNachweis(){ appFarbe(aktSa() ? "sa" : aktBa() ? "ba" : ""); }
   document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); zeigeAuftrag(); toast("Zuordnung aufgehoben"); });
   function auftragsZahl(){
     if(!sbc || !account.user) return;
@@ -975,6 +981,7 @@
     });
   }
   document.getElementById("saBtn").addEventListener("click", function(){
+    appFarbe("sa");
     var list = document.getElementById("saList"); list.textContent = "Lädt …";
     document.getElementById("saSheet").hidden = false;
     var offenKey = parkSchluessel();
@@ -1052,7 +1059,7 @@
     });
     });
   });
-  document.getElementById("saClose").addEventListener("click", function(){ document.getElementById("saSheet").hidden = true; });
+  document.getElementById("saClose").addEventListener("click", function(){ document.getElementById("saSheet").hidden = true; farbeVomNachweis(); });
   /* Suche in der Serviceauftrags-Liste */
   var saSuche = document.getElementById("saSuche");
   function listeFiltern(feld, liste){
@@ -1078,6 +1085,7 @@
   var baSuche = document.getElementById("baSuche");
   baSuche.addEventListener("input", function(){ listeFiltern(baSuche, "baList"); });
   document.getElementById("baBtn").addEventListener("click", function(){
+    appFarbe("ba");
     var list = document.getElementById("baList"); list.textContent = "Lädt …";
     document.getElementById("baSheet").hidden = false; baSuche.value = "";
     var offenKey = parkSchluessel();
@@ -1121,7 +1129,7 @@
       });
     });
   });
-  document.getElementById("baClose").addEventListener("click", function(){ document.getElementById("baSheet").hidden = true; });
+  document.getElementById("baClose").addEventListener("click", function(){ document.getElementById("baSheet").hidden = true; farbeVomNachweis(); });
 
 
   /* Roter Zähler bei „Meine Nachweise“, wenn das Büro etwas zur Korrektur zurückgeschickt hat */
