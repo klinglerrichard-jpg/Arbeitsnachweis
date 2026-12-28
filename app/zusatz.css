@@ -181,3 +181,10 @@
   .vorschlag.ba b::before{ content:"Baustelle · "; color:#2e8b57; font-weight:600; }
   .vorschlag.sa b::before{ content:"Service · "; }
   .topbar:has(.kopf-knoepfe) h1{ font-size:1.05rem; }
+  /* Tablet: App füllt den ganzen Bildschirm statt Handy-Rahmen (440px) */
+  @media (min-width:600px){
+    body{ padding-block:0 !important; }
+    .phone{ max-width:none !important; min-height:100dvh !important; border-radius:0 !important; box-shadow:none; }
+    .sheet{ max-width:720px; }
+    .auth-screen{ padding-inline:max(24px, calc(50% - 260px)); }   /* Anmeldung schmal in der Mitte */
+  }
