@@ -917,24 +917,47 @@
   var wahlModus = "";   // oben gewählter Reiter: "sa" Serviceauftrag, "ba" Baustelle, "" Grundanzeige
   function farbeVomNachweis(){ appFarbe(aktSa() ? "sa" : aktBa() ? "ba" : wahlModus); }
   // Reiter oben: wechselt nur die Art (Farbe, Vorschläge) – kein Fenster. Nochmal antippen = zurück zur Grundanzeige.
-  function tabWaehlen(m){
-    wahlModus = wahlModus === m && !aktSa() && !aktBa() ? "" : m;
+  function modusAnzeigen(){
     appFarbe(wahlModus || (aktSa() ? "sa" : aktBa() ? "ba" : ""));
     var af = document.getElementById("auftraggeber");
     if(af) af.placeholder = wahlModus === "sa" ? "Serviceauftrag suchen: Kunde, Nummer …" : wahlModus === "ba" ? "Baustellen-Auftrag suchen: Auftraggeber, Nummer …" : "Name / Firma";
     var an = document.getElementById("auftragsnr");
     if(an) an.placeholder = wahlModus ? "Nr. tippen" : "optional";
-    showScreen("auftrag");
   }
-  function nachweisAbbrechen(){
-    if((formularHatInhalt() || aktSa() || aktBa()) && !confirm("Nachweis abbrechen? Alle Eingaben auf dem Handy werden gelöscht und die App geht zurück in die Grundanzeige.")) return;
+  // Reiter oben: beginnt immer mit einem leeren Formular der gewählten Art (kein Fenster).
+  // Ein angefangener Nachweis wird vorher zwischengespeichert und kommt zurück, wenn derselbe Auftrag wieder gewählt wird.
+  // Nochmal auf denselben Reiter = zurück zur Grundanzeige.
+  // Hat der Monteur etwas eingetragen? (Datum und der eigene Name in der ersten Zeile zählen nicht)
+  function eigeneEingaben(){
+    if(photos.length) return true;
+    var ja = false;
+    document.querySelectorAll('.screens input[type=text], .screens textarea, .screens input[type=time], .screens input[type=number]').forEach(function(f){ if(!/^(datum|[a-z]0name)$/.test(f.id) && f.value && f.value.trim()) ja = true; });
+    return ja || Object.keys(CAL_KEYS).some(function(k){ return (calSel[k] || []).length; });
+  }
+  function tabWaehlen(m){
+    var neu = wahlModus === m && !aktSa() && !aktBa() ? "" : m;
+    var leeren = eigeneEingaben() || aktSa() || aktBa() || lsGet(KORR_KEY);
+    (leeren ? parken() : Promise.resolve(false)).then(function(geparkt){
+      if(leeren){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); formularZuruecksetzen(); }
+      wahlModus = neu; zeigeAuftrag(); modusAnzeigen(); showScreen("auftrag"); window.scrollTo(0, 0);
+      if(geparkt) toast("Voriger Nachweis zwischengespeichert – leeres Formular");
+    });
+  }
+  // Abbrechen: zweimal tippen (Rückfrage ohne Dialog, der in der Android-App nicht erscheint)
+  function nachweisAbbrechen(btn){
+    if((eigeneEingaben() || aktSa() || aktBa()) && btn && btn.getAttribute("data-armed") !== "1"){
+      btn.setAttribute("data-armed", "1"); btn.textContent = "Wirklich? Nochmal tippen";
+      setTimeout(function(){ btn.removeAttribute("data-armed"); btn.textContent = "Abbrechen"; }, 4000);
+      return;
+    }
+    if(btn){ btn.removeAttribute("data-armed"); btn.textContent = "Abbrechen"; }
     parkLoeschen(parkSchluessel());
     lsSet(SA_KEY, null); lsSet(BA_KEY, null);
     formularZuruecksetzen();
-    tabWaehlen(""); wahlModus = ""; zeigeAuftrag();
+    wahlModus = ""; zeigeAuftrag(); modusAnzeigen(); showScreen("auftrag");
     window.scrollTo(0, 0); toast("Abgebrochen – leerer Nachweis");
   }
-  document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); wahlModus = ""; zeigeAuftrag(); toast("Zuordnung aufgehoben"); });
+  document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); wahlModus = ""; zeigeAuftrag(); modusAnzeigen(); toast("Zuordnung aufgehoben"); });
   function auftragsZahl(){
     if(!sbc || !account.user) return;
     sbc.from("serviceauftraege").select("id", { count:"exact", head:true }).eq("monteur_id", account.user.id).in("status", ["offen","in_bearbeitung"]).then(function(r){
@@ -1527,7 +1550,7 @@
     b.addEventListener("click", function(){ var ts = sichtbareTabs(), i = ts.findIndex(function(t){ return t.getAttribute("data-target") === name; }); if(i >= 0 && ts[i+1]) showScreen(ts[i+1].getAttribute("data-target")); });
     if(name === "auftrag"){
       var zeile = mk("div", "weiter-zeile"), ab = mk("button", "abbr-btn", "Abbrechen"); ab.type = "button";
-      ab.addEventListener("click", function(){ nachweisAbbrechen(); });
+      ab.addEventListener("click", function(){ nachweisAbbrechen(ab); });
       zeile.appendChild(ab); zeile.appendChild(b); scr.appendChild(zeile); return;
     }
     scr.appendChild(b);
