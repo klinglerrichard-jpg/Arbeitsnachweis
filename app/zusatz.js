@@ -976,7 +976,7 @@
     var offenKey = parkSchluessel();
     geparkt().then(function(park){
     var freiSnap = park["frei"];
-    sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,telefon,auftragstext,termin,status,monteur_id").in("status", ["offen","in_bearbeitung"]).order("termin", { ascending:true, nullsFirst:false }).limit(300).then(function(r){
+    sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,telefon,auftragstext,termin,status,monteur_id,serviceauftrag_fotos(id,pfad)").in("status", ["offen","in_bearbeitung"]).order("termin", { ascending:true, nullsFirst:false }).limit(300).then(function(r){
       list.textContent = "";
       if(r.error){ var e = document.createElement("div"); e.className = "send-result err"; e.textContent = "Aufträge nicht erreichbar – kein Netz?"; list.appendChild(e); return; }
       var alle = (r.data || []).slice(), uid = account.user.id;
@@ -996,6 +996,29 @@
           sbc.from("serviceauftraege").update({ status:"in_bearbeitung" }).eq("id", a.id).then(function(x){ if(x.error){ toast("Nicht möglich: " + x.error.message, true); return; } toast("Auftrag in Bearbeitung"); document.getElementById("saBtn").click(); });
         }); links.appendChild(bb); }
         extra.push(links);
+        var fotos = a.serviceauftrag_fotos || [];
+        if(fotos.length){   // Fotos, die das Büro im Portal zum Auftrag hochgeladen hat
+          var fw = document.createElement("div"); fw.className = "sa-fotos"; fw.hidden = true;
+          var fbn = document.createElement("button"); fbn.type = "button"; fbn.textContent = "Fotos vom Büro (" + fotos.length + ")";
+          fbn.addEventListener("click", function(){
+            if(!fw.hidden){ fw.hidden = true; return; }
+            fw.hidden = false;
+            if(fw.getAttribute("data-geladen")) return;
+            fw.textContent = "Lädt …";
+            sbc.storage.from("service").createSignedUrls(fotos.map(function(f){ return f.pfad; }), 3600).then(function(x){
+              fw.textContent = "";
+              var urls = (x.data || []).filter(function(u){ return u.signedUrl; });
+              if(x.error || !urls.length){ fw.textContent = "Fotos nicht erreichbar – kein Netz?"; return; }
+              fw.setAttribute("data-geladen", "1");
+              urls.forEach(function(u){
+                var img = document.createElement("img"); img.src = u.signedUrl; img.alt = "Foto zum Auftrag"; img.loading = "lazy";
+                img.addEventListener("click", function(){ aussenOeffnen(u.signedUrl); });
+                fw.appendChild(img);
+              });
+            });
+          });
+          links.appendChild(fbn); extra.push(fw);
+        }
         var key = "sa:" + a.id, istOffen = offenKey === key, istAngefangen = !!park[key];
         if(istOffen || istAngefangen){
           var hinweis = document.createElement("div"); hinweis.className = "sa-angefangen";

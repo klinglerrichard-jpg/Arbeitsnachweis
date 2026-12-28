@@ -42,6 +42,9 @@
   .st.in_bearbeitung{ background:#e3f1fb; color:#1f5f94; }
   .sa-links{ display:flex; flex-wrap:wrap; gap:6px; }
   .sa-links button{ background:var(--surface); border:1.5px solid var(--line-strong); border-radius:999px; padding:5px 11px; font:inherit; font-size:.82rem; font-weight:600; color:var(--brand); cursor:pointer; }
+  .sa-fotos{ display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; font-size:.82rem; color:var(--muted, #666); }
+  .sa-fotos[hidden]{ display:none; }
+  .sa-fotos img{ width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; border:1px solid var(--line-strong); cursor:pointer; }
   .sa-text{ font-size:.86rem; color:var(--text); white-space:pre-wrap; }
   .acct-bar .zahl{ background:#f0a43a; color:#2b1a00; border-radius:999px; padding:0 6px; margin-left:4px; font-size:.72rem; }
   .acct-bar .zahl.rot{ background:#d93025; color:#fff; font-weight:700; }
