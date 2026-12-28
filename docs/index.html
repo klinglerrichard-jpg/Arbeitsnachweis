@@ -286,19 +286,14 @@ tr.ausgewaehlt td{background:var(--sel)}
 }
 .km-neu-t{ font-weight:700; margin:0; padding:14px 16px 0; }
 .panel + .panel{ margin-top:14px; }
-#baPanel{ margin-bottom:18px; }
-.ba-kopf{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); }
-.ba-kopf h2{ font-size:1.25rem; margin:0; } .ba-kopf .sp{ flex:1; }
-.ba-info{ color:var(--muted); font-size:.85rem; }
-.ba-ordner{ color:var(--muted); font-size:.82rem; padding:6px 16px 0; } .ba-ordner:empty{ display:none; }
-.ba-ordner .linkbtn{ font-size:.82rem; }
-.ba-alle{ display:flex; align-items:center; gap:6px; font-size:.85rem; color:var(--muted); cursor:pointer; }
-#baFilter{ padding:6px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:.9rem; width:180px; background:var(--surface); color:var(--ink); }
-.ba-tw{ max-height:340px; overflow:auto; }
-.ba-tw td.akt{ white-space:nowrap; text-align:right; } .ba-tw td.akt .btn{ padding:4px 9px; font-size:.8rem; }
-.ba-tw td.besch{ max-width:360px; white-space:pre-wrap; color:var(--muted); font-size:.88rem; }
-.ba-tw tr.zu td{ opacity:.65; }
-.ba-hinweis{ padding:8px 16px 12px; font-size:.8rem; color:var(--muted); }
+.ba-vorschlag{ position:absolute; left:0; right:0; top:100%; z-index:45; margin-top:2px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.16); max-height:300px; overflow:auto; }
+.ba-vorschlag button{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:8px 12px; font:inherit; color:var(--ink); cursor:pointer; }
+.ba-vorschlag button:last-child{ border-bottom:0; }
+.ba-vorschlag button:hover, .ba-vorschlag button.akt{ background:var(--brand-soft); }
+.ba-vorschlag small{ display:block; color:var(--muted); font-size:.8rem; }
+#nwImpMenu{ min-width:330px; }
+.ba-link{ text-transform:none; letter-spacing:0; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:8px; margin-top:6px; padding:4px 10px; border-radius:999px; background:var(--brand-soft); font-size:.85rem; }
+.ba-link button{ background:none; border:0; cursor:pointer; color:var(--muted); font-size:1rem; padding:0; }
 .pill.abgeschlossen{ background:var(--bg); color:var(--muted); border:1px solid var(--line); }
 .ba-dlg .sa-form{ margin:12px 0; } .ba-dlg{ width:min(640px,calc(100vw - 24px)); }
 .ba-dlg input, .ba-dlg textarea{ font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink); text-transform:none; letter-spacing:0; font-weight:400; }
@@ -431,31 +426,27 @@ tbody tr.markiert td{background:var(--sel)}
     <!-- NACHWEISE -->
     <section data-pane="nachweise">
       <div id="listWrap">
-        <div class="panel no-print hidden" id="baPanel" role="region" aria-labelledby="baTitel">
-          <div class="ba-kopf"><h2 id="baTitel">Baustellen-Aufträge</h2><span class="ba-info" id="baInfo"></span><span class="sp"></span>
-            <label class="ba-alle"><input type="checkbox" id="baAlle"> abgeschlossene zeigen</label>
-            <input type="search" id="baFilter" placeholder="Filter" aria-label="Baustellen-Aufträge filtern">
-            <button class="btn print" type="button" id="baDruck">Drucken</button>
-            <button class="btn primary" type="button" id="baImpBtn" title="Excel- oder CSV-Dateien aus dem Ordner „Export Auftragsdaten Baustellen“ einlesen">Aufträge aus ERP importieren</button>
-            <button class="btn primary" type="button" id="baNeuBtn">Neuer Baustellen-Auftrag</button>
-            <input type="file" id="baFile" accept=".xls,.xlsx,.csv" multiple class="hidden"></div>
-          <div id="baImpInfo" class="msg ok hidden" role="status" style="margin:10px 16px 0"></div>
-          <div class="ba-ordner" id="baOrdner"></div>
-          <div class="tw ba-tw"><table>
-            <thead><tr><th>Nr.</th><th>Auftraggeber</th><th>Adresse / Baustelle</th><th>Beschreibung</th><th class="r">Nachweise</th><th>Status</th><th></th></tr></thead>
-            <tbody id="baBody"></tbody>
-          </table></div>
-          <div class="ba-hinweis">Offene Baustellen-Aufträge sehen alle Monteure in der App unter „Auftrag · Baustelle“ und schreiben ihre Arbeitsnachweise dazu.</div>
-        </div>
         <div class="suche no-print" id="nwSuche" role="search">
           <input type="search" id="nwSuchFeld" autocomplete="off" placeholder="Alle Arbeitsnachweise durchsuchen: Kunde, Baustelle, Auftragsnummer, Leistung, Monteur, Datum" aria-label="Alle Arbeitsnachweise durchsuchen: Kunde, Baustelle, Auftragsnummer, Leistung, Monteur, Datum">
           <div class="suche-info hidden" id="nwSuchInfo"><span id="nwSuchText" role="status"></span><button class="btn hidden" type="button" id="nwSuchFilter">Filter aufheben</button><button class="btn" type="button" id="nwSuchEnde">Suche beenden</button></div>
         </div>
         <div class="head liste"><h1>Arbeitsnachweise</h1><span class="sp"></span>
           <button class="btn primary no-print hidden" type="button" id="nwNeuBtn">Neuer Nachweis</button>
-          <button class="btn primary no-print hidden" type="button" id="nwImpBtn" title="Eingescannte oder fotografierte Arbeitsnachweise (PDF, Foto) hochladen">Zettel importieren</button>
+          <div class="exp no-print hidden" id="nwImp">
+            <button class="btn primary" type="button" id="nwImpMenuBtn" aria-haspopup="menu" aria-expanded="false">Importieren ▾</button>
+            <div class="exp-menu hidden" role="menu" id="nwImpMenu">
+              <button type="button" role="menuitem" id="nwImpBtn">Zettel importieren<small>PDF oder Foto</small></button>
+              <hr>
+              <button type="button" role="menuitem" id="baRunBtn">Baustellen-Aufträge aus ERP<small>jetzt importieren</small></button>
+              <button type="button" role="menuitem" id="baFileBtn">Baustellen-Aufträge aus Datei<small>.xls, .xlsx, .csv</small></button>
+              <button type="button" role="menuitem" id="baConnectBtn">ERP-Ordner wählen</button>
+              <div class="erp-ordner" id="baOrdner"></div>
+            </div>
+            <input type="file" id="baFile" accept=".xls,.xlsx,.csv" multiple class="hidden">
+          </div>
           <button class="btn print" data-print="Arbeitsnachweise">Drucken</button>
         </div>
+        <div id="baImpInfo" class="msg ok no-print hidden" role="status" style="margin-bottom:14px"></div>
         <div class="panel pad no-print hidden aktiv-panel" id="aktivPanel" role="region" aria-label="Aktivitäten">
           <div class="aktiv-kopf"><h3>Aktivitäten der letzten 30 Tage</h3><span class="sp"></span><button class="btn" id="aktivClose">Schließen</button></div>
           <div id="aktivList" class="aktiv-list"></div>
@@ -878,7 +869,7 @@ function show(view, vonTab){
   if(view === "lohn" && !vonTab){ $("aTitel").textContent = "Lohnvorbereitungsliste"; loadAuswertung(); return; }
   if(view === "lohn"){ aStand.lohn = true; aStand.modus = "monat"; ausLohnliste = false; aMarkieren = null; $("aMa").value = ""; $("aTitel").textContent = "Lohnvorbereitungsliste"; loadAuswertung(); return; }
   if(view === "auswertung" && vonTab){ aStand.lohn = false; ausLohnliste = false; aMarkieren = null; $("aTitel").textContent = "Stundenauswertung"; }
-  if(view === "nachweise"){ closeDetail(); loadList(); baLaden(); }
+  if(view === "nachweise"){ closeDetail(); loadList(); }
   if(view === "auswertung") loadAuswertung();
   if(view === "mitarbeiter") renderMitarbeiter();
   if(view === "km") kmLaden();
@@ -899,97 +890,60 @@ document.querySelectorAll("[data-print]").forEach(function(b){
   exportMenu(b);
 });
 
-/* ---------- Baustellen-Aufträge (App: „Auftrag · Baustelle“) ---------- */
-var baDaten = [], baZahl = {};
-var BA_STATUS = { offen:"Offen", abgeschlossen:"Abgeschlossen" };
+/* ---------- Baustellen-Aufträge: keine eigene Liste. Die Aufträge kommen per Import aus dem ERP
+   und werden beim Erfassen eines Nachweises gefunden (Portal: Vorschläge bei Auftraggeber /
+   Auftragsnummer / Baustelle; App: „Auftrag · Baustelle“). ---------- */
+var baCache = null;
 function baInit(){
   if(!can("verwaltung")) return;
-  $("baNeuBtn").addEventListener("click", function(){ baDialog({ status:"offen" }); });
-  $("baAlle").addEventListener("change", baLaden);
-  $("baFilter").addEventListener("input", baZeigen);
-  $("baDruck").addEventListener("click", baDrucken);
+  menuInit($("nwImp"), $("nwImpMenuBtn"), $("nwImpMenu"));
   baImportInit();
 }
-function baLaden(){
-  if(!can("verwaltung")){ $("baPanel").classList.add("hidden"); return; }
-  $("baPanel").classList.remove("hidden");
-  var q = sb.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse,beschreibung,status,created_at").order("status", { ascending:false }).order("auftraggeber");
-  if(!$("baAlle").checked) q = q.eq("status", "offen");
-  Promise.all([q, sb.from("nachweise").select("baustellen_auftrag_id").not("baustellen_auftrag_id", "is", null).limit(20000)]).then(function(r){
-    if(r[0].error){ $("baBody").replaceChildren(el("tr", null, [el("td", { colspan:"7", cls:"empty", text:"Baustellen-Aufträge nicht verfügbar: " + r[0].error.message })])); return; }
-    baDaten = r[0].data || []; baZahl = {};
-    (r[1].data || []).forEach(function(n){ baZahl[n.baustellen_auftrag_id] = (baZahl[n.baustellen_auftrag_id] || 0) + 1; });
-    baZeigen();
+function menuInit(wrap, b, menu){
+  function zu(){ menu.classList.add("hidden"); b.setAttribute("aria-expanded", "false"); }
+  b.addEventListener("click", function(e){
+    e.stopPropagation(); var auf = menu.classList.contains("hidden");
+    document.querySelectorAll(".exp-menu").forEach(function(m){ m.classList.add("hidden"); });
+    menu.classList.toggle("hidden", !auf); b.setAttribute("aria-expanded", auf ? "true" : "false");
+    if(auf){ var f = menu.querySelector("button:not(.hidden)"); if(f) f.focus(); }
   });
+  menu.addEventListener("click", function(e){ if(e.target.closest("button")) zu(); });
+  menu.addEventListener("keydown", function(e){ if(e.key === "Escape"){ zu(); b.focus(); } });
+  document.addEventListener("click", function(e){ if(!wrap.contains(e.target)) zu(); });
 }
-function baGefiltert(){
-  var q = $("baFilter").value.trim().toLowerCase();
-  return baDaten.filter(function(b){ return !q || [b.nummer, b.auftraggeber, b.adresse, b.beschreibung].join(" ").toLowerCase().indexOf(q) >= 0; });
+function baAuftraege(){
+  if(!baCache) baCache = sb.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse,beschreibung,status").limit(10000)
+    .then(function(r){ if(r.error){ baCache = null; return []; } return r.data || []; });
+  return baCache;
 }
-function baZeigen(){
-  var body = $("baBody"), liste = baGefiltert(); body.replaceChildren();
-  var offen = baDaten.filter(function(b){ return b.status === "offen"; }).length;
-  $("baInfo").textContent = offen === 1 ? "1 offener Auftrag" : offen + " offene Aufträge";
-  if(!liste.length) body.appendChild(el("tr", null, [el("td", { colspan:"7", cls:"empty", text: baDaten.length ? "Kein Auftrag passt zum Filter." : "Noch keine Baustellen-Aufträge. Mit „Neuer Baustellen-Auftrag“ anlegen – die Monteure sehen sie dann in der App." })]));
-  liste.forEach(function(b){
-    var z = baZahl[b.id] || 0;
-    body.appendChild(el("tr", { cls: b.status === "offen" ? "" : "zu" }, [
-      el("td", { cls:"num", text:b.nummer || "–" }), el("td", null, [el("b", { text:b.auftraggeber })]), el("td", { text:b.adresse || "" }),
-      el("td", { cls:"besch", text:b.beschreibung || "" }),
-      el("td", { cls:"r" }, [z ? el("button", { cls:"linkbtn", type:"button", title:"Arbeitsnachweise zu diesem Auftrag suchen", text:String(z), onclick:function(){ baNachweiseSuchen(b); } }) : "0"]),
-      el("td", null, [el("span", { cls:"pill " + b.status, text:BA_STATUS[b.status] || b.status })]),
-      el("td", { cls:"akt" }, [
-        el("button", { cls:"btn", type:"button", text:"Bearbeiten", onclick:function(){ baDialog(b); } }), " ",
-        el("button", { cls:"btn", type:"button", text: b.status === "offen" ? "Abschließen" : "Wieder öffnen", onclick:function(){ baStatus(b, b.status === "offen" ? "abgeschlossen" : "offen"); } })
-      ])
-    ]));
+/* Vorschläge unter einem Eingabefeld; waehle(b) übernimmt den Auftrag */
+function baVorschlag(input, waehle){
+  var box = null, treffer = [], akt = -1;
+  input.parentNode.style.position = "relative"; input.setAttribute("autocomplete", "off");
+  function zu(){ if(box){ box.remove(); box = null; } akt = -1; }
+  function zeigen(){
+    var q = input.value.trim().toLowerCase();
+    if(q.length < 2){ zu(); return; }
+    baAuftraege().then(function(liste){
+      if(input.value.trim().toLowerCase() !== q) return;
+      treffer = liste.filter(function(b){ return b.status === "offen" && [b.nummer, b.auftraggeber, b.adresse].join(" ").toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+      zu(); if(!treffer.length) return;
+      box = el("div", { cls:"ba-vorschlag", role:"listbox" }, treffer.map(function(b){
+        return el("button", { type:"button", role:"option", onmousedown:function(e){ e.preventDefault(); zu(); waehle(b); } },
+          [el("b", { text:(b.nummer ? b.nummer + " · " : "") + b.auftraggeber }), el("small", { text:[b.adresse, b.beschreibung].filter(Boolean).join(" – ") || "Baustellen-Auftrag" })]);
+      }));
+      input.parentNode.appendChild(box);
+    });
+  }
+  input.addEventListener("input", zeigen);
+  input.addEventListener("blur", function(){ setTimeout(zu, 150); });
+  input.addEventListener("keydown", function(e){
+    if(!box) return;
+    var kn = box.querySelectorAll("button");
+    if(e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); akt = (akt + (e.key === "ArrowDown" ? 1 : kn.length - 1)) % kn.length; kn.forEach(function(x, i){ x.classList.toggle("akt", i === akt); }); }
+    else if(e.key === "Enter" && akt >= 0){ e.preventDefault(); var b = treffer[akt]; zu(); waehle(b); }
+    else if(e.key === "Escape") zu();
   });
-}
-function baNachweiseSuchen(b){
-  var f = $("nwSuchFeld"); f.value = b.nummer || b.auftraggeber;
-  f.dispatchEvent(new KeyboardEvent("keydown", { key:"Enter" })); f.scrollIntoView({ behavior:"smooth", block:"start" });
-}
-function baStatus(b, st){
-  sb.from("baustellen_auftraege").update({ status:st }).eq("id", b.id).then(function(r){
-    if(r.error){ toast(r.error.message, true); return; }
-    toast(st === "offen" ? "Auftrag wieder geöffnet – in der App sichtbar" : "Auftrag abgeschlossen – in der App nicht mehr sichtbar"); baLaden();
-  });
-}
-function baDialog(b){
-  var neu = !b.id, d = el("dialog", { cls:"frage ba-dlg no-print", "aria-labelledby":"baDlgTitel" });
-  var f = { nummer: el("input", { value:b.nummer || "", placeholder:"z. B. aus VenDoc" }), auftraggeber: el("input", { value:b.auftraggeber || "", required:"required" }),
-            adresse: el("input", { value:b.adresse || "", placeholder:"Straße, PLZ Ort" }), beschreibung: el("textarea", { rows:"4", placeholder:"Was ist auf der Baustelle zu tun? Erscheint in der App." }) };
-  f.beschreibung.value = b.beschreibung || "";
-  function zu(){ d.close(); d.remove(); }
-  var aktionen = [
-    el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:zu }),
-    el("button", { cls:"btn primary", type:"button", text: neu ? "Auftrag anlegen" : "Speichern", onclick:function(){
-      var o = { nummer: f.nummer.value.trim() || null, auftraggeber: f.auftraggeber.value.trim(), adresse: f.adresse.value.trim() || null, beschreibung: f.beschreibung.value.trim() || null };
-      if(!o.auftraggeber){ toast("Bitte den Auftraggeber eintragen.", true); f.auftraggeber.focus(); return; }
-      var dup = o.nummer && baDaten.find(function(x){ return x.id !== b.id && x.nummer && x.nummer.toLowerCase() === o.nummer.toLowerCase(); });
-      if(dup && !confirm("Die Auftragsnummer " + o.nummer + " gibt es schon (" + dup.auftraggeber + "). Trotzdem speichern?")) return;
-      (neu ? sb.from("baustellen_auftraege").insert(o) : sb.from("baustellen_auftraege").update(o).eq("id", b.id)).then(function(r){
-        if(r.error){ toast(r.error.message, true); return; }
-        zu(); toast(neu ? "Baustellen-Auftrag angelegt – in der App sichtbar" : "Gespeichert"); baLaden();
-      });
-    } })
-  ];
-  if(!neu && can("admin")) aktionen.unshift(el("button", { cls:"btn bad", type:"button", text:"Löschen", onclick:function(){
-    if(!confirm("Baustellen-Auftrag „" + b.auftraggeber + "“ endgültig löschen? Die Arbeitsnachweise dazu bleiben erhalten.")) return;
-    sb.from("baustellen_auftraege").delete().eq("id", b.id).then(function(r){ if(r.error){ toast(r.error.message, true); return; } zu(); toast("Gelöscht"); baLaden(); });
-  } }));
-  d.appendChild(el("h2", { id:"baDlgTitel", text: neu ? "Neuer Baustellen-Auftrag" : "Baustellen-Auftrag bearbeiten" }));
-  d.appendChild(el("div", { cls:"sa-form" }, [feld("Auftragsnummer", f.nummer), feld("Auftraggeber *", f.auftraggeber), feld("Adresse / Baustelle", f.adresse, true), feld("Beschreibung", f.beschreibung, true)]));
-  d.appendChild(el("div", { cls:"actions" }, aktionen));
-  d.addEventListener("cancel", function(e){ e.preventDefault(); zu(); });
-  document.body.appendChild(d); d.showModal(); (neu ? f.auftraggeber : f.beschreibung).focus();
-}
-function baDrucken(){
-  var esc = function(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]; }); };
-  var zeilen = baGefiltert().map(function(b){ return "<tr><td>" + esc(b.nummer) + "</td><td><b>" + esc(b.auftraggeber) + "</b></td><td>" + esc(b.adresse) + "</td><td>" + esc(b.beschreibung) + "</td><td style='text-align:right'>" + (baZahl[b.id] || 0) + "</td><td>" + esc(BA_STATUS[b.status]) + "</td></tr>"; }).join("");
-  var w = window.open("", "_blank"); if(!w){ toast("Bitte Pop-ups für das Portal erlauben.", true); return; }
-  w.document.write("<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><title>Baustellen-Aufträge</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 14px;color:#555;font-size:12px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccc;padding:5px 7px;text-align:left;vertical-align:top}th{background:#eef2f6}.dr{position:fixed;top:16px;right:16px;padding:10px 18px;font-size:15px;font-weight:700;background:#1f4f7a;color:#fff;border:0;border-radius:6px;cursor:pointer}@media print{.dr{display:none}}</style></head><body><button class='dr' onclick='window.print()'>Drucken</button><h1>Baustellen-Aufträge</h1><p>Installationen Klingler GmbH · Stand " + fmtDate(iso(new Date())) + "</p><table><thead><tr><th>Nr.</th><th>Auftraggeber</th><th>Adresse / Baustelle</th><th>Beschreibung</th><th>Nachweise</th><th>Status</th></tr></thead><tbody>" + (zeilen || "<tr><td colspan='6'>Keine Aufträge</td></tr>") + "</tbody></table></body></html>");
-  w.document.close();
 }
 
 /* ---------- Baustellen-Aufträge importieren: ein Klick liest den verbundenen Ordner
@@ -998,10 +952,8 @@ function baDrucken(){
 var baDir = null, baLaeuft = false, BA_ORDNER = "O:\\Org\\Export Auftragsdaten Baustellen";
 function baImpInfo(text, art){ var e = $("baImpInfo"); e.textContent = text; e.className = "msg " + (art || "ok"); e.classList.toggle("hidden", !text); }
 function baOrdnerZeigen(){
-  var o = $("baOrdner"); o.replaceChildren();
-  if(!window.showDirectoryPicker){ o.textContent = "Ordner-Import geht nur in Chrome oder Edge am PC – hier öffnet „Aufträge aus ERP importieren“ die Dateiauswahl."; return; }
-  if(!baDir) return;
-  o.append("Import-Ordner: " + baDir.name + " · ", el("button", { cls:"linkbtn", type:"button", text:"anderen Ordner wählen", onclick:function(){ baOrdnerWaehlen(); } }));
+  $("baOrdner").textContent = !window.showDirectoryPicker ? "Ordner-Import geht nur in Chrome oder Edge am PC." : baDir ? "ERP-Ordner: " + baDir.name : "Noch kein ERP-Ordner gewählt";
+  $("baConnectBtn").textContent = baDir ? "Anderen ERP-Ordner wählen" : "ERP-Ordner wählen";
 }
 function baImportInit(){
   var fi = $("baFile");
@@ -1009,7 +961,11 @@ function baImportInit(){
     var files = Array.prototype.slice.call(fi.files); fi.value = "";
     baDateien(files.map(function(f){ return { name:f.name, file:f, handle:null }; }));
   });
-  $("baImpBtn").addEventListener("click", baImportieren);
+  $("baRunBtn").addEventListener("click", baImportieren);
+  $("baFileBtn").addEventListener("click", function(){ fi.click(); });
+  $("baConnectBtn").addEventListener("click", function(){ baOrdnerWaehlen(); });
+  var ok = !!window.showDirectoryPicker;
+  $("baRunBtn").classList.toggle("hidden", !ok); $("baConnectBtn").classList.toggle("hidden", !ok);
   baOrdnerZeigen();
   if(window.showDirectoryPicker) erpKvGet("baDir").then(function(h){ if(h){ baDir = h; baOrdnerZeigen(); } });
 }
@@ -1027,7 +983,7 @@ function baImportieren(){
   var q = baDir.queryPermission ? baDir.queryPermission({ mode:"readwrite" }) : Promise.resolve("granted");
   q.then(function(p){ return p === "granted" ? p : baDir.requestPermission({ mode:"readwrite" }); }).then(function(p){
     if(p === "granted") baOrdnerLesen();
-    else baImpInfo("Ohne Erlaubnis für den Ordner „" + baDir.name + "“ geht der Import nicht. Bitte nochmal „Aufträge aus ERP importieren“ klicken und „Zulassen“ wählen.", "err");
+    else baImpInfo("Ohne Erlaubnis für den Ordner „" + baDir.name + "“ geht der Import nicht. Bitte nochmal „Importieren“ → „Baustellen-Aufträge aus ERP“ klicken und „Zulassen“ wählen.", "err");
   }).catch(function(){ baOrdnerWaehlen(); });
 }
 function baOrdnerLesen(){
@@ -1113,8 +1069,9 @@ function baDateien(files){
     if(ges.sa) t.push(ges.sa + " Serviceaufträge (SA…) übersprungen");
     var msg = "Import " + new Date().toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }) + ": " + (t.join(", ") || "nichts Neues") + ".";
     if(ges.fehler.length) msg += " Nicht importiert: " + ges.fehler.join("; ");
+    if(ges.neu || ges.akt) msg += " Sie werden beim Erfassen eines Nachweises vorgeschlagen und sind in der App unter „Auftrag · Baustelle“ zu finden.";
     baImpInfo(msg, ges.fehler.length ? "err" : "ok");
-    baLaden();
+    baCache = null;
   });
 }
 
@@ -1124,7 +1081,7 @@ function initFilters(){
   $("fVon").value = iso(new Date(now.getFullYear(), now.getMonth()-1, 1));
   $("fBis").value = iso(now);
   ["fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
-  $("nwImpBtn").classList.toggle("hidden", !can("verwaltung")); $("nwImpBtn").addEventListener("click", zettelDialog);
+  $("nwImp").classList.toggle("hidden", !can("verwaltung")); $("nwImpBtn").addEventListener("click", zettelDialog);
   $("nwNeuBtn").classList.toggle("hidden", !can("verwaltung")); $("nwNeuBtn").addEventListener("click", neuerNachweis);
   $("scanFilterAus").addEventListener("click", function(){ $("fStatus").value = ""; loadList(); });
   ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ if(!sucht("nw") && $("fStatus").value === "scan") $("fStatus").value = ""; nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
@@ -2123,6 +2080,22 @@ function renderEdit(){
   });
   p.appendChild(el("div", { cls:"sa-form" }, [feld("Datum *", f.datum), feld(n.neu ? "Monteur *" : "Monteur (eingereicht von)", f.ma), feld("Auftraggeber", f.auftraggeber), feld("Baustelle", f.baustelle),
     feld("Auftragsnummer", f.nr), feld("Unterschrift Kunde (Name)", f.sig), feld("Serviceauftrag", f.sa, true), feld("Leistungsbeschreibung", f.leistung, true)]));
+  // Baustellen-Auftrag aus dem ERP: beim Tippen vorschlagen, Auswahl füllt die Felder und verknüpft den Nachweis
+  var baId = n.baustellen_auftrag_id || null, baAnz = el("div");
+  f.auftraggeber.parentNode.appendChild(baAnz);
+  function baAnzeigen(b){
+    baAnz.replaceChildren();
+    if(!baId) return;
+    baAnz.appendChild(el("span", { cls:"ba-link" }, ["Baustellen-Auftrag " + (b ? (b.nummer || b.auftraggeber) : "verknüpft"),
+      el("button", { type:"button", title:"Verknüpfung lösen", "aria-label":"Verknüpfung mit dem Baustellen-Auftrag lösen", text:"✕", onclick:function(){ baId = null; baAnzeigen(); } })]));
+  }
+  if(baId) baAuftraege().then(function(l){ baAnzeigen(l.find(function(x){ return x.id === baId; })); }); 
+  function baUebernehmen(b){
+    f.auftraggeber.value = b.auftraggeber || ""; if(b.adresse) f.baustelle.value = b.adresse; if(b.nummer) f.nr.value = b.nummer;
+    if(b.beschreibung && !f.leistung.value.trim()) f.leistung.placeholder = b.beschreibung;
+    baId = b.id; baAnzeigen(b); toast("Baustellen-Auftrag " + (b.nummer || b.auftraggeber) + " übernommen");
+  }
+  if(can("verwaltung")) [f.auftraggeber, f.nr, f.baustelle].forEach(function(x){ baVorschlag(x, baUebernehmen); });
   var pos = [["",""]].concat(POSITIONEN.map(function(x){ return [x, x]; }));
   var zeiten = zeilenEditor([{ key:"position", label:"Position", list:"dlPos", w:120 }, { key:"name", label:"Name", list:"dlNamen", w:150 }, { key:"beginn", label:"Beginn", type:"time" },
       { key:"ende", label:"Ende", type:"time" }, { key:"pause", label:"Pause Min.", type:"number", w:70 }, { key:"stunden", label:"Stunden", type:"number", step:"0.25", w:80 }],
@@ -2175,7 +2148,7 @@ function renderEdit(){
   var uebernehmen = false, danach = null;
   var w0 = wache = {
     stand: function(){
-      var o = {}; Object.keys(f).forEach(function(k){ o[k] = f[k].value; });
+      var o = {}; Object.keys(f).forEach(function(k){ o[k] = f[k].value; }); o.baId = baId;
       o.zeilen = [zeiten.get(), regie.get(), werk.get(), abw.get()]; o.fotosNeu = neu.length; o.fotosWeg = Object.keys(weg).filter(function(k){ return weg[k]; }); return o;
     },
     speichern: function(weiter){ danach = weiter; save.click(); danach = null; }
@@ -2217,6 +2190,8 @@ function renderEdit(){
       save.disabled = false; if(saveUeb) saveUeb.disabled = false;
       if(r.error){ if(n.neu && pfade.length) sb.storage.from("nachweise").remove(pfade); toast("Speichern nicht möglich: " + r.error.message, true); return; }
       if(wache === w0) wache = null;
+      var gespId = n.neu ? r.data && r.data.id : n.id;
+      if(gespId && (baId || null) !== (n.baustellen_auftrag_id || null)) sb.from("nachweise").update({ baustellen_auftrag_id:baId }).eq("id", gespId).then(function(x){ if(x.error) toast("Verknüpfung mit dem Baustellen-Auftrag nicht gespeichert: " + x.error.message, true); });
       if(n.neu){ toast("Nachweis angelegt"); if(current === n){ if(weiter) weiter(); else openDetail(r.data.id); } return; }
       if(loeschen.length) sb.storage.from("nachweise").remove(loeschen.map(function(x){ return x.pfad; }));
       if(ueb) return sb.from("nachweise").update({ status:"eingereicht", bemerkung_verwaltung:null }).eq("id", n.id).then(function(r2){
