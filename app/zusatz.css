@@ -36,8 +36,11 @@
   .acct-sheet{ display:flex; flex-direction:column; gap:10px; }
   .acct-sheet .lbl{ font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
 
-  .sa-banner{ background:#e3f1fb; color:#1f4f7a; border-left-color:#1f5f94; }
-  .sa-banner button{ color:#1f4f7a; }
+  .sa-banner{ background:#fdeedd; color:#7a3608; border-left-color:#d9731a; }
+  .sa-banner button{ color:#7a3608; }
+  /* Farbe je Auftragsart (gesetzt in zeigeAuftrag) */
+  .phone.modus-sa{ --brand:#7a3608; --brand-deep:#521f00; --brand-mid:#9a4a14; --accent:#d9731a; --accent-soft:#fdeedd; }
+  .phone.modus-ba{ --brand:#1d4d32; --brand-deep:#103020; --brand-mid:#2a6a46; --accent:#2e8b57; --accent-soft:#e3f3e9; }
   .st.offen{ background:#fdf1dc; color:#8a5408; }
   .st.in_bearbeitung{ background:#e3f1fb; color:#1f5f94; }
   .sa-links{ display:flex; flex-wrap:wrap; gap:6px; }

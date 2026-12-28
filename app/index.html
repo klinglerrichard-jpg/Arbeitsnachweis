@@ -960,8 +960,11 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   .acct-sheet{ display:flex; flex-direction:column; gap:10px; }
   .acct-sheet .lbl{ font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
 
-  .sa-banner{ background:#e3f1fb; color:#1f4f7a; border-left-color:#1f5f94; }
-  .sa-banner button{ color:#1f4f7a; }
+  .sa-banner{ background:#fdeedd; color:#7a3608; border-left-color:#d9731a; }
+  .sa-banner button{ color:#7a3608; }
+  /* Farbe je Auftragsart (gesetzt in zeigeAuftrag) */
+  .phone.modus-sa{ --brand:#7a3608; --brand-deep:#521f00; --brand-mid:#9a4a14; --accent:#d9731a; --accent-soft:#fdeedd; }
+  .phone.modus-ba{ --brand:#1d4d32; --brand-deep:#103020; --brand-mid:#2a6a46; --accent:#2e8b57; --accent-soft:#e3f3e9; }
   .st.offen{ background:#fdf1dc; color:#8a5408; }
   .st.in_bearbeitung{ background:#e3f1fb; color:#1f5f94; }
   .sa-links{ display:flex; flex-wrap:wrap; gap:6px; }
@@ -3564,6 +3567,10 @@ window.addEventListener("error", function(e){
     if(a){ document.getElementById("saBannerTitel").textContent = "Serviceauftrag " + a.nummer; document.getElementById("saBannerText").textContent = a.kunde + (a.adresse ? ", " + a.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
     var b = a ? null : aktBa(), sb_ = document.getElementById("saBanner");
     sb_.classList.toggle("ba-banner", !!b);
+    // Farbe der App je nach Auftrag: Serviceauftrag orange, Baustellen-Auftrag grün, freier Nachweis blau
+    var ph = document.querySelector(".phone");
+    if(ph){ ph.classList.toggle("modus-sa", !!a); ph.classList.toggle("modus-ba", !!b); }
+    try{ var tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.content = a ? "#7a3608" : b ? "#1d4d32" : "#0d2c3e"; }catch(e){}
     if(b){ sb_.hidden = false; document.getElementById("saBannerTitel").textContent = "Baustellen-Auftrag" + (b.nummer ? " " + b.nummer : ""); document.getElementById("saBannerText").textContent = b.auftraggeber + (b.adresse ? ", " + b.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
   }
   document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); zeigeAuftrag(); toast("Zuordnung aufgehoben"); });
