@@ -1451,7 +1451,7 @@ function loadService(){
     if(lauf !== saLauf) return;
     var r = res[0];
     if(r.error){ toast("Serviceaufträge konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
-    var treffer = r.data || [], zr = sZeitraum(), imZr = function(a){ if(!zr) return true; var d = String(a.termin || a.created_at || "").slice(0, 10); return d >= zr.von && d <= zr.bis; };
+    var treffer = r.data || [], zr = sZeitraum(), imZr = function(a){ if(!zr) return true; var t = a.termin || a.created_at; if(!t) return false; var d = iso(new Date(t)); return d >= zr.von && d <= zr.bis; };   // Termin in Ortszeit vergleichen (in der DB steht UTC: 22.12. 00:00 = 21.12. 23:00 UTC)
     if(suche){
       SUCHE.sa.gesamt = treffer.length; if(treffer.length >= 500) toast("Es werden nur 500 Treffer angezeigt – bitte genauer suchen.", true);
       treffer = treffer.filter(function(a){ return imZr(a) && (!saMa || (saMa === "__ohne" ? !a.monteur_id : a.monteur_id === saMa)); });
