@@ -1800,12 +1800,13 @@ function erpLesen(buf){
   if(hi < 0) return [];
   var kopf = rows[hi].map(function(c){ return String(c).trim().toLowerCase(); });
   function spalte(name){ return kopf.indexOf(name.toLowerCase()); }
-  var S = { beleg:spalte("Belegnummer"), adr:spalte("Rechnungsadresse"), betreff:spalte("Betreff"), sparte:spalte("Sparte"), status:spalte("Auftragsstatus"),
+  function ersteSpalte(namen){ for(var i = 0; i < namen.length; i++){ var x = spalte(namen[i]); if(x >= 0) return x; } return -1; }
+  var S = { beleg:spalte("Belegnummer"), adr:ersteSpalte(["Rechnungsadresse","Lieferadresse","Objektadresse","Adresse"]), kunde:ersteSpalte(["Kunde","Kundenname"]), betreff:spalte("Betreff"), sparte:spalte("Sparte"), status:spalte("Auftragsstatus"),
             status2:spalte("Status"), monteur:spalte("Monteur"), ausf:spalte("Datum Ausführung"), fix:spalte("Fixtermin"), belegdatum:spalte("Belegdatum"),
             kdnr:spalte("KundenNr"), sb:spalte("Sachbearbeiter") };
   function g(r, i){ return i < 0 ? "" : r[i]; }
   return rows.slice(hi + 1).filter(function(r){ return String(g(r, S.beleg)).trim(); }).map(function(r){
-    return { nummer:String(g(r, S.beleg)).trim(), adresse:String(g(r, S.adr)), betreff:String(g(r, S.betreff)).trim(), sparte:String(g(r, S.sparte)).trim(),
+    return { nummer:String(g(r, S.beleg)).trim(), adresse:String(g(r, S.adr)), kunde:String(g(r, S.kunde)).trim(), betreff:String(g(r, S.betreff)).trim(), sparte:String(g(r, S.sparte)).trim(),
              status:String(g(r, S.status) || g(r, S.status2)).trim(), monteur:String(g(r, S.monteur)).trim(),
              termin: erpDatum(g(r, S.fix)) || erpDatum(g(r, S.ausf)), belegdatum: erpDatum(g(r, S.belegdatum)),
              kdnr:String(g(r, S.kdnr)).trim(), sb:String(g(r, S.sb)).trim() };
@@ -1846,10 +1847,20 @@ function erpSpeichern(zeilen){
         var ad = erpAdresse(z.adresse), mid = erpMonteur(z.monteur), st = erpStatus(z.status);
         if(z.monteur && !mid) erg.hinweise.push("Monteur „" + z.monteur + "“ (" + z.nummer + ") nicht gefunden – bitte zuweisen.");
         var text = [z.betreff, z.sparte ? "Sparte: " + z.sparte : ""].filter(Boolean).join("\n");
-        var rec = { kunde: ad.kunde || "(ohne Name)", adresse: ad.adresse || null, auftragstext: text || null,
+        // Kunde aus Spalte „Kunde“, sonst erste Zeile der Rechnungsadresse (manche ERP-Exporte haben nur eine der beiden Spalten)
+        var kunde = z.kunde || ad.kunde;
+        if(z.kunde && ad.kunde){   // erste Adresszeile ist nicht der Name → gehört zur Adresse
+          var k1 = z.kunde.toLowerCase(), k2 = ad.kunde.toLowerCase();
+          if(k1.indexOf(k2) < 0 && k2.indexOf(k1) < 0 && /\d/.test(ad.kunde)) ad.adresse = [ad.kunde, ad.adresse].filter(Boolean).join(", ");
+        }
+        var rec = { kunde: kunde || "(ohne Name)", adresse: ad.adresse || null, auftragstext: text || null,
                     termin: z.termin ? z.termin.toISOString() : null };
         var a = vorhanden[z.nummer];
         if(a){
+          if(!kunde) delete rec.kunde;            // vorhandene Angaben nicht mit leeren Werten überschreiben
+          if(!ad.adresse) delete rec.adresse;
+          if(!text) delete rec.auftragstext;
+          if(!z.termin) delete rec.termin;
           if(!a.monteur_id && mid) rec.monteur_id = mid;
           if(st === "hinfaellig" || st === "fertig_rechnung") rec.status = st;
           return sb.from("serviceauftraege").update(rec).eq("id", a.id).then(function(x){ if(x.error) erg.fehler.push(z.nummer + ": " + x.error.message); else erg.akt++; });
