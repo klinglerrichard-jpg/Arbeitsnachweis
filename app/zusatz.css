@@ -36,8 +36,11 @@
   .acct-sheet{ display:flex; flex-direction:column; gap:10px; }
   .acct-sheet .lbl{ font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
 
-  .sa-banner{ background:#e3f1fb; color:#1f4f7a; border-left-color:#1f5f94; }
-  .sa-banner button{ color:#1f4f7a; }
+  .sa-banner{ background:#e3f3e9; color:#1d4d32; border-left-color:#2e8b57; }
+  .sa-banner button{ color:#1d4d32; }
+  /* Farbe je Auftragsart (gesetzt in zeigeAuftrag) */
+  .phone.modus-sa{ --brand:#1d4d32; --brand-deep:#103020; --brand-mid:#2a6a46; --accent:#2e8b57; --accent-soft:#e3f3e9; }
+  .phone.modus-ba{ --brand:#1a5a9c; --brand-deep:#0f3d6e; --brand-mid:#2470b8; --accent:#2b8ad8; --accent-soft:#e3f0fb; }
   .st.offen{ background:#fdf1dc; color:#8a5408; }
   .st.in_bearbeitung{ background:#e3f1fb; color:#1f5f94; }
   .sa-links{ display:flex; flex-wrap:wrap; gap:6px; }
@@ -176,8 +179,8 @@
   .sa-zu.mir{ background:#e4f3e9; color:#1d6b3e; }
   .my-item[hidden]{ display:none !important; }
   .my-suche[hidden]{ display:none; }
-  .ba-banner{ background:#e8f4ec; color:#1d5a36; border-left-color:#2e8b57; }
-  .ba-banner button{ color:#1d5a36; }
+  .ba-banner{ background:#e3f0fb; color:#0f3d6e; border-left-color:#2b8ad8; }
+  .ba-banner button{ color:#0f3d6e; }
   .vorschlag.ba b::before{ content:"Baustelle · "; color:#2e8b57; font-weight:600; }
   .vorschlag.sa b::before{ content:"Service · "; }
   .topbar:has(.kopf-knoepfe) h1{ font-size:1.05rem; }
