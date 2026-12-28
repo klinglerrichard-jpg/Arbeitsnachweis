@@ -192,3 +192,15 @@
     .sheet{ max-width:720px; }
     .auth-screen{ padding-inline:max(24px, calc(50% - 260px)); }   /* Anmeldung schmal in der Mitte */
   }
+
+  /* Pausen als Häkchen */
+  .pause-haken{ display:flex; flex-wrap:wrap; gap:6px 14px; padding:8px 2px; }
+  .pause-haken label{ display:inline-flex; align-items:center; gap:6px; font-size:.9rem; cursor:pointer; white-space:nowrap; }
+  .pause-haken input{ width:20px; height:20px; accent-color:var(--brand); }
+  /* Abbrechen neben „Weiter“ */
+  .weiter-zeile{ display:flex; gap:10px; margin-top:16px; }
+  .weiter-zeile .weiter-btn{ margin-top:0; flex:2; }
+  .weiter-zeile .abbr-btn{ flex:1; border:1.5px solid var(--line-strong); border-radius:12px; padding:14px; background:var(--surface); color:var(--danger); font:inherit; font-weight:700; cursor:pointer; }
+  /* Vorschläge: Link zur ganzen Liste */
+  .vorschlag.alle-liste{ color:var(--brand); font-weight:700; background:var(--surface-alt); }
+  .vorschlag-leer{ padding:10px 12px; color:var(--muted); font-size:.88rem; }

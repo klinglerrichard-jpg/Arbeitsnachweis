@@ -863,6 +863,30 @@
   document.getElementById("myClose").addEventListener("click", function(){ document.getElementById("mySheet").hidden = true; korrekturZahl(); });
 
 
+  /* ---------- Pausen: Häkchen „Pause 1“, „Pause 2“, „Einkauf Jause“ (je 15 Min.) statt Minutenfeld ---------- */
+  var PAUSEN = [["Pause 1", 15], ["Pause 2", 15], ["Einkauf Jause", 15]];
+  function pauseHaken(inp){
+    if(!inp || inp.getAttribute("data-haken")) return; inp.setAttribute("data-haken", "1");
+    var box = document.createElement("div"); box.className = "pause-haken";
+    var cbs = PAUSEN.map(function(pz){
+      var l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox";
+      l.appendChild(c); l.appendChild(document.createTextNode(" " + pz[0])); box.appendChild(l);
+      c.addEventListener("change", function(){
+        var min = cbs.reduce(function(s, x, k){ return s + (x.checked ? PAUSEN[k][1] : 0); }, 0);
+        setze.call(inp, min ? String(min) : ""); inp.dispatchEvent(new Event("input", { bubbles:true }));
+      });
+      return c;
+    });
+    var d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value"), setze = d.set;
+    function abgleichen(v){ var rest = parseFloat(v) || 0; cbs.forEach(function(c, k){ c.checked = rest >= PAUSEN[k][1]; if(c.checked) rest -= PAUSEN[k][1]; }); }
+    // Wird der Wert von außen gesetzt (Entwurf laden, Zeile übernehmen), die Häkchen nachziehen
+    Object.defineProperty(inp, "value", { configurable:true, get:function(){ return d.get.call(inp); }, set:function(v){ setze.call(inp, v); abgleichen(v); } });
+    inp.hidden = true; inp.parentNode.appendChild(box); abgleichen(inp.value);
+    var cap = inp.parentNode.querySelector(".cap"); if(cap) cap.textContent = "Pause";
+  }
+  ZEIT_ROWS.forEach(function(_, i){ pauseHaken(document.getElementById("z" + i + "pause")); });
+  pauseHaken(document.getElementById("maPause"));
+
   /* ---------- Meine Aufträge (Serviceaufträge vom Büro) ---------- */
   var SA_ST = { offen:"Offen", in_bearbeitung:"In Bearbeitung" };
   function aussenOeffnen(url){ try{ if(AND && AND.openUrl){ AND.openUrl(url); return; } }catch(e){} window.open(url, "_blank"); }
@@ -879,7 +903,7 @@
     if(a){ document.getElementById("saBannerTitel").textContent = "Serviceauftrag " + a.nummer; document.getElementById("saBannerText").textContent = a.kunde + (a.adresse ? ", " + a.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
     var b = a ? null : aktBa(), sb_ = document.getElementById("saBanner");
     sb_.classList.toggle("ba-banner", !!b);
-    appFarbe(a ? "sa" : b ? "ba" : "");
+    farbeVomNachweis();
     if(b){ sb_.hidden = false; document.getElementById("saBannerTitel").textContent = "Baustellen-Auftrag" + (b.nummer ? " " + b.nummer : ""); document.getElementById("saBannerText").textContent = b.auftraggeber + (b.adresse ? ", " + b.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
   }
   // Farbe der App: Serviceauftrag grün, Baustellen-Auftrag blau, freier Nachweis Firmenblau (dunkel).
@@ -890,8 +914,27 @@
     ["saBtn", "baBtn"].forEach(function(id){ var x = document.getElementById(id); if(x) x.classList.toggle("an", (id === "saBtn" && m === "sa") || (id === "baBtn" && m === "ba")); });
     try{ var tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.content = m === "sa" ? "#1d4d32" : m === "ba" ? "#1a5a9c" : "#0d2c3e"; }catch(e){}
   }
-  function farbeVomNachweis(){ appFarbe(aktSa() ? "sa" : aktBa() ? "ba" : ""); }
-  document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); zeigeAuftrag(); toast("Zuordnung aufgehoben"); });
+  var wahlModus = "";   // oben gewählter Reiter: "sa" Serviceauftrag, "ba" Baustelle, "" Grundanzeige
+  function farbeVomNachweis(){ appFarbe(aktSa() ? "sa" : aktBa() ? "ba" : wahlModus); }
+  // Reiter oben: wechselt nur die Art (Farbe, Vorschläge) – kein Fenster. Nochmal antippen = zurück zur Grundanzeige.
+  function tabWaehlen(m){
+    wahlModus = wahlModus === m && !aktSa() && !aktBa() ? "" : m;
+    appFarbe(wahlModus || (aktSa() ? "sa" : aktBa() ? "ba" : ""));
+    var af = document.getElementById("auftraggeber");
+    if(af) af.placeholder = wahlModus === "sa" ? "Serviceauftrag suchen: Kunde, Nummer …" : wahlModus === "ba" ? "Baustellen-Auftrag suchen: Auftraggeber, Nummer …" : "Name / Firma";
+    var an = document.getElementById("auftragsnr");
+    if(an) an.placeholder = wahlModus ? "Nr. tippen" : "optional";
+    showScreen("auftrag");
+  }
+  function nachweisAbbrechen(){
+    if((formularHatInhalt() || aktSa() || aktBa()) && !confirm("Nachweis abbrechen? Alle Eingaben auf dem Handy werden gelöscht und die App geht zurück in die Grundanzeige.")) return;
+    parkLoeschen(parkSchluessel());
+    lsSet(SA_KEY, null); lsSet(BA_KEY, null);
+    formularZuruecksetzen();
+    tabWaehlen(""); wahlModus = ""; zeigeAuftrag();
+    window.scrollTo(0, 0); toast("Abgebrochen – leerer Nachweis");
+  }
+  document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); wahlModus = ""; zeigeAuftrag(); toast("Zuordnung aufgehoben"); });
   function auftragsZahl(){
     if(!sbc || !account.user) return;
     sbc.from("serviceauftraege").select("id", { count:"exact", head:true }).eq("monteur_id", account.user.id).in("status", ["offen","in_bearbeitung"]).then(function(r){
@@ -980,7 +1023,8 @@
       toast((r.weiter ? "Freier Nachweis geladen" : "Neuer Nachweis") + (r.geparkt ? " · voriger Nachweis zwischengespeichert" : ""));
     });
   }
-  document.getElementById("saBtn").addEventListener("click", function(){
+  document.getElementById("saBtn").addEventListener("click", function(){ tabWaehlen("sa"); });
+  function saListeOeffnen(){
     appFarbe("sa");
     var list = document.getElementById("saList"); list.textContent = "Lädt …";
     document.getElementById("saSheet").hidden = false;
@@ -1004,7 +1048,7 @@
         if(a.telefon){ var tb = document.createElement("button"); tb.type = "button"; tb.textContent = "Anrufen " + a.telefon; tb.addEventListener("click", function(){ aussenOeffnen("tel:" + a.telefon.replace(/[^\d+]/g, "")); }); links.appendChild(tb); }
         if(a.adresse){ var mb = document.createElement("button"); mb.type = "button"; mb.textContent = "Route"; mb.addEventListener("click", function(){ aussenOeffnen("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(a.adresse)); }); links.appendChild(mb); }
         if(a.status === "offen" && (!a.monteur_id || a.monteur_id === uid)){ var bb = document.createElement("button"); bb.type = "button"; bb.textContent = "Begonnen"; bb.addEventListener("click", function(){
-          sbc.from("serviceauftraege").update({ status:"in_bearbeitung" }).eq("id", a.id).then(function(x){ if(x.error){ toast("Nicht möglich: " + x.error.message, true); return; } toast("Auftrag in Bearbeitung"); document.getElementById("saBtn").click(); });
+          sbc.from("serviceauftraege").update({ status:"in_bearbeitung" }).eq("id", a.id).then(function(x){ if(x.error){ toast("Nicht möglich: " + x.error.message, true); return; } toast("Auftrag in Bearbeitung"); saListeOeffnen(); });
         }); links.appendChild(bb); }
         extra.push(links);
         var fotos = a.serviceauftrag_fotos || [];
@@ -1058,7 +1102,7 @@
       auftragsZahl();
     });
     });
-  });
+  }
   document.getElementById("saClose").addEventListener("click", function(){ document.getElementById("saSheet").hidden = true; farbeVomNachweis(); });
   /* Suche in der Serviceauftrags-Liste */
   var saSuche = document.getElementById("saSuche");
@@ -1084,7 +1128,8 @@
   }
   var baSuche = document.getElementById("baSuche");
   baSuche.addEventListener("input", function(){ listeFiltern(baSuche, "baList"); });
-  document.getElementById("baBtn").addEventListener("click", function(){
+  document.getElementById("baBtn").addEventListener("click", function(){ tabWaehlen("ba"); });
+  function baListeOeffnen(){
     appFarbe("ba");
     var list = document.getElementById("baList"); list.textContent = "Lädt …";
     document.getElementById("baSheet").hidden = false; baSuche.value = "";
@@ -1128,7 +1173,7 @@
         }
       });
     });
-  });
+  }
   document.getElementById("baClose").addEventListener("click", function(){ document.getElementById("baSheet").hidden = true; farbeVomNachweis(); });
 
 
@@ -1388,7 +1433,7 @@
   function vLaden(){
     if(vDaten || vLaedt || !sbc || !account.user) return; vLaedt = true;
     Promise.all([
-      sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,status").in("status", ["offen","in_bearbeitung"]).limit(300),
+      sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,status,monteur_id").in("status", ["offen","in_bearbeitung"]).limit(300),
       sbc.from("nachweise").select("auftraggeber,baustelle,datum").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).limit(300),
       sbc.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse").eq("status", "offen").limit(500)
     ]).then(function(res){
@@ -1397,14 +1442,26 @@
       vDaten = { sa:sa, ba:ba, kunden:kunden }; vZeigen();
     }, function(){ vLaedt = false; });
   }
+  var nFeld = $i("auftragsnr"), vorschl2 = mk("div", "vorschlaege"); vorschl2.hidden = true;
+  if(nFeld && nFeld.parentNode) nFeld.parentNode.appendChild(vorschl2);
   function vZeigen(){
-    if(!vDaten || document.activeElement !== aFeld){ vorschl.hidden = true; return; }
-    var q = aFeld.value.trim().toLowerCase(), treffer = [];
-    vDaten.ba.forEach(function(b){ if(!q || (b.auftraggeber + " " + (b.nummer || "") + " " + (b.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ ba:b }); });
-    vDaten.sa.forEach(function(a){ if(!q || (a.kunde + " " + a.nummer + " " + (a.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ sa:a }); });
-    vDaten.kunden.forEach(function(k){ if(q && k.kunde.toLowerCase() === q) return; if(!q || k.kunde.toLowerCase().indexOf(q) >= 0) treffer.push({ k:k }); });
-    treffer = treffer.slice(0, 8); vorschl.replaceChildren();
-    if(!treffer.length){ vorschl.hidden = true; return; }
+    var feld = document.activeElement === nFeld ? nFeld : aFeld, box = feld === nFeld ? vorschl2 : vorschl;
+    (box === vorschl ? vorschl2 : vorschl).hidden = true;
+    if(!vDaten || document.activeElement !== feld){ vorschl.hidden = true; vorschl2.hidden = true; return; }
+    var q = feld.value.trim().toLowerCase(), treffer = [], m = aktSa() || aktBa() ? "" : wahlModus;
+    if(feld === nFeld && !q && !m){ box.hidden = true; return; }
+    if(m !== "sa") vDaten.ba.forEach(function(b){ if(!q || (b.auftraggeber + " " + (b.nummer || "") + " " + (b.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ ba:b }); });
+    if(m !== "ba") vDaten.sa.forEach(function(a){ if(!q || (a.kunde + " " + a.nummer + " " + (a.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ sa:a }); });
+    if(!m && feld === aFeld) vDaten.kunden.forEach(function(k){ if(q && k.kunde.toLowerCase() === q) return; if(!q || k.kunde.toLowerCase().indexOf(q) >= 0) treffer.push({ k:k }); });
+    if(m === "sa"){ var uid = account.user && account.user.id; treffer.sort(function(x, y){ return (x.sa.monteur_id === uid ? 0 : 1) - (y.sa.monteur_id === uid ? 0 : 1); }); }
+    treffer = treffer.slice(0, 8); box.replaceChildren();
+    if(m){   // ganze Liste bewusst öffnen (Route, Anrufen, Fotos, „Begonnen“)
+      var alle = mk("button", "vorschlag alle-liste", m === "sa" ? "Alle Serviceaufträge anzeigen …" : "Alle Baustellen-Aufträge anzeigen …"); alle.type = "button";
+      alle.addEventListener("mousedown", function(e){ e.preventDefault(); });
+      alle.addEventListener("click", function(){ box.hidden = true; feld.blur(); if(m === "sa") saListeOeffnen(); else baListeOeffnen(); });
+      if(!treffer.length){ box.appendChild(mk("div", "vorschlag-leer", q ? "Kein passender Auftrag." : "Tippen zum Suchen.")); box.appendChild(alle); box.hidden = false; return; }
+    }
+    if(!treffer.length){ box.hidden = true; return; }
     treffer.forEach(function(t){
       var b = mk("button", "vorschlag" + (t.sa ? " sa" : t.ba ? " ba" : "")); b.type = "button";
       b.appendChild(mk("b", null, t.sa ? t.sa.kunde : t.ba ? t.ba.auftraggeber : t.k.kunde));
@@ -1412,16 +1469,23 @@
       b.appendChild(mk("small", null, u));
       b.addEventListener("mousedown", function(e){ e.preventDefault(); });
       b.addEventListener("click", function(){
-        vorschl.hidden = true;
-        if(t.sa){ aFeld.blur(); auftragUebernehmen(t.sa); return; }
-        if(t.ba){ aFeld.blur(); baustelleUebernehmen(t.ba); return; }
+        box.hidden = true;
+        if(t.sa){ feld.blur(); auftragUebernehmen(t.sa); return; }
+        if(t.ba){ feld.blur(); baustelleUebernehmen(t.ba); return; }
         aFeld.value = t.k.kunde; aFeld.dispatchEvent(new Event("input", { bubbles:true }));
         var ad = $i("adresse"); if(ad && !ad.value.trim() && t.k.adresse){ ad.value = t.k.adresse; ad.dispatchEvent(new Event("input", { bubbles:true })); }
         aFeld.blur();
       });
-      vorschl.appendChild(b);
+      box.appendChild(b);
     });
-    vorschl.hidden = false;
+    if(alle) box.appendChild(alle);
+    box.hidden = false;
+  }
+  if(nFeld){
+    nFeld.setAttribute("autocomplete", "off");
+    nFeld.addEventListener("focus", function(){ vLaden(); vZeigen(); });
+    nFeld.addEventListener("input", vZeigen);
+    nFeld.addEventListener("blur", function(){ setTimeout(function(){ vorschl2.hidden = true; }, 150); });
   }
   if(aFeld){
     aFeld.setAttribute("autocomplete", "off");
@@ -1461,6 +1525,11 @@
     var scr = document.querySelector('[data-screen="' + name + '"]'); if(!scr) return;
     var b = mk("button", "weiter-btn"); b.type = "button"; b.setAttribute("data-weiter", name);
     b.addEventListener("click", function(){ var ts = sichtbareTabs(), i = ts.findIndex(function(t){ return t.getAttribute("data-target") === name; }); if(i >= 0 && ts[i+1]) showScreen(ts[i+1].getAttribute("data-target")); });
+    if(name === "auftrag"){
+      var zeile = mk("div", "weiter-zeile"), ab = mk("button", "abbr-btn", "Abbrechen"); ab.type = "button";
+      ab.addEventListener("click", function(){ nachweisAbbrechen(); });
+      zeile.appendChild(ab); zeile.appendChild(b); scr.appendChild(zeile); return;
+    }
     scr.appendChild(b);
   });
   function weiterBeschriften(){
