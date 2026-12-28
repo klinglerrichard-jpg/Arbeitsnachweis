@@ -35,6 +35,8 @@
     var sa = aktSa();
     if(sa){ d.serviceauftrag_id = sa.id; if(sa.kunde) d.auftraggeber = sa.kunde; if(sa.nummer) d.auftragsnummer = sa.nummer; }
     var ba = aktBa(); if(ba && !sa) d.baustellen_auftrag_id = ba.id;
+    // Im Reiter „Serviceauftrag“ ohne vorhandenen Auftrag erfasst: das Büro legt daraus einen Serviceauftrag an
+    if(!sa && !ba && wahlModus === "sa") d.art = "service";
     ZEIT_ROWS.forEach(function(pos, i){
       var b = val("z"+i+"beginn"), e = val("z"+i+"ende"), n = val("z"+i+"name").trim();
       if(!b && !e && !n) return;
@@ -914,11 +916,13 @@
     ["saBtn", "baBtn"].forEach(function(id){ var x = document.getElementById(id); if(x) x.classList.toggle("an", (id === "saBtn" && m === "sa") || (id === "baBtn" && m === "ba")); });
     try{ var tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.content = m === "sa" ? "#1d4d32" : m === "ba" ? "#1a5a9c" : "#0d2c3e"; }catch(e){}
   }
-  var wahlModus = "";   // oben gewählter Reiter: "sa" Serviceauftrag, "ba" Baustelle, "" Grundanzeige
-  function farbeVomNachweis(){ appFarbe(aktSa() ? "sa" : aktBa() ? "ba" : wahlModus); }
+  // oben gewählter Reiter: "sa" Serviceauftrag, "ba" Baustelle, "" Grundanzeige – bleibt über einen Neustart der App erhalten
+  var MODUS_KEY = "arbeitsnachweis-modus", wahlModus = lsGet(MODUS_KEY) || "";
+  function setModus(m){ wahlModus = m || ""; lsSet(MODUS_KEY, wahlModus || null); }
+  function farbeVomNachweis(){ modusAnzeigen(); }
   // Reiter oben: wechselt nur die Art (Farbe, Vorschläge) – kein Fenster. Nochmal antippen = zurück zur Grundanzeige.
   function modusAnzeigen(){
-    appFarbe(wahlModus || (aktSa() ? "sa" : aktBa() ? "ba" : ""));
+    appFarbe(aktSa() ? "sa" : aktBa() ? "ba" : wahlModus);
     var af = document.getElementById("auftraggeber");
     if(af) af.placeholder = wahlModus === "sa" ? "Serviceauftrag suchen: Kunde, Nummer …" : wahlModus === "ba" ? "Baustellen-Auftrag suchen: Auftraggeber, Nummer …" : "Name / Firma";
     var an = document.getElementById("auftragsnr");
@@ -939,7 +943,7 @@
     var leeren = eigeneEingaben() || aktSa() || aktBa() || lsGet(KORR_KEY);
     (leeren ? parken() : Promise.resolve(false)).then(function(geparkt){
       if(leeren){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); formularZuruecksetzen(); }
-      wahlModus = neu; zeigeAuftrag(); modusAnzeigen(); showScreen("auftrag"); window.scrollTo(0, 0);
+      setModus(neu); zeigeAuftrag(); modusAnzeigen(); showScreen("auftrag"); window.scrollTo(0, 0);
       if(geparkt) toast("Voriger Nachweis zwischengespeichert – leeres Formular");
     });
   }
@@ -954,10 +958,10 @@
     parkLoeschen(parkSchluessel());
     lsSet(SA_KEY, null); lsSet(BA_KEY, null);
     formularZuruecksetzen();
-    wahlModus = ""; zeigeAuftrag(); modusAnzeigen(); showScreen("auftrag");
+    setModus(""); zeigeAuftrag(); modusAnzeigen(); showScreen("auftrag");
     window.scrollTo(0, 0); toast("Abgebrochen – leerer Nachweis");
   }
-  document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); wahlModus = ""; zeigeAuftrag(); modusAnzeigen(); toast("Zuordnung aufgehoben"); });
+  document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); zeigeAuftrag(); modusAnzeigen(); toast("Zuordnung aufgehoben"); });
   function auftragsZahl(){
     if(!sbc || !account.user) return;
     sbc.from("serviceauftraege").select("id", { count:"exact", head:true }).eq("monteur_id", account.user.id).in("status", ["offen","in_bearbeitung"]).then(function(r){
@@ -994,7 +998,7 @@
     if(lsGet(SENT_KEY) && lsGet(SENT_KEY) === lsGet(CLIENT_KEY)) return Promise.resolve(false);
     if(!formularHatInhalt()) return Promise.resolve(false);
     saveDraft();
-    var snap = { sa: aktSa(), ba: aktBa(), draft: lsGet(STORAGE_KEY), photos: photos.slice(), client: lsGet(CLIENT_KEY), korr: lsGet(KORR_KEY),
+    var snap = { sa: aktSa(), ba: aktBa(), modus: wahlModus, draft: lsGet(STORAGE_KEY), photos: photos.slice(), client: lsGet(CLIENT_KEY), korr: lsGet(KORR_KEY),
                  titel: val("auftraggeber") || "", gespeichert: Date.now() };
     return parkDo("readwrite", function(st){ return st.put(snap, parkSchluessel()); }).then(function(){ return true; }, function(){ return false; });
   }
@@ -1014,6 +1018,7 @@
     Object.keys(CAL_KEYS).forEach(renderCal); recalcAll();
     lsSet(CLIENT_KEY, snap.client); lsSet(SENT_KEY, null); lsSet(KORR_KEY, snap.korr);
     lsSet(SA_KEY, snap.sa ? JSON.stringify(snap.sa) : null); lsSet(BA_KEY, snap.ba ? JSON.stringify(snap.ba) : null);
+    setModus(snap.modus || (snap.sa ? "sa" : snap.ba ? "ba" : ""));
     zeigeKorrektur(); zeigeAuftrag(); saveDraft();
   }
   function wechseln(key, neuAnlegen){
