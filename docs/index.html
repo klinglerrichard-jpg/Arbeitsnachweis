@@ -290,6 +290,8 @@ tr.ausgewaehlt td{background:var(--sel)}
 .ba-kopf{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); }
 .ba-kopf h2{ font-size:1.25rem; margin:0; } .ba-kopf .sp{ flex:1; }
 .ba-info{ color:var(--muted); font-size:.85rem; }
+.ba-ordner{ color:var(--muted); font-size:.82rem; padding:6px 16px 0; } .ba-ordner:empty{ display:none; }
+.ba-ordner .linkbtn{ font-size:.82rem; }
 .ba-alle{ display:flex; align-items:center; gap:6px; font-size:.85rem; color:var(--muted); cursor:pointer; }
 #baFilter{ padding:6px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; font-size:.9rem; width:180px; background:var(--surface); color:var(--ink); }
 .ba-tw{ max-height:340px; overflow:auto; }
@@ -434,7 +436,11 @@ tbody tr.markiert td{background:var(--sel)}
             <label class="ba-alle"><input type="checkbox" id="baAlle"> abgeschlossene zeigen</label>
             <input type="search" id="baFilter" placeholder="Filter" aria-label="Baustellen-Aufträge filtern">
             <button class="btn print" type="button" id="baDruck">Drucken</button>
-            <button class="btn primary" type="button" id="baNeuBtn">Neuer Baustellen-Auftrag</button></div>
+            <button class="btn primary" type="button" id="baImpBtn" title="Excel- oder CSV-Dateien aus dem Ordner „Export Auftragsdaten Baustellen“ einlesen">Importieren</button>
+            <button class="btn primary" type="button" id="baNeuBtn">Neuer Baustellen-Auftrag</button>
+            <input type="file" id="baFile" accept=".xls,.xlsx,.csv" multiple class="hidden"></div>
+          <div id="baImpInfo" class="msg ok hidden" role="status" style="margin:10px 16px 0"></div>
+          <div class="ba-ordner" id="baOrdner"></div>
           <div class="tw ba-tw"><table>
             <thead><tr><th>Nr.</th><th>Auftraggeber</th><th>Adresse / Baustelle</th><th>Beschreibung</th><th class="r">Nachweise</th><th>Status</th><th></th></tr></thead>
             <tbody id="baBody"></tbody>
@@ -902,6 +908,7 @@ function baInit(){
   $("baAlle").addEventListener("change", baLaden);
   $("baFilter").addEventListener("input", baZeigen);
   $("baDruck").addEventListener("click", baDrucken);
+  baImportInit();
 }
 function baLaden(){
   if(!can("verwaltung")){ $("baPanel").classList.add("hidden"); return; }
@@ -983,6 +990,127 @@ function baDrucken(){
   var w = window.open("", "_blank"); if(!w){ toast("Bitte Pop-ups für das Portal erlauben.", true); return; }
   w.document.write("<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><title>Baustellen-Aufträge</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 14px;color:#555;font-size:12px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccc;padding:5px 7px;text-align:left;vertical-align:top}th{background:#eef2f6}.dr{position:fixed;top:16px;right:16px;padding:10px 18px;font-size:15px;font-weight:700;background:#1f4f7a;color:#fff;border:0;border-radius:6px;cursor:pointer}@media print{.dr{display:none}}</style></head><body><button class='dr' onclick='window.print()'>Drucken</button><h1>Baustellen-Aufträge</h1><p>Installationen Klingler GmbH · Stand " + fmtDate(iso(new Date())) + "</p><table><thead><tr><th>Nr.</th><th>Auftraggeber</th><th>Adresse / Baustelle</th><th>Beschreibung</th><th>Nachweise</th><th>Status</th></tr></thead><tbody>" + (zeilen || "<tr><td colspan='6'>Keine Aufträge</td></tr>") + "</tbody></table></body></html>");
   w.document.close();
+}
+
+/* ---------- Baustellen-Aufträge importieren: ein Klick liest den verbundenen Ordner
+   (O:\Org\Export Auftragsdaten Baustellen). Der Ordner wird an jedem PC einmal gewählt
+   und im Browser gemerkt; eingelesene Dateien wandern in den Unterordner „importiert“. ---------- */
+var baDir = null, baLaeuft = false, BA_ORDNER = "O:\\Org\\Export Auftragsdaten Baustellen";
+function baImpInfo(text, art){ var e = $("baImpInfo"); e.textContent = text; e.className = "msg " + (art || "ok"); e.classList.toggle("hidden", !text); }
+function baOrdnerZeigen(){
+  var o = $("baOrdner"); o.replaceChildren();
+  if(!window.showDirectoryPicker){ o.textContent = "Ordner-Import geht nur in Chrome oder Edge am PC – hier öffnet „Importieren“ die Dateiauswahl."; return; }
+  if(!baDir) return;
+  o.append("Import-Ordner: " + baDir.name + " · ", el("button", { cls:"linkbtn", type:"button", text:"anderen Ordner wählen", onclick:function(){ baOrdnerWaehlen(); } }));
+}
+function baImportInit(){
+  var fi = $("baFile");
+  fi.addEventListener("change", function(){
+    var files = Array.prototype.slice.call(fi.files); fi.value = "";
+    baDateien(files.map(function(f){ return { name:f.name, file:f, handle:null }; }));
+  });
+  $("baImpBtn").addEventListener("click", baImportieren);
+  baOrdnerZeigen();
+  if(window.showDirectoryPicker) erpKvGet("baDir").then(function(h){ if(h){ baDir = h; baOrdnerZeigen(); } });
+}
+function baOrdnerWaehlen(){
+  baImpInfo("Bitte den Ordner „" + BA_ORDNER + "“ auswählen und „Zulassen“ klicken. Das ist an diesem PC nur einmal nötig.");
+  return window.showDirectoryPicker({ id:"ba-export", mode:"readwrite" }).then(function(h){
+    baDir = h; erpKvSet("baDir", h); baOrdnerZeigen(); return baOrdnerLesen();
+  }, function(){ baImpInfo(""); });
+}
+function baImportieren(){
+  if(baLaeuft) return;
+  if(!window.showDirectoryPicker){ $("baFile").click(); return; }
+  if(!baDir){ baOrdnerWaehlen(); return; }
+  // Erlaubnis prüfen; der Browser fragt höchstens einmal je Sitzung nach („Zulassen“)
+  var q = baDir.queryPermission ? baDir.queryPermission({ mode:"readwrite" }) : Promise.resolve("granted");
+  q.then(function(p){ return p === "granted" ? p : baDir.requestPermission({ mode:"readwrite" }); }).then(function(p){
+    if(p === "granted") baOrdnerLesen();
+    else baImpInfo("Ohne Erlaubnis für den Ordner „" + baDir.name + "“ geht der Import nicht. Bitte nochmal „Importieren“ klicken und „Zulassen“ wählen.", "err");
+  }).catch(function(){ baOrdnerWaehlen(); });
+}
+function baOrdnerLesen(){
+  var liste = [], it = baDir.values();
+  function weiter(){ return it.next().then(function(x){
+    if(x.done) return;
+    var h = x.value;
+    if(h.kind === "file" && /\.(xlsx?|csv)$/i.test(h.name) && h.name.indexOf("~$") !== 0) liste.push(h);
+    return weiter();
+  }); }
+  return weiter().then(function(){
+    if(!liste.length){ baImpInfo("Keine neuen Dateien im Ordner „" + baDir.name + "“."); return; }
+    return Promise.all(liste.map(function(h){ return h.getFile().then(function(f){ return { name:h.name, file:f, handle:h }; }); })).then(baDateien);
+  }).catch(function(e){ baImpInfo("Ordner konnte nicht gelesen werden: " + (e && e.message || e), "err"); });
+}
+function baLesen(buf, name){
+  var wb;
+  if(/\.csv$/i.test(name || "")){   // CSV: UTF-8 oder Windows-Zeichensatz (Umlaute)
+    var text; try{ text = new TextDecoder("utf-8", { fatal:true }).decode(buf); }catch(e){ text = new TextDecoder("windows-1252").decode(buf); }
+    wb = XLSX.read(text.replace(/^\uFEFF/, ""), { type:"string" });
+  } else wb = XLSX.read(buf, { type:"array" });
+  var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, raw:true, defval:"" });
+  var NR = ["belegnummer","auftragsnummer","auftrags-nr.","auftrag-nr.","auftrag nr.","auftragsnr.","auftragsnr","projektnummer","projekt-nr.","nummer","nr.","nr"];
+  var hi = rows.findIndex(function(r){ return r.some(function(c){ return NR.indexOf(String(c).trim().toLowerCase()) >= 0; }); });
+  if(hi < 0) return [];
+  var kopf = rows[hi].map(function(c){ return String(c).trim().toLowerCase(); });
+  function sp(namen){ for(var i = 0; i < namen.length; i++){ var x = kopf.indexOf(namen[i]); if(x >= 0) return x; } return -1; }
+  var S = { nr:sp(NR), kunde:sp(["kunde","auftraggeber","kundenname","name kunde","rechnungsempfänger"]),
+            adr:sp(["objektadresse","baustellenadresse","baustelle","objekt","lieferadresse","adresse","anschrift"]), radr:sp(["rechnungsadresse"]),
+            text:sp(["betreff","bezeichnung","auftragsbezeichnung","projektbezeichnung","projekt","beschreibung","leistung"]),
+            status:sp(["auftragsstatus","status"]) };
+  function g(r, i){ return i < 0 ? "" : String(r[i] == null ? "" : r[i]).trim(); }
+  return rows.slice(hi + 1).map(function(r){
+    var radr = erpAdresse(g(r, S.radr)), adr = g(r, S.adr);
+    return { nummer:g(r, S.nr), auftraggeber: g(r, S.kunde) || radr.kunde, adresse: adr ? adr.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean).join(", ") : radr.adresse,
+             beschreibung:g(r, S.text), status:g(r, S.status) };
+  }).filter(function(z){ return z.nummer || z.auftraggeber; });
+}
+function baDateien(files){
+  if(!files.length) return Promise.resolve();
+  baLaeuft = true; baImpInfo("Importiere " + files.length + (files.length === 1 ? " Datei …" : " Dateien …"));
+  var ges = { neu:0, akt:0, zu:0, fehler:[] }, kette = sb.from("baustellen_auftraege").select("id,nummer,status").limit(10000).then(function(r){
+    if(r.error) throw r.error;
+    var vorh = {}; (r.data || []).forEach(function(b){ if(b.nummer) vorh[b.nummer.trim().toLowerCase()] = b; });
+    return vorh;
+  });
+  files.forEach(function(f){
+    kette = kette.then(function(vorh){
+      return f.file.arrayBuffer().then(function(buf){
+        var zeilen = baLesen(buf, f.name);
+        if(!zeilen.length) throw new Error("keine Aufträge gefunden (Spalte „Auftragsnummer“ oder „Belegnummer“ fehlt)");
+        var fehlerVorher = ges.fehler.length, k = Promise.resolve();
+        zeilen.forEach(function(z){ k = k.then(function(){
+          var st = erpStatus(z.status), zu = st === "hinfaellig" || st === "fertig_rechnung";
+          var a = z.nummer && vorh[z.nummer.toLowerCase()];
+          if(a){
+            var o = {}; if(z.auftraggeber) o.auftraggeber = z.auftraggeber; if(z.adresse) o.adresse = z.adresse; if(z.beschreibung) o.beschreibung = z.beschreibung;
+            if(zu && a.status !== "abgeschlossen") o.status = "abgeschlossen";
+            if(!Object.keys(o).length) return;
+            return sb.from("baustellen_auftraege").update(o).eq("id", a.id).then(function(x){ if(x.error) ges.fehler.push(f.name + " " + z.nummer + ": " + x.error.message); else { ges.akt++; if(o.status) ges.zu++; } });
+          }
+          if(zu) return;   // im ERP schon abgeschlossen: nicht neu anlegen
+          var rec = { nummer:z.nummer || null, auftraggeber:z.auftraggeber || "(ohne Name)", adresse:z.adresse || null, beschreibung:z.beschreibung || null, status:"offen" };
+          return sb.from("baustellen_auftraege").insert(rec).select("id,nummer,status").single().then(function(x){
+            if(x.error){ ges.fehler.push(f.name + " " + (z.nummer || z.auftraggeber) + ": " + x.error.message); return; }
+            ges.neu++; if(x.data.nummer) vorh[x.data.nummer.trim().toLowerCase()] = x.data;
+          });
+        }); });
+        return k.then(function(){ if(ges.fehler.length === fehlerVorher && f.handle && baDir) return erpAblegen(f.handle, baDir); });
+      }).catch(function(e){ ges.fehler.push(f.name + ": " + (e && e.message || e)); }).then(function(){ return vorh; });
+    });
+  });
+  return kette.catch(function(e){ ges.fehler.push(e && e.message || String(e)); }).then(function(){
+    baLaeuft = false;
+    var t = [];
+    if(ges.neu) t.push(ges.neu === 1 ? "1 Auftrag neu" : ges.neu + " Aufträge neu");
+    if(ges.akt) t.push(ges.akt === 1 ? "1 Auftrag aktualisiert" : ges.akt + " Aufträge aktualisiert");
+    if(ges.zu) t.push(ges.zu === 1 ? "davon 1 abgeschlossen" : "davon " + ges.zu + " abgeschlossen");
+    var msg = "Import " + new Date().toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }) + ": " + (t.join(", ") || "nichts Neues") + ".";
+    if(ges.fehler.length) msg += " Nicht importiert: " + ges.fehler.join("; ");
+    baImpInfo(msg, ges.fehler.length ? "err" : "ok");
+    baLaden();
+  });
 }
 
 /* ---------- Nachweise ---------- */
@@ -1874,16 +2002,17 @@ function erpSpeichern(zeilen){
     return kette.then(function(){ return erg; });
   });
 }
-function erpAblegen(fh){
+function erpAblegen(fh, dir){
+  dir = dir || erpDir;
   var stamp = new Date(), name = stamp.getFullYear() + "-" + String(stamp.getMonth()+1).padStart(2,"0") + "-" + String(stamp.getDate()).padStart(2,"0") + "_" +
     String(stamp.getHours()).padStart(2,"0") + String(stamp.getMinutes()).padStart(2,"0") + String(stamp.getSeconds()).padStart(2,"0") + "_" + fh.name;
-  return erpDir.getDirectoryHandle("importiert", { create:true }).then(function(sub){
+  return dir.getDirectoryHandle("importiert", { create:true }).then(function(sub){
     var verschieben = fh.move ? fh.move(sub, name) : Promise.reject(new Error("move fehlt"));
     return verschieben.catch(function(){
       return fh.getFile().then(function(f){
         return sub.getFileHandle(name, { create:true }).then(function(nh){
           return nh.createWritable().then(function(w){ return w.write(f).then(function(){ return w.close(); }); });
-        }).then(function(){ return erpDir.removeEntry(fh.name); });
+        }).then(function(){ return dir.removeEntry(fh.name); });
       });
     });
   });
