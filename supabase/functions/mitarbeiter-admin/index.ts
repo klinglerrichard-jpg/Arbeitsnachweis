@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
     const id = String(body.id || "");
     if (!id) return antwort(400, { fehler: "Mitarbeiter angeben" });
     if (id === ich.user.id) return antwort(400, { fehler: "Das eigene Konto kann nicht gelöscht werden" });
-    const { data: ziel } = await admin.from("profiles").select("id, name, email, rolle, aktiv").eq("id", id).maybeSingle();
+    const { data: ziel } = await admin.from("profiles").select("id, name, email, rolle, aktiv, personalnummer").eq("id", id).maybeSingle();
     if (!ziel) return antwort(404, { fehler: "Mitarbeiter nicht gefunden" });
     if (ziel.rolle === "admin" && profil.rolle !== "admin") return antwort(403, { fehler: "Administratoren kann nur ein Administrator löschen" });
     if (ziel.rolle === "admin") {
@@ -111,14 +111,15 @@ Deno.serve(async (req: Request) => {
 
     // Es gibt Nachweise: Name bleibt für die Auswertungen erhalten, Anmeldung wird entfernt.
     // Kennzeichen „gelöscht“: aktiv = false und keine E-Mail im Profil.
+    // Die Personalnummer wird frei, damit der Mitarbeiter neu angelegt werden kann.
     const ersatz = `geloescht-${id}@klinglerteam.invalid`;
     const { error: e4 } = await admin.auth.admin.updateUserById(id, { email: ersatz, email_confirm: true, ban_duration: "876000h", password: crypto.randomUUID() + "Aa1!" });
     if (e4) return antwort(400, { fehler: e4.message });
-    const { error: e5 } = await admin.from("profiles").update({ aktiv: false, email: null }).eq("id", id);
+    const { error: e5 } = await admin.from("profiles").update({ aktiv: false, email: null, personalnummer: null }).eq("id", id);
     if (e5) return antwort(500, { fehler: e5.message });
     // offene Serviceaufträge wieder ohne Monteur, damit das Büro sie neu zuteilt
     const { data: offen } = await admin.from("serviceauftraege").update({ monteur_id: null }).eq("monteur_id", id).in("status", ["offen", "in_bearbeitung"]).select("id");
-    await protokoll(id, "GELOESCHT_ARCHIVIERT", { name: ziel.name, email: ziel.email, rolle: ziel.rolle, auftraege_freigegeben: (offen || []).length });
+    await protokoll(id, "GELOESCHT_ARCHIVIERT", { name: ziel.name, email: ziel.email, rolle: ziel.rolle, personalnummer: ziel.personalnummer, auftraege_freigegeben: (offen || []).length });
     return antwort(200, { ok: true, art: "archiviert", auftraege: (offen || []).length });
   }
 
