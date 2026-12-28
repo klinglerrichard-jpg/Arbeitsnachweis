@@ -436,7 +436,7 @@ tbody tr.markiert td{background:var(--sel)}
             <label class="ba-alle"><input type="checkbox" id="baAlle"> abgeschlossene zeigen</label>
             <input type="search" id="baFilter" placeholder="Filter" aria-label="Baustellen-Aufträge filtern">
             <button class="btn print" type="button" id="baDruck">Drucken</button>
-            <button class="btn primary" type="button" id="baImpBtn" title="Excel- oder CSV-Dateien aus dem Ordner „Export Auftragsdaten Baustellen“ einlesen">Importieren</button>
+            <button class="btn primary" type="button" id="baImpBtn" title="Excel- oder CSV-Dateien aus dem Ordner „Export Auftragsdaten Baustellen“ einlesen">Aufträge aus ERP importieren</button>
             <button class="btn primary" type="button" id="baNeuBtn">Neuer Baustellen-Auftrag</button>
             <input type="file" id="baFile" accept=".xls,.xlsx,.csv" multiple class="hidden"></div>
           <div id="baImpInfo" class="msg ok hidden" role="status" style="margin:10px 16px 0"></div>
@@ -453,7 +453,7 @@ tbody tr.markiert td{background:var(--sel)}
         </div>
         <div class="head liste"><h1>Arbeitsnachweise</h1><span class="sp"></span>
           <button class="btn primary no-print hidden" type="button" id="nwNeuBtn">Neuer Nachweis</button>
-          <button class="btn primary no-print hidden" type="button" id="nwImpBtn">Importieren</button>
+          <button class="btn primary no-print hidden" type="button" id="nwImpBtn" title="Eingescannte oder fotografierte Arbeitsnachweise (PDF, Foto) hochladen">Zettel importieren</button>
           <button class="btn print" data-print="Arbeitsnachweise">Drucken</button>
         </div>
         <div class="panel pad no-print hidden aktiv-panel" id="aktivPanel" role="region" aria-label="Aktivitäten">
@@ -999,7 +999,7 @@ var baDir = null, baLaeuft = false, BA_ORDNER = "O:\\Org\\Export Auftragsdaten B
 function baImpInfo(text, art){ var e = $("baImpInfo"); e.textContent = text; e.className = "msg " + (art || "ok"); e.classList.toggle("hidden", !text); }
 function baOrdnerZeigen(){
   var o = $("baOrdner"); o.replaceChildren();
-  if(!window.showDirectoryPicker){ o.textContent = "Ordner-Import geht nur in Chrome oder Edge am PC – hier öffnet „Importieren“ die Dateiauswahl."; return; }
+  if(!window.showDirectoryPicker){ o.textContent = "Ordner-Import geht nur in Chrome oder Edge am PC – hier öffnet „Aufträge aus ERP importieren“ die Dateiauswahl."; return; }
   if(!baDir) return;
   o.append("Import-Ordner: " + baDir.name + " · ", el("button", { cls:"linkbtn", type:"button", text:"anderen Ordner wählen", onclick:function(){ baOrdnerWaehlen(); } }));
 }
@@ -1027,7 +1027,7 @@ function baImportieren(){
   var q = baDir.queryPermission ? baDir.queryPermission({ mode:"readwrite" }) : Promise.resolve("granted");
   q.then(function(p){ return p === "granted" ? p : baDir.requestPermission({ mode:"readwrite" }); }).then(function(p){
     if(p === "granted") baOrdnerLesen();
-    else baImpInfo("Ohne Erlaubnis für den Ordner „" + baDir.name + "“ geht der Import nicht. Bitte nochmal „Importieren“ klicken und „Zulassen“ wählen.", "err");
+    else baImpInfo("Ohne Erlaubnis für den Ordner „" + baDir.name + "“ geht der Import nicht. Bitte nochmal „Aufträge aus ERP importieren“ klicken und „Zulassen“ wählen.", "err");
   }).catch(function(){ baOrdnerWaehlen(); });
 }
 function baOrdnerLesen(){
