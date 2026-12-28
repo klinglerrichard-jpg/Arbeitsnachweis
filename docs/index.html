@@ -1079,6 +1079,10 @@ function baDateien(files){
       return f.file.arrayBuffer().then(function(buf){
         var zeilen = baLesen(buf, f.name);
         if(!zeilen.length) throw new Error("keine Aufträge gefunden (Spalte „Auftragsnummer“ oder „Belegnummer“ fehlt)");
+        // Serviceaufträge (SA…) gehören nicht zu den Baustellen – sie kommen über „Serviceaufträge → Importieren“
+        var sa = zeilen.filter(function(z){ return /^SA\d/i.test(z.nummer); });
+        if(sa.length === zeilen.length) throw new Error("das ist ein Serviceauftrags-Export (" + sa.length + " × SA…) – bitte unter „Serviceaufträge → Importieren“ einlesen; die Datei bleibt im Ordner");
+        if(sa.length){ ges.sa = (ges.sa || 0) + sa.length; zeilen = zeilen.filter(function(z){ return sa.indexOf(z) < 0; }); }
         var fehlerVorher = ges.fehler.length, k = Promise.resolve();
         zeilen.forEach(function(z){ k = k.then(function(){
           var st = erpStatus(z.status), zu = st === "hinfaellig" || st === "fertig_rechnung";
@@ -1106,6 +1110,7 @@ function baDateien(files){
     if(ges.neu) t.push(ges.neu === 1 ? "1 Auftrag neu" : ges.neu + " Aufträge neu");
     if(ges.akt) t.push(ges.akt === 1 ? "1 Auftrag aktualisiert" : ges.akt + " Aufträge aktualisiert");
     if(ges.zu) t.push(ges.zu === 1 ? "davon 1 abgeschlossen" : "davon " + ges.zu + " abgeschlossen");
+    if(ges.sa) t.push(ges.sa + " Serviceaufträge (SA…) übersprungen");
     var msg = "Import " + new Date().toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }) + ": " + (t.join(", ") || "nichts Neues") + ".";
     if(ges.fehler.length) msg += " Nicht importiert: " + ges.fehler.join("; ");
     baImpInfo(msg, ges.fehler.length ? "err" : "ok");
