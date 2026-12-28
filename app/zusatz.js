@@ -879,10 +879,10 @@
     if(a){ document.getElementById("saBannerTitel").textContent = "Serviceauftrag " + a.nummer; document.getElementById("saBannerText").textContent = a.kunde + (a.adresse ? ", " + a.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
     var b = a ? null : aktBa(), sb_ = document.getElementById("saBanner");
     sb_.classList.toggle("ba-banner", !!b);
-    // Farbe der App je nach Auftrag: Serviceauftrag orange, Baustellen-Auftrag grün, freier Nachweis blau
+    // Farbe der App je nach Auftrag: Serviceauftrag grün, Baustellen-Auftrag blau, freier Nachweis Firmenblau (dunkel)
     var ph = document.querySelector(".phone");
     if(ph){ ph.classList.toggle("modus-sa", !!a); ph.classList.toggle("modus-ba", !!b); }
-    try{ var tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.content = a ? "#7a3608" : b ? "#1d4d32" : "#0d2c3e"; }catch(e){}
+    try{ var tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.content = a ? "#1d4d32" : b ? "#1a5a9c" : "#0d2c3e"; }catch(e){}
     if(b){ sb_.hidden = false; document.getElementById("saBannerTitel").textContent = "Baustellen-Auftrag" + (b.nummer ? " " + b.nummer : ""); document.getElementById("saBannerText").textContent = b.auftraggeber + (b.adresse ? ", " + b.adresse : "") + " – dieser Nachweis wird dem Auftrag zugeordnet."; }
   }
   document.getElementById("saBannerCancel").addEventListener("click", function(){ lsSet(SA_KEY, null); lsSet(BA_KEY, null); zeigeAuftrag(); toast("Zuordnung aufgehoben"); });
