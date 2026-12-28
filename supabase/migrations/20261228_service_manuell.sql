@@ -46,7 +46,8 @@ begin
   end if;
   select id, status, created_at, bearbeitet_am, serviceauftrag_id into v_id, v_status, v_created, v_bearb, v_sa_alt from public.nachweise where client_id = v_client;
   -- In der App als Serviceauftrag erfasst, aber kein vorhandener Auftrag gewählt: Serviceauftrag anlegen bzw. per Nummer finden
-  if v_sa is null and v_ba is null and v_sa_alt is null and p->>'art' = 'service' then
+  if v_sa is null and v_ba is null and v_sa_alt is null and p->>'art' = 'service'
+     and (v_id is null or v_status in ('korrektur', 'scan') or coalesce((p->>'nachtrag')::boolean, false)) then
     v_sa := privat.sa_vom_monteur(p);
   end if;
   if v_id is not null then
