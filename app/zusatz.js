@@ -1296,7 +1296,8 @@
         btn.textContent = list.length + " Nachweis(e) noch nicht gesendet – trotzdem abmelden?";
         return;
       }
-      sbc.auth.signOut().then(function(){ location.reload(); });
+      account.user = null;   // selbst abgemeldet: kein Hinweis „Anmeldung abgelaufen“
+      sbc.auth.signOut({ scope:"local" }).then(function(){ location.reload(); });   // nur dieses Gerät
     });
   });
 
@@ -1309,13 +1310,14 @@
   function angemeldet(user){
     account.user = user;
     return sbc.from("profiles").select("id,name,rolle,aktiv").eq("id", user.id).maybeSingle().then(function(r){
+      if(!account.user) return;   // Anmeldung inzwischen abgelaufen
       if(r.error){ // ohne Netz: Anmeldung vom letzten Mal weiterverwenden
         try{ account.profile = JSON.parse(lsGet("arbeitsnachweis-profil") || "null"); }catch(e){}
       } else {
         account.profile = r.data;
         lsSet("arbeitsnachweis-profil", JSON.stringify(r.data));
         if(!r.data || !r.data.aktiv){
-          sbc.auth.signOut(); account.user = null;
+          account.user = null; sbc.auth.signOut({ scope:"local" });
           zeigeAnmeldung(true, "Ihr Konto ist noch nicht freigeschaltet. Bitte im Büro melden.");
           return;
         }
@@ -1345,6 +1347,13 @@
     if(logo) document.getElementById("authLogo").src = logo.src;
     zeigeKorrektur(); zeigeAuftrag();
     if(!sbc){ return; }
+    // Anmeldung am Server beendet oder abgelaufen: neu anmelden lassen, sonst bleiben alle Listen ohne Meldung leer
+    sbc.auth.onAuthStateChange(function(ev){
+      if(ev !== "SIGNED_OUT" || !account.user) return;
+      account.user = null;
+      ["baSheet", "saSheet"].forEach(function(id){ var s = document.getElementById(id); if(s) s.hidden = true; });
+      zeigeAnmeldung(true, "Die Anmeldung ist abgelaufen. Bitte neu anmelden – Ihre Eingaben und nicht gesendete Nachweise bleiben gespeichert.");
+    });
     sbc.auth.getSession().then(function(r){
       var s = r && r.data && r.data.session;
       if(s && s.user) angemeldet(s.user); else zeigeAnmeldung(true);
