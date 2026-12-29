@@ -445,9 +445,6 @@ tbody tr.markiert td{background:var(--sel)}
               <button type="button" role="menuitem" id="nwImpBtn">Zettel importieren<small>PDF oder Foto</small></button>
               <hr>
               <button type="button" role="menuitem" id="baRunBtn">Baustellen-Aufträge aus ERP<small>jetzt importieren</small></button>
-              <button type="button" role="menuitem" id="baFileBtn">Baustellen-Aufträge aus Datei<small>.xls, .xlsx, .csv</small></button>
-              <button type="button" role="menuitem" id="baConnectBtn">ERP-Ordner wählen</button>
-              <div class="erp-ordner" id="baOrdner"></div>
             </div>
             <input type="file" id="baFile" accept=".xls,.xlsx,.csv" multiple class="hidden">
           </div>
@@ -982,10 +979,6 @@ function baVorschlag(input, waehle){
    und im Browser gemerkt; eingelesene Dateien wandern in den Unterordner „importiert“. ---------- */
 var baDir = null, baLaeuft = false, BA_ORDNER = "O:\\Org\\Export Auftragsdaten Baustellen";
 function baImpInfo(text, art){ var e = $("baImpInfo"); e.textContent = text; e.className = "msg " + (art || "ok"); e.classList.toggle("hidden", !text); }
-function baOrdnerZeigen(){
-  $("baOrdner").textContent = !window.showDirectoryPicker ? "Ordner-Import geht nur in Chrome oder Edge am PC." : baDir ? "ERP-Ordner: " + baDir.name : "Noch kein ERP-Ordner gewählt";
-  $("baConnectBtn").textContent = baDir ? "Anderen ERP-Ordner wählen" : "ERP-Ordner wählen";
-}
 function baImportInit(){
   var fi = $("baFile");
   fi.addEventListener("change", function(){
@@ -993,17 +986,18 @@ function baImportInit(){
     baDateien(files.map(function(f){ return { name:f.name, file:f, handle:null }; }));
   });
   $("baRunBtn").addEventListener("click", baImportieren);
-  $("baFileBtn").addEventListener("click", function(){ fi.click(); });
-  $("baConnectBtn").addEventListener("click", function(){ baOrdnerWaehlen(); });
-  var ok = !!window.showDirectoryPicker;
-  $("baRunBtn").classList.toggle("hidden", !ok); $("baConnectBtn").classList.toggle("hidden", !ok);
-  baOrdnerZeigen();
-  if(window.showDirectoryPicker) erpKvGet("baDir").then(function(h){ if(h){ baDir = h; baOrdnerZeigen(); } });
+  // Browser ohne Ordnerzugriff (z. B. Firefox): derselbe Menüpunkt öffnet die Dateiauswahl
+  if(window.showDirectoryPicker) erpKvGet("baDir").then(function(h){ if(h) baDir = h; });
 }
 function baOrdnerWaehlen(){
   baImpInfo("Bitte den Ordner „" + BA_ORDNER + "“ auswählen und „Zulassen“ klicken. Das ist an diesem PC nur einmal nötig.");
   return window.showDirectoryPicker({ id:"ba-export", mode:"readwrite" }).then(function(h){
-    baDir = h; erpKvSet("baDir", h); baOrdnerZeigen(); return baOrdnerLesen();
+    // Der Ordner wird gemerkt und lässt sich im Menü nicht mehr wechseln – Fehlgriffe deshalb gleich abfangen
+    var soll = BA_ORDNER.split("\\").pop();
+    if(h.name !== soll && !window.confirm("Gewählt wurde der Ordner „" + h.name + "“, erwartet wird „" + soll + "“.\n\nTrotzdem verwenden?")){
+      baImpInfo("Kein Ordner gewählt. Bitte nochmal „Importieren“ → „Baustellen-Aufträge aus ERP“ klicken.", "err"); return;
+    }
+    baDir = h; erpKvSet("baDir", h); return baOrdnerLesen();
   }, function(){ baImpInfo(""); });
 }
 function baImportieren(){
@@ -1028,7 +1022,13 @@ function baOrdnerLesen(){
   return weiter().then(function(){
     if(!liste.length){ baImpInfo("Keine neuen Dateien im Ordner „" + baDir.name + "“."); return; }
     return Promise.all(liste.map(function(h){ return h.getFile().then(function(f){ return { name:h.name, file:f, handle:h }; }); })).then(baDateien);
-  }).catch(function(e){ baImpInfo("Ordner konnte nicht gelesen werden: " + (e && e.message || e), "err"); });
+  }).catch(function(e){
+    if(e && e.name === "NotFoundError"){   // Ordner verschoben, umbenannt oder Laufwerk getrennt
+      baDir = null;
+      baImpInfo("Der ERP-Ordner wurde nicht gefunden. Bitte prüfen, ob das Laufwerk O: verbunden ist, und die Seite neu laden. Wurde der Ordner verschoben, nochmal „Importieren“ → „Baustellen-Aufträge aus ERP“ klicken und ihn neu auswählen.", "err"); return;
+    }
+    baImpInfo("Ordner konnte nicht gelesen werden: " + (e && e.message || e), "err");
+  });
 }
 function baLesen(buf, name){
   var wb;
