@@ -290,6 +290,12 @@ tr.ausgewaehlt td{background:var(--sel)}
 .ba-vorschlag button{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:8px 12px; font:inherit; color:var(--ink); cursor:pointer; }
 .ba-vorschlag button:last-child{ border-bottom:0; }
 .ba-vorschlag button:hover, .ba-vorschlag button.akt{ background:var(--brand-soft); }
+.ba-treffer{ margin-top:10px; background:var(--surface); border:1px solid var(--line); border-radius:8px; }
+.ba-treffer h2{ font-size:.95rem; margin:0; padding:10px 14px; border-bottom:1px solid var(--line); }
+.ba-treffer .zeile{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:8px 14px; border-bottom:1px solid var(--line); }
+.ba-treffer .zeile:last-child{ border-bottom:0; }
+.ba-treffer .zeile > div{ flex:1 1 260px; min-width:0; }
+.ba-treffer small{ display:block; color:var(--muted); font-size:.85rem; }
 .ba-vorschlag small{ display:block; color:var(--muted); font-size:.8rem; }
 #nwImpMenu{ min-width:330px; }
 .ba-link{ text-transform:none; letter-spacing:0; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:8px; margin-top:6px; padding:4px 10px; border-radius:999px; background:var(--brand-soft); font-size:.85rem; }
@@ -429,6 +435,7 @@ tbody tr.markiert td{background:var(--sel)}
         <div class="suche no-print" id="nwSuche" role="search">
           <input type="search" id="nwSuchFeld" autocomplete="off" placeholder="Alle Arbeitsnachweise durchsuchen: Kunde, Baustelle, Auftragsnummer, Leistung, Monteur, Datum" aria-label="Alle Arbeitsnachweise durchsuchen: Kunde, Baustelle, Auftragsnummer, Leistung, Monteur, Datum">
           <div class="suche-info hidden" id="nwSuchInfo"><span id="nwSuchText" role="status"></span><button class="btn hidden" type="button" id="nwSuchFilter">Filter aufheben</button><button class="btn" type="button" id="nwSuchEnde">Suche beenden</button></div>
+          <div class="ba-treffer hidden" id="baTreffer"></div>
         </div>
         <div class="head liste"><h1>Arbeitsnachweise</h1><span class="sp"></span>
           <button class="btn primary no-print hidden" type="button" id="nwNeuBtn">Neuer Nachweis</button>
@@ -804,7 +811,8 @@ $("loginForm").addEventListener("submit", function(ev){
     });
 });
 function showLoginError(m){ var e = $("loginMsg"); e.textContent = m; e.classList.remove("hidden"); }
-$("logoutBtn").addEventListener("click", function(){ verlassen(function(){ sb.auth.signOut().then(function(){ location.reload(); }); }); });
+/* scope „local“: nur dieses Gerät abmelden – ohne Angabe würden auch Handy und andere PCs abgemeldet */
+$("logoutBtn").addEventListener("click", function(){ verlassen(function(){ sb.auth.signOut({ scope:"local" }).then(function(){ location.reload(); }); }); });
 
 function start(){
   sb.auth.getUser().then(function(r){
@@ -815,7 +823,7 @@ function start(){
       profiles = res.data || [];
       me = profiles.find(function(p){ return p.id === uid; });
       if(!me || !me.aktiv){
-        sb.auth.signOut();
+        sb.auth.signOut({ scope:"local" });
         $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden");
         showLoginError("Ihr Konto ist noch nicht freigeschaltet. Bitte wenden Sie sich an die Verwaltung.");
         return;
@@ -915,6 +923,29 @@ function baAuftraege(){
   if(!baCache) baCache = sb.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse,beschreibung,status").limit(10000)
     .then(function(r){ if(r.error){ baCache = null; return []; } return r.data || []; });
   return baCache;
+}
+/* Suche: importierte Aufträge passend zum Suchtext, auch wenn es noch keinen Nachweis dazu gibt */
+function baTrefferZeigen(){
+  var box = $("baTreffer"), text = SUCHE.nw.text;
+  if(!text || !can("verwaltung")){ box.classList.add("hidden"); box.replaceChildren(); return; }
+  baAuftraege().then(function(liste){
+    if(SUCHE.nw.text !== text) return;   // inzwischen weitergetippt
+    var worte = text.toLowerCase().split(" "), MAX = 20;
+    var tr = liste.filter(function(b){
+      var t = [b.nummer, b.auftraggeber, b.adresse, b.beschreibung].join(" ").toLowerCase();
+      return b.status === "offen" && worte.every(function(w){ return t.indexOf(w) >= 0; });
+    });
+    box.replaceChildren(); box.classList.toggle("hidden", !tr.length);
+    if(!tr.length) return;
+    box.appendChild(el("h2", { text:"Offene Baustellen-Aufträge aus dem ERP (" + tr.length + ")" }));
+    tr.slice(0, MAX).forEach(function(b){
+      box.appendChild(el("div", { cls:"zeile" }, [
+        el("div", null, [el("b", { text:(b.nummer ? b.nummer + " · " : "") + b.auftraggeber }), el("small", { text:[b.adresse || "keine Adresse im ERP-Export", b.beschreibung].filter(Boolean).join(" – ") })]),
+        el("button", { cls:"btn", type:"button", text:"Nachweis anlegen", onclick:function(){ neuerNachweis(b); } })
+      ]));
+    });
+    if(tr.length > MAX) box.appendChild(el("div", { cls:"zeile" }, [el("small", { text:"Nur die ersten " + MAX + " werden angezeigt – bitte genauer suchen." })]));
+  });
 }
 /* Vorschläge unter einem Eingabefeld; waehle(b) übernimmt den Auftrag */
 function baVorschlag(input, waehle){
@@ -1069,9 +1100,9 @@ function baDateien(files){
     if(ges.sa) t.push(ges.sa + " Serviceaufträge (SA…) übersprungen");
     var msg = "Import " + new Date().toLocaleTimeString("de-AT", { hour:"2-digit", minute:"2-digit" }) + ": " + (t.join(", ") || "nichts Neues") + ".";
     if(ges.fehler.length) msg += " Nicht importiert: " + ges.fehler.join("; ");
-    if(ges.neu || ges.akt) msg += " Sie werden beim Erfassen eines Nachweises vorgeschlagen und sind in der App unter „Auftrag · Baustelle“ zu finden.";
+    if(ges.neu || ges.akt) msg += " Sie sind oben über die Suche zu finden, werden beim Erfassen eines Nachweises vorgeschlagen und sind in der App unter „Auftrag · Baustelle“ zu finden.";
     baImpInfo(msg, ges.fehler.length ? "err" : "ok");
-    baCache = null;
+    baCache = null; baTrefferZeigen();
   });
 }
 
@@ -1082,7 +1113,7 @@ function initFilters(){
   $("fBis").value = iso(now);
   ["fMa","fStatus"].forEach(function(id){ $(id).addEventListener("change", loadList); });
   $("nwImp").classList.toggle("hidden", !can("verwaltung")); $("nwImpBtn").addEventListener("click", zettelDialog);
-  $("nwNeuBtn").classList.toggle("hidden", !can("verwaltung")); $("nwNeuBtn").addEventListener("click", neuerNachweis);
+  $("nwNeuBtn").classList.toggle("hidden", !can("verwaltung")); $("nwNeuBtn").addEventListener("click", function(){ neuerNachweis(); });
   $("scanFilterAus").addEventListener("click", function(){ $("fStatus").value = ""; loadList(); });
   ["fVon","fBis"].forEach(function(id){ $(id).addEventListener("change", function(){ if(!sucht("nw") && $("fStatus").value === "scan") $("fStatus").value = ""; nStand.modus = "frei"; nAnsichtSetzen(false); loadList(); }); });
   nAnsichtInit(); sucheInit("nw"); baInit();
@@ -1117,6 +1148,7 @@ function sucheSetzen(n, text){
     S_FELDER[n].forEach(function(id, i){ $(id).value = s.alt.werte[i]; }); if(n === "sa") sAnsichtZeigen(); s.alt = null;
   }
   $(n + "Suche").classList.toggle("an", !!text); $(n + "SuchInfo").classList.toggle("hidden", !text); if(n === "nw") $("nAlle").classList.toggle("hidden", !text);
+  if(n === "nw"){ if(start) baCache = null; baTrefferZeigen(); }   // beim Start der Suche frisch laden
   sucheLaden(n);
 }
 function sucheInit(n){
@@ -1781,14 +1813,14 @@ function erpKvSet(k, v){ return erpIdb().then(function(db){ return new Promise(f
 function erpInfo(text, art){ var e = $("erpInfo"); e.textContent = text; e.className = "msg no-print " + (art || "ok"); e.classList.toggle("hidden", !text); }
 function erpButtons(){
   var ok = !!window.showDirectoryPicker;
-  $("erpConnectBtn").classList.toggle("hidden", !ok || !can("admin"));   // Ordner verbinden/wechseln nur Administrator
+  $("erpConnectBtn").classList.toggle("hidden", !ok || !can("verwaltung"));   // Ordner verbinden/wechseln: Verwaltung und Administrator
   $("erpRunBtn").classList.toggle("hidden", !ok || !erpDir);
   $("erpConnectBtn").textContent = erpDir ? "Anderen ERP-Ordner wählen" : "ERP-Ordner verbinden";
-  $("erpOrdner").textContent = erpDir ? "ERP-Ordner: " + erpDir.name : (ok ? (can("admin") ? "Kein ERP-Ordner verbunden" : "Kein ERP-Ordner verbunden – das richtet ein Administrator an diesem PC ein") : "Ordner-Import geht nur in Chrome oder Edge am PC – Excel-Dateien hier einzeln importieren.");
+  $("erpOrdner").textContent = erpDir ? "ERP-Ordner: " + erpDir.name : (ok ? "Noch kein ERP-Ordner verbunden – an diesem PC einmal wählen" : "Ordner-Import geht nur in Chrome oder Edge am PC – Excel-Dateien hier einzeln importieren.");
 }
 function erpInit(){
   $("erpConnectBtn").addEventListener("click", function(){
-    if(!can("admin")){ toast("Den ERP-Ordner kann nur ein Administrator wählen.", true); return; }
+    if(!can("verwaltung")){ toast("Den ERP-Ordner kann nur die Verwaltung wählen.", true); return; }
     window.showDirectoryPicker({ id:"erp-export", mode:"readwrite" }).then(function(h){
       erpDir = h; erpKvSet("erpDir", h); erpButtons(); erpImport(false);
     }, function(){});
@@ -2020,9 +2052,10 @@ function zeilenEditor(cols, rows, onRow){
   } };
 }
 /* ---------- Neuer Nachweis: leeres Formular, gespeichert wird erst beim Klick auf „Nachweis anlegen“ ---------- */
-function neuerNachweis(){
+function neuerNachweis(b){   // b: Baustellen-Auftrag aus der Suche, füllt das Formular vor
   belegHerkunft = null; doppeltVon = null;
   current = { neu:true, id:null, client_id:"buero-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), status:"eingereicht", datum:iso(new Date()), erstellt_von:"", zeiten:[{}] };
+  if(b){ current.auftraggeber = b.auftraggeber || ""; current.baustelle = b.adresse || ""; current.auftragsnummer = b.nummer || ""; current.baustellen_auftrag_id = b.id; }
   $("listWrap").classList.add("hidden"); $("detailWrap").classList.remove("hidden"); renderEdit();
 }
 function vomBueroAngelegt(n){ return /^buero-/.test(n.client_id || ""); }
@@ -2191,7 +2224,7 @@ function renderEdit(){
       if(r.error){ if(n.neu && pfade.length) sb.storage.from("nachweise").remove(pfade); toast("Speichern nicht möglich: " + r.error.message, true); return; }
       if(wache === w0) wache = null;
       var gespId = n.neu ? r.data && r.data.id : n.id;
-      if(gespId && (baId || null) !== (n.baustellen_auftrag_id || null)) sb.from("nachweise").update({ baustellen_auftrag_id:baId }).eq("id", gespId).then(function(x){ if(x.error) toast("Verknüpfung mit dem Baustellen-Auftrag nicht gespeichert: " + x.error.message, true); });
+      if(gespId && (baId || null) !== (n.neu ? null : n.baustellen_auftrag_id || null)) sb.from("nachweise").update({ baustellen_auftrag_id:baId }).eq("id", gespId).then(function(x){ if(x.error) toast("Verknüpfung mit dem Baustellen-Auftrag nicht gespeichert: " + x.error.message, true); });
       if(n.neu){ toast("Nachweis angelegt"); if(current === n){ if(weiter) weiter(); else openDetail(r.data.id); } return; }
       if(loeschen.length) sb.storage.from("nachweise").remove(loeschen.map(function(x){ return x.pfad; }));
       if(ueb) return sb.from("nachweise").update({ status:"eingereicht", bemerkung_verwaltung:null }).eq("id", n.id).then(function(r2){
