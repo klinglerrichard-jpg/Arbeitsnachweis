@@ -432,7 +432,7 @@ tbody tr.markiert td{background:var(--sel)}
     <section data-pane="nachweise">
       <div id="listWrap">
         <div class="suche no-print" id="nwSuche" role="search">
-          <input type="search" id="nwSuchFeld" autocomplete="off" placeholder="Alle Arbeitsnachweise durchsuchen: Kunde, Baustelle, Auftragsnummer, Leistung, Monteur, Datum" aria-label="Alle Arbeitsnachweise durchsuchen: Kunde, Baustelle, Auftragsnummer, Leistung, Monteur, Datum">
+          <input type="search" id="nwSuchFeld" autocomplete="off" placeholder="Arbeitsnachweise durchsuchen: Kunde, Baustelle, Auftragsnummer, Leistung, Monteur, Datum" aria-label="Arbeitsnachweise durchsuchen: Kunde, Baustelle, Auftragsnummer, Leistung, Monteur, Datum">
           <div class="suche-info hidden" id="nwSuchInfo"><span id="nwSuchText" role="status"></span><button class="btn hidden" type="button" id="nwSuchFilter">Filter aufheben</button><button class="btn" type="button" id="nwSuchEnde">Suche beenden</button></div>
           <div class="ba-treffer hidden" id="baTreffer"></div>
         </div>
@@ -561,7 +561,7 @@ tbody tr.markiert td{background:var(--sel)}
                 <th><input type="search" id="sfLeist" placeholder="Filter" aria-label="Filter Leistungsbeschreibung"></th>
                 <th><select id="saFMa" aria-label="Filter Monteur"><option value="">Alle</option><option value="__ohne">– ohne Monteur –</option></select></th>
                 <th></th>
-                <th><select id="saFStatus" aria-label="Filter Status"><option value="">Alle außer hinfällig</option><option value="offen">Offen</option><option value="in_bearbeitung">In Bearbeitung</option><option value="fertig_rechnung">Fertig für Rechnung</option><option value="hinfaellig">Hinfällig</option><option value="alle">Alle</option></select></th>
+                <th><select id="saFStatus" aria-label="Filter Status"><option value="">Alle außer hinfällig</option><option value="offen">Offen</option><option value="in_bearbeitung">In Bearbeitung</option><option value="fertig_rechnung">Fertig für Rechnung</option><option value="hinfaellig">Hinfällig</option><option value="nw_offen">Nachweise freizugeben</option><option value="alle">Alle</option></select></th>
               </tr></thead>
             <tbody id="saBody"></tbody>
           </table></div>
@@ -859,14 +859,17 @@ function verlassen(weiter, nachSpeichern){
 window.addEventListener("beforeunload", function(e){ if(ungespeichert()){ e.preventDefault(); e.returnValue = ""; } });
 
 /* ---------- Reiter ---------- */
+function tabMarkieren(view){
+  document.querySelectorAll(".tab").forEach(function(t){ t.setAttribute("aria-selected", t.getAttribute("data-view") === view ? "true" : "false"); });
+  history.replaceState(null, "", "#" + view); tabGruppeAktualisieren();
+}
 function show(view, vonTab){
   if($("aktivPanel")){ $("aktivPanel").classList.add("hidden"); $("aktivBtn").setAttribute("aria-expanded", "false"); }
   var tab = document.querySelector('.tab[data-view="'+view+'"]');
   if(!tab || tab.classList.contains("hidden")) view = "nachweise";
-  document.querySelectorAll(".tab").forEach(function(t){ t.setAttribute("aria-selected", t.getAttribute("data-view") === view ? "true" : "false"); });
+  belegHerkunft = null; tabMarkieren(view);
   var pane = view === "lohn" ? "auswertung" : view;   // Lohnvorbereitungsliste nutzt die Daten der Stundenauswertung
   document.querySelectorAll("[data-pane]").forEach(function(p){ p.classList.toggle("hidden", p.getAttribute("data-pane") !== pane); });
-  history.replaceState(null, "", "#" + view); tabGruppeAktualisieren();
   if(view === "lohn" && !vonTab){ $("aTitel").textContent = "Lohnvorbereitungsliste"; loadAuswertung(); return; }
   if(view === "lohn"){ aStand.lohn = true; aStand.modus = "monat"; ausLohnliste = false; aMarkieren = null; $("aMa").value = ""; $("aTitel").textContent = "Lohnvorbereitungsliste"; loadAuswertung(); return; }
   if(view === "auswertung" && vonTab){ aStand.lohn = false; ausLohnliste = false; aMarkieren = null; $("aTitel").textContent = "Stundenauswertung"; }
@@ -1185,6 +1188,8 @@ function loadList(){
   if(suche) q = sucheAnwenden(q, SUCHE.nw.text, ["auftraggeber","baustelle","auftragsnummer","leistung"], "erstellt_von", "datum", false);
   $("scanFilterHin").classList.toggle("hidden", !nurScan); $("scanFilterHin").style.display = nurScan ? "flex" : "none";
   document.querySelector('[data-pane="nachweise"] .filters').style.opacity = nurScan ? ".45" : ""; $("nNavWrap").style.opacity = nurScan ? ".45" : "";
+  // Service-Nachweise stehen beim Serviceauftrag, nicht bei den Baustellen (Scans bleiben hier, bis sie geprüft sind). Monteure haben keinen Service-Reiter und sehen alle.
+  if(can("verwaltung")) q = q.or("serviceauftrag_id.is.null,status.eq.scan");
   if(nurScan) q = q.eq("status", "scan");
   else if(!suche){
     if($("fVon").value) q = q.gte("datum", $("fVon").value);
@@ -1238,17 +1243,22 @@ function loadList(){
   aktivLaden();
 }
 
-function zurueckVomNachweis(){
-  if(belegHerkunft === "auswertung"){ belegHerkunft = null; closeDetail(); show(belegTab); }
+function zurueckVomNachweis(nurListe){   // nurListe: Auftrag gibt es evtl. nicht mehr (gelöscht oder anders zugeordnet)
+  if(belegHerkunft === "service"){ var id = belegSa; show("service"); if(!nurListe) openService(id); }
+  else if(belegHerkunft === "auswertung"){ belegHerkunft = null; closeDetail(); show(belegTab); }
   else { closeDetail(); loadList(); }
 }
-var belegHerkunft = null;
+var belegHerkunft = null, belegSa = null;   // belegSa: Serviceauftrag, zu dem „Zurück“ führt
 var belegTab = "auswertung";
-function belegOeffnen(id){ var akt = document.querySelector('.tab[aria-selected="true"]'); belegTab = akt && akt.getAttribute("data-view") === "lohn" ? "lohn" : "auswertung"; belegHerkunft = "auswertung"; show("nachweise"); openDetail(id); }
+function belegOeffnen(id){ var akt = document.querySelector('.tab[aria-selected="true"]'); belegTab = akt && akt.getAttribute("data-view") === "lohn" ? "lohn" : "auswertung"; show("nachweise"); belegHerkunft = "auswertung"; openDetail(id); }
 function closeDetail(){ wache = null; doppeltVon = null; $("detailWrap").classList.add("hidden"); $("listWrap").classList.remove("hidden"); current = null; }
 function openDetail(id){
   sb.from("nachweise").select("*, zeiten(*), regiestunden(*), werkstattstunden(*), fotos(*), abwesenheiten(*), serviceauftraege(id,nummer,kunde)").eq("id", id).single().then(function(r){
     if(r.error){ toast(r.error.message, true); return; }
+    // Service-Nachweis: gehört zum Reiter „Serviceaufträge“ und führt dorthin zurück
+    if(!belegHerkunft && !doppeltVon && !(current && current.id === id) && can("verwaltung") && r.data.serviceauftrag_id && r.data.status !== "scan"){
+      belegHerkunft = "service"; belegSa = r.data.serviceauftrag_id; tabMarkieren("service");
+    }
     current = r.data;
     sb.from("nachweis_fassungen").select("id,anlass,inhalt,erstellt_am,erstellt_von").eq("nachweis_id", id).order("erstellt_am", { ascending:false }).then(function(f){
       current._fassungen = f.error ? [] : (f.data || []); renderDetail(); if(gleichBearbeiten === id) renderEdit(); gleichBearbeiten = null; window.scrollTo(0, 0);
@@ -1284,6 +1294,7 @@ function renderDetail(){
   var head = el("div", { cls:"head" }, [
     belegHerkunft === "auswertung"
       ? el("button", { cls:"btn no-print", text: belegTab === "lohn" ? "← Zurück zur Lohnvorbereitungsliste" : "← Zurück zur Stundenauswertung", onclick:function(){ belegHerkunft = null; closeDetail(); show(belegTab); } })
+      : belegHerkunft === "service" ? el("button", { cls:"btn no-print", text:"← Zurück zum Serviceauftrag", onclick:function(){ zurueckVomNachweis(); } })
       : el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ closeDetail(); loadList(); } }),
     doppeltVon && doppeltVon.nachweis === n.id ? el("button", { cls:"btn no-print", text:"← Zurück zum Scan", onclick:function(){ var id = doppeltVon.scan; doppeltVon = null; openDetail(id); } }) : null,
     el("h1", { text:"Arbeitsnachweis vom " + fmtDate(n.datum) }), npill(n), el("span", { cls:"sp" }),
@@ -1514,7 +1525,7 @@ function deleteCurrent(){
   sb.from("nachweise").delete().eq("id", n.id).then(function(r){
     if(r.error){ toast("Löschen nicht möglich: " + r.error.message, true); return; }
     if(pfade.length) sb.storage.from("nachweise").remove(pfade);
-    toast("Nachweis gelöscht"); closeDetail(); loadList();
+    toast("Nachweis gelöscht"); if(belegHerkunft === "service") zurueckVomNachweis(true); else { closeDetail(); loadList(); }
   });
 }
 function openFile(pfad){
@@ -1556,16 +1567,20 @@ function importMenuInit(){
   document.addEventListener("click", function(e){ if(!wrap.contains(e.target)) zu(); });
 }
 function closeService(){ wache = null; $("saDetailWrap").classList.add("hidden"); $("saListWrap").classList.remove("hidden"); sa = null; }
+/* eingereichte, noch nicht freigegebene Nachweise eines Serviceauftrags */
+function nwOffen(a){ return (a.nachweise || []).filter(function(n){ return n.status === "eingereicht"; }).length; }
 function loadService(){
   initService();
   var st = $("saFStatus").value, lauf = ++saLauf, suche = sucht("sa"), saMa = $("saFMa").value;
-  var q = sb.from("serviceauftraege").select("id,nummer,kunde,adresse,telefon,termin,monteur_id,status,created_at,auftragstext,durchgefuehrt,nachweise(id,datum,leistung)").order("termin", { ascending:true, nullsFirst:false }).order("created_at", { ascending:false }).limit(500);
+  var q = sb.from("serviceauftraege").select("id,nummer,kunde,adresse,telefon,termin,monteur_id,status,created_at,auftragstext,durchgefuehrt,nachweise(id,datum,leistung,status)").order("termin", { ascending:true, nullsFirst:false }).order("created_at", { ascending:false }).limit(500);
   if(suche) q = sucheAnwenden(q, SUCHE.sa.text, ["nummer","kunde","adresse","telefon","auftragstext","durchgefuehrt","bemerkung_intern"], "monteur_id", "termin", true);
-  else if(st === "") q = q.neq("status", "hinfaellig"); else if(st !== "alle") q = q.eq("status", st);
+  else if(st === "") q = q.neq("status", "hinfaellig"); else if(st !== "alle" && st !== "nw_offen") q = q.eq("status", st);
   if(suche){} else if($("saFMa").value === "__ohne") q = q.is("monteur_id", null); else if($("saFMa").value) q = q.eq("monteur_id", $("saFMa").value);
   var body = $("saBody");
   body.replaceChildren(el("tr", null, [el("td", { colspan:9, cls:"empty", text:"Lädt …" })]));
-  Promise.all([q, sb.from("serviceauftraege").select("status")]).then(function(res){
+  var ueber = Promise.resolve(sb.from("serviceauftraege").select("id,status,nachweise(status)"));
+  if(st === "nw_offen" && !suche){ var q0 = q; q = ueber.then(function(r){ return r.error ? r : q0.in("id", idsVon(r.data.filter(nwOffen)).slice(0, 200)); }); }
+  Promise.all([q, ueber]).then(function(res){
     if(lauf !== saLauf) return;
     var r = res[0];
     if(r.error){ toast("Serviceaufträge konnten nicht geladen werden: " + r.error.message, true); body.replaceChildren(); return; }
@@ -1575,13 +1590,13 @@ function loadService(){
       treffer = treffer.filter(function(a){ return imZr(a) && (!saMa || (saMa === "__ohne" ? !a.monteur_id : a.monteur_id === saMa)); });
     }
     var alle = suche ? treffer : res[1].data || [], stats = $("saStats"); stats.replaceChildren();
-    ["offen","in_bearbeitung","fertig_rechnung","hinfaellig"].forEach(function(k){
-      var n = alle.filter(function(x){ return x.status === k; }).length;
+    ["offen","in_bearbeitung","fertig_rechnung","hinfaellig","nw_offen"].forEach(function(k){
+      var n = k === "nw_offen" ? sum(alle, nwOffen) : alle.filter(function(x){ return x.status === k; }).length;
       stats.appendChild(el("div", { cls:"stat click", role:"button", tabindex:"0", "aria-pressed": $("saFStatus").value === k ? "true" : "false",
         onclick:function(){ $("saFStatus").value = ($("saFStatus").value === k ? (sucht("sa") ? "alle" : "") : k); loadService(); } },
-        [el("div",{cls:"k",text:SA_STATUS[k]}), el("div",{cls:"v num",text:String(n)})]));
+        [el("div",{cls:"k",text:k === "nw_offen" ? "Nachweise freizugeben" : SA_STATUS[k]}), el("div",{cls:"v num",text:String(n)})]));
     });
-    saRows = suche ? treffer.filter(function(a){ return st === "alle" || (st === "" ? a.status !== "hinfaellig" : a.status === st); }) : treffer.filter(imZr);
+    saRows = suche ? treffer.filter(function(a){ return st === "alle" || (st === "nw_offen" ? nwOffen(a) > 0 : st === "" ? a.status !== "hinfaellig" : a.status === st); }) : treffer.filter(imZr);
     renderSaRows();
   });
 }
@@ -2233,9 +2248,9 @@ function renderEdit(){
       if(loeschen.length) sb.storage.from("nachweise").remove(loeschen.map(function(x){ return x.pfad; }));
       if(ueb) return sb.from("nachweise").update({ status:"eingereicht", bemerkung_verwaltung:null }).eq("id", n.id).then(function(r2){
         if(r2.error){ toast("Gespeichert, aber Übernehmen nicht möglich: " + r2.error.message, true); openDetail(n.id); return; }
-        toast("Korrigiert und übernommen – zählt jetzt in den Auswertungen"); if(current === n) zurueckVomNachweis();
+        toast("Korrigiert und übernommen – zählt jetzt in den Auswertungen"); if(current === n) zurueckVomNachweis(f.sa.value !== (n.serviceauftrag_id || ""));
       });
-      toast(istScan ? "Gespeichert – Zettel bleibt zum Prüfen offen" : "Nachweis gespeichert"); if(current === n){ if(weiter) weiter(); else zurueckVomNachweis(); }
+      toast(istScan ? "Gespeichert – Zettel bleibt zum Prüfen offen" : "Nachweis gespeichert"); if(current === n){ if(weiter) weiter(); else zurueckVomNachweis(f.sa.value !== (n.serviceauftrag_id || "")); }
     }, function(e){ save.disabled = false; if(saveUeb) saveUeb.disabled = false; toast("Foto-Upload fehlgeschlagen: " + (e && e.message || e), true); });
   });
   p.appendChild(el("div", { cls:"actions" }, [saveUeb, save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ verlassen(function(){ if(n.neu){ closeDetail(); loadList(); } else renderDetail(); }, false); } })]));
@@ -2534,7 +2549,7 @@ function renderSaRows(){
     body.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ openService(a.id); }, onkeydown:function(e){ if(e.key === "Enter") openService(a.id); } }, [
       markZelle("sm", a, i, a.nummer), el("td", { cls:"num", text:a.nummer }), el("td", { cls:"num", text:fmtTermin(a.termin) }), el("td", { text:a.kunde }),
       el("td", { text:a.adresse || "" }), el("td", { cls:"leist-sp" }, [el("div", { cls:"leist-kurz", title:saLeistung(a) || null, text:saLeistung(a) })]), el("td", { text: a.monteur_id ? profName(a.monteur_id) : "–" }),
-      el("td", { cls:"r num", text:String((a.nachweise || []).length) }), el("td", null, [saPill(a.status)])
+      el("td", { cls:"r num" }, [String((a.nachweise || []).length), nwOffen(a) ? el("div", { cls:"sub-pers", text:nwOffen(a) + " offen" }) : null]), el("td", null, [saPill(a.status)])
     ]));
   });
   markZeigen("sm");
@@ -2588,7 +2603,7 @@ function aktivInit(){
   if(!can("verwaltung")){ $("aktivBtn").classList.add("hidden"); return; }
   $("aktivBtn").addEventListener("click", function(){ verlassen(function(){
     var p = $("aktivPanel"), auf = p.classList.contains("hidden") || document.querySelector('[data-pane="nachweise"]').classList.contains("hidden");
-    if(auf && document.querySelector('[data-pane="nachweise"]').classList.contains("hidden")) show("nachweise");
+    if(auf && (belegHerkunft || document.querySelector('[data-pane="nachweise"]').classList.contains("hidden"))) show("nachweise");
     if(auf) closeDetail();
     p.classList.toggle("hidden", !auf); $("aktivBtn").setAttribute("aria-expanded", auf ? "true" : "false");
     if(auf) window.scrollTo(0, 0);
