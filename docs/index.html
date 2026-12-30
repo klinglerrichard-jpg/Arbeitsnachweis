@@ -141,7 +141,6 @@ th[aria-sort="ascending"],th[aria-sort="descending"]{color:var(--brand)}
 .pill.in_bearbeitung{background:var(--brand-soft);color:var(--brand)}
 .pill.hinfaellig{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
 .pill.fertig_rechnung{background:var(--ok-soft);color:var(--ok)}
-.erp-ordner{font-size:.85rem;color:var(--muted);padding:4px 12px 8px;max-width:300px}
 .stat.click{cursor:pointer;transition:border-color .15s,background .15s}
 .stat.click:hover{border-color:var(--brand)}
 .stat.click[aria-pressed="true"]{background:var(--sel);border-color:var(--sel-line);box-shadow:0 0 0 1px var(--sel-line)}
@@ -517,10 +516,7 @@ tbody tr.markiert td{background:var(--sel)}
           <div class="exp no-print" id="saImp">
             <button class="btn primary" type="button" id="saImpBtn" aria-haspopup="menu" aria-expanded="false">Importieren ▾</button>
             <div class="exp-menu hidden" role="menu" id="saImpMenu">
-              <button type="button" role="menuitem" class="hidden" id="erpRunBtn">Jetzt importieren<small>aus dem ERP-Ordner</small></button>
-              <button type="button" role="menuitem" id="erpFileBtn">Excel-Datei importieren<small>.xls, .xlsx, .csv</small></button>
-              <button type="button" role="menuitem" id="erpConnectBtn">ERP-Ordner verbinden</button>
-              <div class="erp-ordner" id="erpOrdner"></div>
+              <button type="button" role="menuitem" id="erpRunBtn">Jetzt importieren<small>aus dem ERP-Ordner</small></button>
             </div>
             <input type="file" id="erpFile" accept=".xls,.xlsx,.csv" multiple class="hidden">
           </div>
@@ -1800,6 +1796,7 @@ function renderBericht(){
 }
 
 /* ---------- ERP-Import: Excel-Exporte aus einem verbundenen Ordner einlesen ---------- */
+var ERP_ORDNER = "Export Serviceauftrag";
 var erpDir = null, erpLaeuft = false, erpTimer = null;
 function erpIdb(){
   return new Promise(function(res, rej){
@@ -1811,44 +1808,45 @@ function erpIdb(){
 function erpKvGet(k){ return erpIdb().then(function(db){ return new Promise(function(res){ var q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ res(null); }; }); }).catch(function(){ return null; }); }
 function erpKvSet(k, v){ return erpIdb().then(function(db){ return new Promise(function(res){ var t = db.transaction("kv", "readwrite"); if(v === null) t.objectStore("kv").delete(k); else t.objectStore("kv").put(v, k); t.oncomplete = res; t.onerror = res; }); }).catch(function(){}); }
 function erpInfo(text, art){ var e = $("erpInfo"); e.textContent = text; e.className = "msg no-print " + (art || "ok"); e.classList.toggle("hidden", !text); }
-function erpButtons(){
-  var ok = !!window.showDirectoryPicker;
-  $("erpConnectBtn").classList.toggle("hidden", !ok || !can("verwaltung"));   // Ordner verbinden/wechseln: Verwaltung und Administrator
-  $("erpRunBtn").classList.toggle("hidden", !ok || !erpDir);
-  $("erpConnectBtn").textContent = erpDir ? "Anderen ERP-Ordner wählen" : "ERP-Ordner verbinden";
-  $("erpOrdner").textContent = erpDir ? "ERP-Ordner: " + erpDir.name : (ok ? "Noch kein ERP-Ordner verbunden – an diesem PC einmal wählen" : "Ordner-Import geht nur in Chrome oder Edge am PC – Excel-Dateien hier einzeln importieren.");
-}
 function erpInit(){
-  $("erpConnectBtn").addEventListener("click", function(){
-    if(!can("verwaltung")){ toast("Den ERP-Ordner kann nur die Verwaltung wählen.", true); return; }
-    window.showDirectoryPicker({ id:"erp-export", mode:"readwrite" }).then(function(h){
-      erpDir = h; erpKvSet("erpDir", h); erpButtons(); erpImport(false);
-    }, function(){});
-  });
-  $("erpRunBtn").addEventListener("click", function(){ erpBerechtigung(true).then(function(ok){
-    if(ok){ erpButtons(); erpImport(false); }
-    else erpInfo("Ohne Erlaubnis für den ERP-Ordner geht der Import nicht. Bitte nochmal „Importieren“ → „Jetzt importieren“ klicken und „Zulassen“ wählen.", "err");
-  }); });
   var fi = $("erpFile");
-  $("erpFileBtn").addEventListener("click", function(){ fi.click(); });
   fi.addEventListener("change", function(){
     var files = Array.prototype.slice.call(fi.files); fi.value = "";
     erpDateienImportieren(files.map(function(f){ return { name:f.name, file:f, handle:null }; }), false);
   });
-  erpButtons();
+  $("erpRunBtn").addEventListener("click", erpJetzt);
+  // Browser ohne Ordnerzugriff (z. B. Firefox): derselbe Menüpunkt öffnet die Dateiauswahl
   if(!window.showDirectoryPicker) return;
   erpKvGet("erpDir").then(function(h){
     if(!h) return;
-    erpDir = h; erpButtons();
-    erpBerechtigung(false).then(function(ok){
-      if(ok) erpImport(true);
-      else $("erpOrdner").textContent = "ERP-Ordner: " + h.name + " – der Browser braucht noch die Erlaubnis: „Jetzt importieren“ klicken und „Zulassen“ wählen.";
-    });
+    erpDir = h;
+    erpBerechtigung(false).then(function(ok){ if(ok) erpImport(true); });
     erpTimer = setInterval(function(){
       if(document.hidden || $("saListWrap").classList.contains("hidden")) return;
       erpBerechtigung(false).then(function(ok){ if(ok) erpImport(true); });
     }, 120000);
   });
+}
+function erpOrdnerWaehlen(){
+  if(!can("verwaltung")){ toast("Den ERP-Ordner kann nur die Verwaltung wählen.", true); return; }
+  erpInfo("Bitte den Ordner „" + ERP_ORDNER + "“ auswählen und „Zulassen“ klicken. Das ist an diesem PC nur einmal nötig.");
+  window.showDirectoryPicker({ id:"erp-export", mode:"readwrite" }).then(function(h){
+    // Der Ordner wird gemerkt und lässt sich im Menü nicht mehr wechseln – Fehlgriffe deshalb gleich abfangen
+    if(h.name !== ERP_ORDNER && !window.confirm("Gewählt wurde der Ordner „" + h.name + "“, erwartet wird „" + ERP_ORDNER + "“.\n\nTrotzdem verwenden?")){
+      erpInfo("Kein Ordner gewählt. Bitte nochmal „Importieren“ → „Jetzt importieren“ klicken.", "err"); return;
+    }
+    erpDir = h; erpKvSet("erpDir", h); erpImport(false);
+  }, function(){ erpInfo(""); });
+}
+function erpJetzt(){
+  if(erpLaeuft) return;
+  if(!window.showDirectoryPicker){ $("erpFile").click(); return; }
+  if(!erpDir){ erpOrdnerWaehlen(); return; }
+  var q = erpDir.queryPermission ? erpDir.queryPermission({ mode:"readwrite" }) : Promise.resolve("granted");
+  q.then(function(p){ return p === "granted" ? p : erpDir.requestPermission({ mode:"readwrite" }); }).then(function(p){
+    if(p === "granted") erpImport(false);
+    else erpInfo("Ohne Erlaubnis für den Ordner „" + erpDir.name + "“ geht der Import nicht. Bitte nochmal „Importieren“ → „Jetzt importieren“ klicken und „Zulassen“ wählen.", "err");
+  }).catch(function(){ erpOrdnerWaehlen(); });
 }
 function erpBerechtigung(fragen){
   if(!erpDir || !erpDir.queryPermission) return Promise.resolve(false);
@@ -1874,7 +1872,13 @@ function erpImport(still){
     if(!liste.length){ if(!still) erpInfo("Keine neuen Excel-Dateien im Ordner „" + erpDir.name + "“."); return; }
     return Promise.all(liste.map(function(h){ return h.getFile().then(function(f){ return { name:h.name, file:f, handle:h }; }); }))
       .then(function(files){ return erpDateienImportieren(files, still); });
-  }).catch(function(e){ erpInfo("Ordner konnte nicht gelesen werden: " + (e && e.message || e), "err"); });
+  }).catch(function(e){
+    if(e && e.name === "NotFoundError"){   // Ordner verschoben, umbenannt oder Laufwerk getrennt
+      if(!still) erpDir = null;   // nächster Klick auf „Jetzt importieren“ fragt neu nach dem Ordner
+      erpInfo("Der ERP-Ordner wurde nicht gefunden. Bitte prüfen, ob das Laufwerk verbunden ist, und die Seite neu laden. Wurde der Ordner verschoben, nochmal „Importieren“ → „Jetzt importieren“ klicken und ihn neu auswählen.", "err"); return;
+    }
+    erpInfo("Ordner konnte nicht gelesen werden: " + (e && e.message || e), "err");
+  });
 }
 function erpDateienImportieren(files, still){
   if(!files.length) return Promise.resolve();
