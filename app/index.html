@@ -2975,6 +2975,7 @@ window.addEventListener("error", function(e){
       : { art:"korrektur", datum:n.datum, bemerkung:n.bemerkung_verwaltung || "" }));
     if(n.serviceauftrag_id) lsSet(SA_KEY, JSON.stringify({ id:n.serviceauftrag_id, nummer:n.auftragsnummer || "", kunde:n.auftraggeber || "", adresse:"" }));
     else if(n.baustellen_auftrag_id) lsSet(BA_KEY, JSON.stringify({ id:n.baustellen_auftrag_id, nummer:n.auftragsnummer || "", auftraggeber:n.auftraggeber || "", adresse:"" }));
+    setModus(n.serviceauftrag_id ? "sa" : n.art === "scan" && !n.baustellen_auftrag_id ? "" : "ba");   // Art des geladenen Nachweises, nicht die des zuletzt gewählten Reiters
     zeigeKorrektur(); zeigeAuftrag(); showScreen("auftrag");
     document.getElementById("mySheet").hidden = true;
     toast(n.art === "nachtrag" ? "Nachweis zum Ändern geladen" : n.art === "scan" ? "Zettel vom Scan geladen – bitte prüfen" : "Nachweis zum Korrigieren geladen");
