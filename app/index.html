@@ -1129,6 +1129,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   .weiter-zeile .abbr-btn{ flex:1; border:1.5px solid var(--line-strong); border-radius:12px; padding:14px; background:var(--surface); color:var(--danger); font:inherit; font-weight:700; cursor:pointer; }
   /* Vorschläge: Link zur ganzen Liste */
   .vorschlag.alle-liste{ color:var(--brand); font-weight:700; background:var(--surface-alt); }
+  .auftrag-hinweis{ margin:-4px 2px 10px; color:var(--muted); font-size:.84rem; line-height:1.35; }
   .vorschlag-leer{ padding:10px 12px; color:var(--muted); font-size:.88rem; }
 </style>
 <script>/* Supabase JS 2.45.4 (MIT), gebündelt */
@@ -1292,6 +1293,7 @@ var supabase=(()=>{var Dr=Object.create;var Le=Object.defineProperty;var Nr=Obje
         <span class="cap">Auftraggeber</span>
         <input type="text" id="auftraggeber" placeholder="Name / Firma">
       </label>
+      <p class="auftrag-hinweis" id="auftragHinweis" hidden></p>
       <div class="grid2">
         <label class="field">
           <span class="cap">Datum</span>
@@ -2858,9 +2860,12 @@ window.addEventListener("error", function(e){
     return schritte.then(function(){ return sbc.rpc("nachweis_einreichen", { p:p }); }).then(function(r){
       if(r.error) throw r.error;
       if(p.nachtrag && r.data && r.data.bereits_vorhanden) throw new Error("Änderungszeit abgelaufen oder Änderung im Büro noch nicht freigeschaltet – bitte das Büro kontaktieren.");
+      // neuer Serviceauftrag: die vom Büro vergebene Belegnummer für die Meldung holen
+      if(p.art === "service" && r.data && r.data.id) return sbc.from("nachweise").select("auftragsnummer").eq("id", r.data.id).single().then(function(x){ if(x.data) neueNummern[item.client_id] = x.data.auftragsnummer; return r.data; }, function(){ return r.data; });
       return r.data;
     });
   }
+  var neueNummern = {};
 
   /* ---------- „An Büro senden“ im PDF-Fenster ---------- */
   var pdfInner = document.getElementById("pdfSheet").querySelector(".sheet");
@@ -2872,10 +2877,18 @@ window.addEventListener("error", function(e){
   pdfInner.insertBefore(neuBtn, pdfInner.querySelector("#pdfShare"));
   pdfInner.insertBefore(sendRes, neuBtn);
   pdfInner.insertBefore(sendBtn, sendRes);
-  new MutationObserver(function(){ if(!document.getElementById("pdfSheet").hidden){ sendRes.hidden = true; neuBtn.hidden = true; sendBtn.disabled = false; } })
+  new MutationObserver(function(){ if(!document.getElementById("pdfSheet").hidden){ sendRes.hidden = true; baWahlBtn.hidden = true; neuBtn.hidden = true; sendBtn.disabled = false; } })
     .observe(document.getElementById("pdfSheet"), { attributes:true, attributeFilter:["hidden"] });
 
-  function ergebnis(text, art){ sendRes.textContent = text; sendRes.className = "send-result" + (art ? " " + art : ""); sendRes.hidden = false; }
+  /* Baustellen-Aufträge legt nur das Büro an: ohne Auftrag gehen nur Werkstatt, Abwesenheiten und Zulage (Korrekturen ausgenommen) */
+  function baustelleOhneAuftrag(d){
+    if(d.serviceauftrag_id || d.baustellen_auftrag_id || d.art === "service" || lsGet(KORR_KEY)) return false;
+    return !!(d.auftraggeber || d.auftragsnummer || d.leistung || d.baustelle || d.regie.some(function(r){ return Number(r.stunden) > 0 || r.beschreibung; }) || d.zeiten.some(function(z){ return Number(z.stunden) > 0; }));
+  }
+  var baWahlBtn = document.createElement("button"); baWahlBtn.type = "button"; baWahlBtn.className = "secondary-btn"; baWahlBtn.textContent = "Baustellen-Auftrag auswählen"; baWahlBtn.hidden = true;
+  pdfInner.insertBefore(baWahlBtn, neuBtn);
+  baWahlBtn.addEventListener("click", function(){ document.getElementById("pdfSheetClose").click(); showScreen("auftrag"); baListeOeffnen(); });
+  function ergebnis(text, art){ baWahlBtn.hidden = true; sendRes.textContent = text; sendRes.className = "send-result" + (art ? " " + art : ""); sendRes.hidden = false; }
   sendBtn.addEventListener("click", function(){
     if(!sbc){ ergebnis("Die Verbindung zur Datenbank fehlt in dieser App-Version.", "err"); return; }
     if(!account.user){ zeigeAnmeldung(true); return; }
@@ -2899,6 +2912,10 @@ window.addEventListener("error", function(e){
       ergebnis("Nicht gesendet: Im Nachweis ist nichts eingetragen. Bitte Stunden eintragen (Zeiten, Regie oder Werkstatt), eine Abwesenheit – oder einen Auftraggeber und dazu ein Foto oder eine Leistungsbeschreibung.", "err");
       return;
     }
+    if(baustelleOhneAuftrag(d)){
+      ergebnis("Nicht gesendet: Baustellen-Aufträge kann nur das Büro anlegen. Bitte unten den Auftrag auswählen – deine Eingaben bleiben erhalten. Fehlt er in der Liste, bitte im Büro melden. Für Reparaturen oben „Serviceauftrag“ wählen.", "err");
+      baWahlBtn.hidden = false; return;
+    }
     var heute = new Date(), heuteIso = heute.getFullYear() + "-" + String(heute.getMonth()+1).padStart(2,"0") + "-" + String(heute.getDate()).padStart(2,"0");
     if(d.datum !== heuteIso && sendBtn.getAttribute("data-datum-ok") !== d.datum){
       sendBtn.setAttribute("data-datum-ok", d.datum);
@@ -2917,7 +2934,7 @@ window.addEventListener("error", function(e){
       parkLoeschen(parkSchluessel());
       if(r.doppel){ ergebnis("Nicht gesendet: " + r.fehler.replace(/^.*?Doppelbuchung/, "Doppelbuchung") + " Danach PDF neu erstellen und erneut senden.", "err"); lsSet(SENT_KEY, null); neuBtn.hidden = true; return; }
       if(r.abgelehnt){ ergebnis("Nicht übernommen: " + r.fehler, "err"); lsSet(KORR_KEY, null); zeigeKorrektur(); return; }
-      if(r.offen === 0){ ergebnis("Gesendet. Der Nachweis ist jetzt im Büro. Das Formular wird geleert …", ""); lsSet(KORR_KEY, null); zeigeKorrektur(); korrekturZahl(); nachSendenLeeren("Nachweis ans Büro gesendet – Formular ist leer für den nächsten"); }
+      if(r.offen === 0){ var nrNeu = neueNummern[d.client_id]; ergebnis("Gesendet. " + (nrNeu ? "Serviceauftrag " + nrNeu + "." : "Der Nachweis ist jetzt im Büro.") + " Das Formular wird geleert …", ""); lsSet(KORR_KEY, null); zeigeKorrektur(); korrekturZahl(); nachSendenLeeren(nrNeu ? "Gesendet – Belegnummer " + nrNeu : "Nachweis ans Büro gesendet – Formular ist leer für den nächsten"); }
       else if(!navigator.onLine || /fetch|network|Failed|Load failed/i.test(r.fehler || "")){ ergebnis("Kein Netz. Der Nachweis ist gespeichert und wird automatisch gesendet, sobald wieder Empfang da ist. Das Formular wird geleert …", "wait"); nachSendenLeeren("Nachweis gespeichert – wird bei Empfang automatisch gesendet"); }
       else { ergebnis("Senden hat nicht geklappt: " + r.fehler + " – der Nachweis bleibt gespeichert und wird später erneut versucht.", "err"); }
     });
@@ -3628,9 +3645,12 @@ window.addEventListener("error", function(e){
   function modusAnzeigen(){
     appFarbe(aktSa() ? "sa" : aktBa() ? "ba" : wahlModus);
     var af = document.getElementById("auftraggeber");
-    if(af) af.placeholder = wahlModus === "sa" ? "Serviceauftrag suchen: Kunde, Nummer …" : wahlModus === "ba" ? "Baustellen-Auftrag suchen: Auftraggeber, Nummer …" : "Name / Firma";
+    if(af) af.placeholder = wahlModus === "sa" ? "Serviceauftrag suchen: Kunde, Nummer …" : "Baustellen-Auftrag suchen: Auftraggeber, Nummer …";
     var an = document.getElementById("auftragsnr");
-    if(an) an.placeholder = wahlModus ? "Nr. tippen" : "optional";
+    if(an) an.placeholder = wahlModus === "sa" ? "automatisch" : "Nr. tippen";
+    var h = document.getElementById("auftragHinweis");
+    if(h){ h.hidden = !!(aktSa() || aktBa() || lsGet(KORR_KEY)); h.textContent = wahlModus === "sa" ? "Neuer Serviceauftrag: Die Belegnummer (SA…) wird beim Senden ans Büro automatisch vergeben."
+      : "Baustelle: bitte einen Auftrag vom Büro auswählen. Ohne Auftrag nur Werkstatt und Abwesenheiten."; }
   }
   // Reiter oben: beginnt immer mit einem leeren Formular der gewählten Art (kein Fenster).
   // Ein angefangener Nachweis wird vorher zwischengespeichert und kommt zurück, wenn derselbe Auftrag wieder gewählt wird.
@@ -3848,6 +3868,19 @@ window.addEventListener("error", function(e){
   function baustelleUebernehmen(b){
     var key = "ba:" + b.id, titel = b.nummer ? "Auftrag " + b.nummer : b.auftraggeber;
     if(parkSchluessel() === key){ document.getElementById("baSheet").hidden = true; showScreen("auftrag"); toast(titel + " ist bereits offen"); return; }
+    // Schon etwas eingetragen, aber noch kein Auftrag: Eingaben behalten und nur zuordnen (außer es gibt dazu einen angefangenen Nachweis)
+    if(!aktSa() && !aktBa() && !lsGet(KORR_KEY) && lsGet(SENT_KEY) !== (lsGet(CLIENT_KEY) || "-") && eigeneEingaben()){
+      geparkt().then(function(park){
+        if(park[key]){ baustelleWechseln(b, key, titel); return; }
+        [["auftraggeber", b.auftraggeber], ["adresse", b.adresse], ["auftragsnr", b.nummer]].forEach(function(x){ var e = document.getElementById(x[0]); if(e && x[1]){ e.value = x[1]; e.dispatchEvent(new Event("input", { bubbles:true })); } });
+        lsSet(BA_KEY, JSON.stringify({ id:b.id, nummer:b.nummer || "", auftraggeber:b.auftraggeber || "", adresse:b.adresse || "" }));
+        setModus("ba"); saveDraft(); zeigeAuftrag(); document.getElementById("baSheet").hidden = true; showScreen("auftrag"); toast(titel + " zugeordnet – Eingaben bleiben");
+      });
+      return;
+    }
+    baustelleWechseln(b, key, titel);
+  }
+  function baustelleWechseln(b, key, titel){
     wechseln(key, function(){
       formularZuruecksetzen();
       var set = function(id, v){ var e = document.getElementById(id); if(e && v){ e.value = v; e.dispatchEvent(new Event("input", { bubbles:true })); } };
@@ -3892,11 +3925,11 @@ window.addEventListener("error", function(e){
           it.setAttribute("data-suche", [b.nummer, b.auftraggeber, b.adresse, b.beschreibung].join(" ").toLowerCase());
           list.appendChild(it);
         });
-        if(!list.children.length){ var l = document.createElement("div"); l.className = "my-leer"; l.textContent = "Keine offenen Baustellen-Aufträge. Das Büro legt sie im Portal an."; list.appendChild(l); }
+        if(!list.children.length){ var l = document.createElement("div"); l.className = "my-leer"; l.textContent = "Keine offenen Baustellen-Aufträge. Das Büro importiert sie im Portal."; list.appendChild(l); }
         if(offenKey !== "frei" || freiSnap){
           var fb = document.createElement("div"); fb.className = "my-item";
           var ft = document.createElement("div"); ft.className = "row";
-          var ftt = document.createElement("span"); ftt.className = "t"; ftt.textContent = "Nachweis ohne Auftrag"; ft.appendChild(ftt); fb.appendChild(ft);
+          var ftt = document.createElement("span"); ftt.className = "t"; ftt.textContent = "Werkstatt oder Abwesenheit (ohne Auftrag)"; ft.appendChild(ftt); fb.appendChild(ft);
           if(freiSnap){ var fh = document.createElement("div"); fh.className = "sa-angefangen"; fh.textContent = "✎ Angefangen: " + (freiSnap.titel || "(ohne Auftraggeber)"); fb.appendChild(fh); }
           var fbtn = document.createElement("button"); fbtn.type = "button"; fbtn.className = "secondary-btn";
           fbtn.textContent = freiSnap ? "Weiterschreiben" : "Neuen freien Nachweis beginnen";
@@ -4193,8 +4226,8 @@ window.addEventListener("error", function(e){
     if(feld === nFeld && !q && !m){ box.hidden = true; return; }
     if(m !== "sa") vDaten.ba.forEach(function(b){ if(!q || (b.auftraggeber + " " + (b.nummer || "") + " " + (b.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ ba:b }); });
     if(m !== "ba") vDaten.sa.forEach(function(a){ if(!q || (a.kunde + " " + a.nummer + " " + (a.adresse || "")).toLowerCase().indexOf(q) >= 0) treffer.push({ sa:a }); });
-    if(!m && feld === aFeld) vDaten.kunden.forEach(function(k){ if(q && k.kunde.toLowerCase() === q) return; if(!q || k.kunde.toLowerCase().indexOf(q) >= 0) treffer.push({ k:k }); });
     if(m === "sa"){ var uid = account.user && account.user.id; treffer.sort(function(x, y){ return (x.sa.monteur_id === uid ? 0 : 1) - (y.sa.monteur_id === uid ? 0 : 1); }); }
+    if(m === "sa" && q && feld === aFeld) vDaten.kunden.forEach(function(k){ if(k.kunde.toLowerCase() === q) return; if(k.kunde.toLowerCase().indexOf(q) >= 0) treffer.push({ k:k }); });
     treffer = treffer.slice(0, 8); box.replaceChildren();
     if(m){   // ganze Liste bewusst öffnen (Route, Anrufen, Fotos, „Begonnen“)
       var alle = mk("button", "vorschlag alle-liste", m === "sa" ? "Alle Serviceaufträge anzeigen …" : "Alle Baustellen-Aufträge anzeigen …"); alle.type = "button";

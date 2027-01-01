@@ -1706,6 +1706,7 @@ function renderService(entwurf){
     neu ? null : el("button", { cls:"btn print", text:"Servicebericht", onclick:function(){ verlassen(renderBericht); } })
   ]));
   var p = el("div", { cls:"panel pad" }); w.appendChild(p);
+  if(neu) p.appendChild(el("div", { cls:"note korr no-print", style:"margin-bottom:12px", text:"Die Belegnummer (SA…) wird beim Anlegen automatisch vergeben." }));
   var f = {
     kunde: el("input", { value:a.kunde || "", required:"required" }),
     telefon: el("input", { value:a.telefon || "", type:"tel" }),
@@ -2078,9 +2079,14 @@ function erpAdresse(s){
   z.forEach(function(x){ if(/^\d+[a-z]?([\/\-]\d+[a-z]?)*$/i.test(x) && aus.length) aus[aus.length - 1] += " " + x; else aus.push(x); });
   return { kunde:kunde, adresse:aus.join(", ") };
 }
+/* „Thaler, Josef“ = „Josef Thaler“ = „Thaler Josef, Wörgl“ */
+function gleicherName(a, b){
+  var w = function(t){ return String(t || "").toLowerCase().split(/[^a-z0-9äöüß]+/).filter(Boolean); }, x = w(a), y = w(b), k = x.length <= y.length ? x : y, l = k === x ? y : x;
+  return k.length > 0 && k.every(function(v){ return l.indexOf(v) >= 0; });
+}
 function erpSpeichern(zeilen){
   var nummern = zeilen.map(function(z){ return z.nummer; });
-  return sb.from("serviceauftraege").select("id,nummer,monteur_id,status").in("nummer", nummern).then(function(r){
+  return sb.from("serviceauftraege").select("id,nummer,monteur_id,status,kunde,nummer_portal").in("nummer", nummern).then(function(r){
     if(r.error) throw r.error;
     var vorhanden = {}; (r.data || []).forEach(function(a){ vorhanden[a.nummer] = a; });
     var erg = { neu:0, akt:0, fehler:[], hinweise:[] }, kette = Promise.resolve();
@@ -2099,6 +2105,8 @@ function erpSpeichern(zeilen){
                     termin: z.termin ? z.termin.toISOString() : null };
         var a = vorhanden[z.nummer];
         if(a){
+          // Nummer wurde im Portal vergeben und gehört dort einem anderen Kunden: nicht überschreiben
+          if(a.nummer_portal && kunde && !gleicherName(a.kunde, kunde)){ erg.fehler.push(z.nummer + ": im Portal schon für „" + a.kunde + "“ vergeben, im ERP für „" + kunde + "“ – nicht übernommen, bitte Nummer klären"); return; }
           if(!kunde) delete rec.kunde;            // vorhandene Angaben nicht mit leeren Werten überschreiben
           if(!ad.adresse) delete rec.adresse;
           if(!text) delete rec.auftragstext;
