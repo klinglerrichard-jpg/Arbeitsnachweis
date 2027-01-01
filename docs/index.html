@@ -580,6 +580,7 @@ tbody tr.markiert td{background:var(--sel)}
       <div id="ktListWrap">
         <div class="suche no-print" role="search"><input type="search" id="ktSuchFeld" autocomplete="off" placeholder="Alle Kontakte durchsuchen: Name, Nummer, Adresse, Telefon, E-Mail" aria-label="Alle Kontakte durchsuchen"></div>
         <div class="head liste"><h1>Kontakte</h1><span class="sp"></span>
+          <button class="btn primary no-print" type="button" id="ktNeuBtn">Neuer Kontakt</button>
           <button class="btn primary no-print" type="button" id="ktImpBtn">Kontakte importieren</button>
           <input type="file" id="ktFile" accept=".csv" class="hidden">
           <button class="btn print" data-print="Kontakte">Drucken</button>
@@ -2549,7 +2550,7 @@ function markInit(){
   });
 }
 
-/* ---------- Kontakte aus dem ERP (nur Büro). Jeder Import ersetzt den ganzen Bestand. ---------- */
+/* ---------- Kontakte aus dem ERP (nur Büro). Jeder Import ersetzt alle ERP-Kontakte, im Portal angelegte bleiben. ---------- */
 var KT_SPALTEN = { "kontaktart info":"art", "kundennr":"kundennr", "personalnummer":"personalnr", "fibu nummer":"fibu_nr", "anzeigename":"name", "firma":"firma", "zahlungskondition":"zahlungskondition",
   "angelegt am":"angelegt_am", "angelegt von":"angelegt_von", "lieferantennr":"lieferantennr", "straße":"strasse", "hausnummer":"hausnummer", "postleitzahl":"plz", "ort":"ort", "land":"land",
   "telefon geschäftlich":"telefon", "fax geschäftlich":"fax", "e-mail":"email" };
@@ -2574,7 +2575,7 @@ function ktFinden(liste, text){
   var rang = function(k){ return (String(k.name).toLowerCase().indexOf(worte[0]) === 0 ? 0 : 2) + (k.kundennr ? 0 : 1); };   // bei gleichem Namen zuerst der mit Kundennummer
   return liste.filter(function(k){ return worte.every(function(w){ return k._such.indexOf(w) >= 0; }); }).sort(function(a, b){ return rang(a) - rang(b) || String(a.name).localeCompare(String(b.name), "de"); });
 }
-function ktSchliessen(){ $("ktDetailWrap").classList.add("hidden"); $("ktListWrap").classList.remove("hidden"); }
+function ktSchliessen(){ wache = null; $("ktDetailWrap").classList.add("hidden"); $("ktListWrap").classList.remove("hidden"); }
 function ktInit(){
   if(!can("verwaltung")) return;
   var t = null;
@@ -2585,6 +2586,7 @@ function ktInit(){
     document.querySelectorAll("#ktArt [data-kart]").forEach(function(x){ x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); ktLaden();
   }); });
   $("ktAlle").addEventListener("click", function(){ ktMax = Infinity; ktLaden(); });
+  $("ktNeuBtn").addEventListener("click", function(){ ktBearbeiten(null); });
   $("ktImpBtn").addEventListener("click", function(){ $("ktFile").click(); });
   $("ktFile").addEventListener("change", function(){ var d = this.files[0]; this.value = ""; if(d) ktImport(d); });
 }
@@ -2594,7 +2596,7 @@ function ktLaden(){
   var body = $("ktBody"); if(!body.children.length) body.replaceChildren(el("tr", null, [el("td", { colspan:6, cls:"empty", text:"Lädt …" })]));
   kontakte().then(function(alle){
     var tr = ktFinden(alle, $("ktSuchFeld").value).filter(function(k){ return !ktArt || (ktArt === "sonstige" ? !ktNr(k) : !!k[ktArt]); });
-    var zeigen = sortieren(tr, KT_GET, SORT.kt).slice(0, ktMax), stand = alle[0];
+    var zeigen = sortieren(tr, KT_GET, SORT.kt).slice(0, ktMax), stand = alle.find(function(k){ return k.quelle !== "manuell"; });
     $("ktAnz").textContent = (zeigen.length < tr.length ? "Die ersten " + zeigen.length + " von " : "") + tr.length.toLocaleString("de-AT") + (tr.length === 1 ? " Kontakt" : " Kontakte") +
       (zeigen.length < tr.length ? " – Drucken und Export umfassen nur die angezeigten" : "") + (stand ? " · Stand: Import vom " + new Date(stand.importiert_am).toLocaleString("de-AT", { dateStyle:"short", timeStyle:"short" }) + " durch " + profName(stand.importiert_von) : "");
     $("ktAlle").classList.toggle("hidden", zeigen.length === tr.length);
@@ -2609,7 +2611,8 @@ function ktLaden(){
   });
 }
 function ktOeffnen(k){
-  var w = $("ktDetailWrap"); $("ktListWrap").classList.add("hidden"); w.classList.remove("hidden");
+  wache = null;
+  var w = $("ktDetailWrap"), weg = el("span"), belege = el("div", { cls:"sec" }); $("ktListWrap").classList.add("hidden"); w.classList.remove("hidden");
   var tel = String(k.telefon || "").replace(/[^\d+]/g, ""), mail = /^\S+@\S+$/.test(k.email || "") ? k.email : "";
   w.replaceChildren(el("div", { cls:"head" }, [
       el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ ktSchliessen(); ktLaden(); } }), el("h1", { text:k.name }), el("span", { cls:"sp" }),
@@ -2618,14 +2621,70 @@ function ktOeffnen(k){
       el("div", { cls:"detail-grid" }, KT_FELDER.map(function(f){
         var v = k[f[0]] || "–", ziel = f[0] === "telefon" && tel ? "tel:" + tel : f[0] === "email" && mail ? "mailto:" + mail : null;
         return el("div", { cls:"kv" }, [el("div", { cls:"k", text:f[1] }), el("div", { cls:"v" }, [ziel ? el("a", { href:ziel, text:v }) : v])]);
-      })),
+      }).concat([el("div", { cls:"kv" }, [el("div", { cls:"k", text:"Herkunft" }), el("div", { cls:"v", text: k.quelle === "manuell" ? "im Portal angelegt" : "aus dem ERP" })])])),
       el("div", { cls:"actions no-print" }, [
         el("button", { cls:"btn primary", text:"Neuer Serviceauftrag", onclick:function(){
           show("service"); sa = { id:null, status:"offen", kunde:k.name, adresse:ktAdresse(k), telefon:k.telefon || "", auftragstext:"", termin:null, monteur_id:null, durchgefuehrt:"", bemerkung_intern: k.kundennr ? "Kunden-Nr. " + k.kundennr : "" }; renderService(); } }),
         el("button", { cls:"btn primary", text:"Neuer Nachweis", onclick:function(){ show("nachweise"); neuerNachweis({ auftraggeber:k.name, adresse:ktAdresse(k), kundennr:k.kundennr }); } }),
-        ktAdresse(k) ? el("a", { cls:"btn", href:"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(ktAdresse(k)), target:"_blank", rel:"noopener", text:"Karte" }) : null])
+        ktAdresse(k) ? el("a", { cls:"btn", href:"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(ktAdresse(k)), target:"_blank", rel:"noopener", text:"Karte" }) : null,
+        k.quelle === "manuell" ? el("button", { cls:"btn", type:"button", text:"Bearbeiten", onclick:function(){ ktBearbeiten(k); } }) : null, weg]),
+      belege
     ]));
+  sb.rpc("kontakt_verwendung", { p_id:k.id }).then(function(r){
+    if(r.error){ belege.replaceChildren(el("div", { cls:"note", text:"Verwendung konnte nicht geprüft werden: " + r.error.message })); return; }
+    var l = r.data || [];
+    belege.replaceChildren(el("h3", { text:"Verwendet in Belegen (" + l.length + ")" }));
+    if(!l.length){
+      belege.appendChild(el("div", { cls:"empty", style:"text-align:left;padding:4px 0", text:"In keinem Beleg verwendet." }));
+      weg.appendChild(confirmButton("Kontakt löschen", "Endgültig löschen?", function(){ ktLoeschen(k); })); return;
+    }
+    belege.appendChild(el("div", { cls:"linklist" }, l.slice(0, 50).map(function(b){
+      var auf = b.art === "nachweis" ? function(){ show("nachweise"); openDetail(b.id); } : b.art === "service" ? function(){ show("service"); openService(b.id); } : null;
+      return el("div", { cls:"linkrow", style: auf ? null : "cursor:default", tabindex: auf ? "0" : null, onclick:function(){ if(auf) auf(); }, onkeydown:function(e){ if(auf && e.key === "Enter") auf(); } }, [
+        el("b", { cls:"num", text:fmtDate(b.datum) }), el("span", { text:{ nachweis:"Arbeitsnachweis", service:"Serviceauftrag", baustelle:"Baustellen-Auftrag" }[b.art] }), el("span", { text:[b.nummer, b.kunde].filter(Boolean).join(" · ") })]);
+    })));
+    if(l.length > 50) belege.appendChild(el("div", { cls:"empty", style:"text-align:left;padding:4px 0", text:"… und " + (l.length - 50) + " weitere" }));
+    belege.appendChild(el("p", { cls:"a-hinweis no-print", text:"Verwendete Kontakte können nicht gelöscht werden." }));
+  });
   window.scrollTo(0, 0);
+}
+function ktLoeschen(k){
+  sb.rpc("kontakt_loeschen", { p_id:k.id }).then(function(r){
+    if(r.error){ toast("Löschen nicht möglich: " + r.error.message, true); return; }
+    toast("Kontakt gelöscht"); ktCache = null; ktSchliessen(); ktLaden();
+  });
+}
+/* Neu anlegen oder einen im Portal angelegten Kontakt ändern (Kontakte aus dem ERP werden dort gepflegt) */
+function ktBearbeiten(k){
+  var neu = !k, w = $("ktDetailWrap"), f = {}; $("ktListWrap").classList.add("hidden"); w.classList.remove("hidden");
+  [["name","Name *"],["firma","Firma"],["telefon","Telefon"],["email","E-Mail"],["strasse","Straße"],["hausnummer","Hausnummer"],["plz","Postleitzahl"],["ort","Ort"],["land","Land"],["kundennr","Kundennummer"]].forEach(function(x){
+    f[x[0]] = el("input", { type: x[0] === "telefon" ? "tel" : x[0] === "email" ? "email" : "text", value: neu ? (x[0] === "land" ? "Österreich" : "") : k[x[0]] || "", "data-titel":x[1] });
+  });
+  if(neu) f.kundennr.placeholder = "leer = wird vergeben (M-…)"; else { f.kundennr.disabled = true; f.kundennr.title = "Die Kundennummer verknüpft die Belege und bleibt gleich"; }
+  var danach = null, aehnlich = el("div"), save = el("button", { cls:"btn primary", type:"button", text: neu ? "Kontakt anlegen" : "Änderungen speichern", onclick:function(){
+    var weiter = danach, q = { id: neu ? null : k.id }; Object.keys(f).forEach(function(x){ q[x] = f[x].value.trim(); });
+    if(!q.name){ f.name.focus(); toast("Bitte den Namen eintragen.", true); return; }
+    if(q.email && !f.email.checkValidity()){ f.email.focus(); toast("Bitte die E-Mail-Adresse prüfen.", true); return; }
+    save.disabled = true;
+    sb.rpc("kontakt_speichern", { p:q }).then(function(r){
+      save.disabled = false;
+      if(r.error){ toast("Speichern nicht möglich: " + r.error.message, true); return; }
+      if(wache === w0) wache = null; ktCache = null; toast(neu ? "Kontakt angelegt" : "Kontakt gespeichert");
+      if(weiter){ weiter(); return; }
+      kontakte().then(function(l){ var x = l.find(function(y){ return String(y.id) === String(r.data); }); if(x) ktOeffnen(x); else { ktSchliessen(); ktLaden(); } });
+    });
+  } });
+  w.replaceChildren(el("div", { cls:"head" }, [el("h1", { text: neu ? "Neuer Kontakt" : "Kontakt bearbeiten" })]), el("div", { cls:"panel pad" }, [
+    el("div", { cls:"sa-form" }, Object.keys(f).map(function(x){ return feld(f[x].getAttribute("data-titel"), f[x]); })), aehnlich,
+    el("div", { cls:"actions" }, [save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ verlassen(function(){ if(neu){ ktSchliessen(); ktLaden(); } else ktOeffnen(k); }, false); } })])]));
+  // Warnen, wenn es den Kunden schon gibt
+  if(neu) f.name.addEventListener("input", function(){
+    var t = f.name.value.trim(); if(t.length < 4){ aehnlich.replaceChildren(); return; }
+    kontakte().then(function(l){ if(f.name.value.trim() !== t) return; var tr = ktFinden(l, t); aehnlich.replaceChildren();
+      if(tr.length) aehnlich.appendChild(el("div", { cls:"note", style:"margin-top:10px" }, [el("b", { text:"Schon vorhanden? " }), tr.slice(0, 5).map(function(x){ return x.name + (ktAdresse(x) ? " (" + ktAdresse(x) + ")" : ""); }).join(" · ") + (tr.length > 5 ? " und " + (tr.length - 5) + " weitere" : "")])); });
+  });
+  var w0 = wache = { stand:function(){ var o = {}; Object.keys(f).forEach(function(x){ o[x] = f[x].value; }); return o; }, speichern:function(weiter){ danach = weiter; save.click(); danach = null; } };
+  w0.vorher = w0.stand(); f.name.focus(); window.scrollTo(0, 0);
 }
 /* Eigener CSV-Leser: XLSX würde führende Nullen bei Telefon und Nummern entfernen */
 function ktCsv(text){
@@ -2658,7 +2717,7 @@ function ktImport(datei){
         if(window.confirm("Die Datei enthält nur " + r.data.neu + " Kontakte, gespeichert sind " + r.data.alt + ".\n\nTrotzdem alle Kontakte durch diese Datei ersetzen?")) return senden(true);
         ktInfo("Import abgebrochen. Die bisherigen Kontakte sind unverändert.", "err"); return;
       }
-      ktInfo(r.data.neu.toLocaleString("de-AT") + " Kontakte importiert" + (r.data.alt ? " (vorher " + r.data.alt.toLocaleString("de-AT") + ")" : "") + "." + (geheim ? " " + geheim + " Feld mit einem Passwort wurde nicht übernommen – bitte im ERP löschen." : ""));
+      ktInfo(r.data.neu.toLocaleString("de-AT") + " Kontakte importiert" + (r.data.alt ? " (vorher " + r.data.alt.toLocaleString("de-AT") + ")" : "") + "." + (r.data.geloescht ? " " + r.data.geloescht + " im Portal gelöschte wurden nicht wieder aufgenommen." : "") + (geheim ? " " + geheim + " Feld mit einem Passwort wurde nicht übernommen – bitte im ERP löschen." : ""));
       ktCache = null; ktLaden();
     }); }
     return senden(false);
