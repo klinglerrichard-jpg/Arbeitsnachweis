@@ -956,6 +956,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   .st.eingereicht{ background:#fdf1dc; color:#8a5408; }
   .st.korrektur{ background:#fbe9e5; color:var(--danger); }
   .st.freigegeben{ background:#e4f3e9; color:#1d6b3e; }
+  .st.in_bearbeitung{ background:#e3f1fb; color:#1f5f94; }
+  .st.hinfaellig{ background:#eceff1; color:#55626b; }
   .st.wartet{ background:#e3f1fb; color:#1f5f94; }
   .acct-sheet{ display:flex; flex-direction:column; gap:10px; }
   .acct-sheet .lbl{ font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
@@ -3406,7 +3408,7 @@ window.addEventListener("error", function(e){
   })();
 
   /* ---------- Meine Nachweise ---------- */
-  var STATUS = { eingereicht:"Im Büro", korrektur:"Zur Korrektur", freigegeben:"Freigegeben", scan:"Vom Scan – prüfen" };
+  var STATUS = { eingereicht:"Im Büro", korrektur:"Zur Korrektur", freigegeben:"Freigegeben", scan:"Vom Scan – prüfen", in_bearbeitung:"In Bearbeitung", hinfaellig:"Nicht verrechenbar" };
   function eintrag(titel, datum, status, statusText, extra){
     var it = document.createElement("div"); it.className = "my-item";
     var row = document.createElement("div"); row.className = "row";
@@ -3866,7 +3868,7 @@ window.addEventListener("error", function(e){
     var offenKey = parkSchluessel();
     geparkt().then(function(park){
       var freiSnap = park["frei"];
-      sbc.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse,beschreibung,created_at").eq("status", "offen").order("auftraggeber").limit(500).then(function(r){
+      sbc.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse,beschreibung,created_at").in("status", ["offen","in_bearbeitung"]).order("auftraggeber").limit(500).then(function(r){
         list.textContent = "";
         if(r.error){ var e = document.createElement("div"); e.className = "send-result err"; e.textContent = "Aufträge nicht erreichbar – kein Netz?"; list.appendChild(e); return; }
         var daten = r.data || [];
@@ -4174,7 +4176,7 @@ window.addEventListener("error", function(e){
     Promise.all([
       sbc.from("serviceauftraege").select("id,nummer,kunde,adresse,status,monteur_id").in("status", ["offen","in_bearbeitung"]).limit(300),
       sbc.from("nachweise").select("auftraggeber,baustelle,datum").eq("erstellt_von", account.user.id).order("datum", { ascending:false }).limit(300),
-      sbc.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse").eq("status", "offen").limit(500)
+      sbc.from("baustellen_auftraege").select("id,nummer,auftraggeber,adresse").in("status", ["offen","in_bearbeitung"]).limit(500)
     ]).then(function(res){
       vLaedt = false; var sa = (res[0] && res[0].data) || [], nw = (res[1] && res[1].data) || [], ba = (res[2] && !res[2].error && res[2].data) || [], ges = {}, kunden = [];
       nw.forEach(function(n){ var k = (n.auftraggeber || "").trim(); if(!k || k.length < 2) return; var key = k.toLowerCase(); if(ges[key]) return; ges[key] = 1; kunden.push({ kunde:k, adresse:(n.baustelle || "").split(" · ")[0] }); });
