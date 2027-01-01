@@ -288,7 +288,7 @@ tr.ausgewaehlt td{background:var(--sel)}
 }
 .km-neu-t{ font-weight:700; margin:0; padding:14px 16px 0; }
 .panel + .panel{ margin-top:14px; }
-.ba-vorschlag{ position:absolute; left:0; right:0; top:100%; z-index:45; margin-top:2px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.16); max-height:300px; overflow:auto; }
+.ba-vorschlag{ position:absolute; left:0; min-width:min(100%,92vw); width:min(420px,92vw); top:100%; z-index:45; margin-top:2px; background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.16); max-height:300px; overflow:auto; }
 .ba-vorschlag button{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:8px 12px; font:inherit; color:var(--ink); cursor:pointer; }
 .ba-vorschlag button:last-child{ border-bottom:0; }
 .ba-vorschlag button:hover, .ba-vorschlag button.akt{ background:var(--brand-soft); }
@@ -1017,6 +1017,7 @@ function baVorschlag(input, waehle, waehleKontakt){
       treffer = res[0].filter(function(b){ return baOffen(b) && [b.nummer, b.auftraggeber, b.adresse].join(" ").toLowerCase().indexOf(q) >= 0; }).slice(0, waehleKontakt ? 4 : 8).map(function(b){
         return { titel:(b.nummer ? b.nummer + " · " : "") + b.auftraggeber, text:[b.adresse, b.beschreibung].filter(Boolean).join(" – ") || "Baustellen-Auftrag", nimm:function(){ waehle(b); } }; })
         .concat(ktFinden(res[1], q).slice(0, 8).map(function(k){ return { titel:k.name, text:["Kontakt" + (k.kundennr ? " " + k.kundennr : ""), ktAdresse(k), k.telefon].filter(Boolean).join(" · "), nimm:function(){ waehleKontakt(k); } }; }));
+      if(waehleKontakt && !res[1].length) treffer.push({ titel:"Noch keine Kontakte importiert", text:"Reiter „Kontakte“ → „Kontakte importieren“", nimm:function(){} });
       zu(); if(!treffer.length) return;
       box = el("div", { cls:"ba-vorschlag", role:"listbox" }, treffer.map(function(b){
         return el("button", { type:"button", role:"option", onmousedown:function(e){ e.preventDefault(); zu(); b.nimm(); } },
@@ -1385,6 +1386,12 @@ function renderDetail(){
             ["Unterschrift Kunde", n.unterschrift_name], ["Eingereicht am", n.created_at ? new Date(n.created_at).toLocaleString("de-AT") : ""],
             [n.serviceauftrag_id ? "Freigegeben" : "Fertig für Rechnung", n.freigegeben_am ? profName(n.freigegeben_von) + ", " + new Date(n.freigegeben_am).toLocaleString("de-AT") : "–"]];
   p.appendChild(el("div", { cls:"detail-grid" }, kv.map(function(x){ return el("div", { cls:"kv" }, [el("div",{cls:"k",text:x[0]}), el("div",{cls:"v",text:x[1] || "–"})]); })));
+  if(n.kundennr && can("verwaltung")){
+    var ktZeile = el("div", { cls:"no-print" }); p.appendChild(ktZeile);
+    kontakte().then(function(liste){ var k = liste.find(function(x){ return x.kundennr === n.kundennr; });
+      ktZeile.appendChild(el("div", { cls:"note korr kt-box" }, [el("span", null, [el("b", { text:"Kontakt " + n.kundennr + ": " }), k ? [k.name, ktAdresse(k), k.telefon, k.email].filter(Boolean).join(" · ") : "nicht mehr in der Kontaktliste"]),
+        k ? el("button", { cls:"btn", type:"button", text:"Kontakt öffnen", onclick:function(){ show("kontakte"); ktOeffnen(k); } }) : null])); });
+  }
   fassungenAnzeigen(p, n, n._fassungen);
   if(n.leistung) p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Leistungsbeschreibung"}), el("div",{cls:"leistung",text:n.leistung})]));
   p.appendChild(el("div", { cls:"sec" }, [el("h3",{text:"Arbeitszeiten"}),
@@ -2167,7 +2174,7 @@ function zeilenEditor(cols, rows, onRow){
 function neuerNachweis(b){   // b: Baustellen-Auftrag aus der Suche, füllt das Formular vor
   belegHerkunft = null; doppeltVon = null;
   current = { neu:true, id:null, client_id:"buero-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), status:"eingereicht", datum:iso(new Date()), erstellt_von:"", zeiten:[{}] };
-  if(b){ current.auftraggeber = b.auftraggeber || ""; current.baustelle = b.adresse || ""; current.auftragsnummer = b.nummer || ""; current.baustellen_auftrag_id = b.id; }
+  if(b){ current.auftraggeber = b.auftraggeber || ""; current.baustelle = b.adresse || ""; current.auftragsnummer = b.nummer || ""; current.baustellen_auftrag_id = b.id || null; current.kundennr = b.kundennr || null; }
   $("listWrap").classList.add("hidden"); $("detailWrap").classList.remove("hidden"); renderEdit();
 }
 function vomBueroAngelegt(n){ return /^buero-/.test(n.client_id || ""); }
@@ -2223,11 +2230,20 @@ function renderEdit(){
     (r.data || []).forEach(function(a){ var o = el("option", { value:a.id, text:a.nummer + " · " + a.kunde }); if(a.id === n.serviceauftrag_id) o.selected = true; f.sa.appendChild(o); });
     w0.vorher.sa = f.sa.value;   // Auswahl steht erst nach dem Laden fest
   });
-  p.appendChild(el("div", { cls:"sa-form" }, [feld("Datum *", f.datum), feld(n.neu ? "Monteur *" : "Monteur (eingereicht von)", f.ma), feld("Auftraggeber", f.auftraggeber), feld("Baustelle", f.baustelle),
-    feld("Auftragsnummer", f.nr), feld("Unterschrift Kunde (Name)", f.sig), feld("Serviceauftrag", f.sa, true), feld("Leistungsbeschreibung", f.leistung, true)]));
+  p.appendChild(el("div", { cls:"sa-form" }, [feld("Auftraggeber", f.auftraggeber), feld(n.neu ? "Monteur *" : "Monteur (eingereicht von)", f.ma), feld("Datum *", f.datum), feld("Baustelle", f.baustelle),
+    feld("Auftragsnummer", f.nr), feld("Unterschrift Kunde (Name)", f.sig), n.neu ? null : feld("Serviceauftrag", f.sa, true), feld("Leistungsbeschreibung", f.leistung, true)]));
   // Baustellen-Auftrag aus dem ERP: beim Tippen vorschlagen, Auswahl füllt die Felder und verknüpft den Nachweis
   var baId = n.baustellen_auftrag_id || null, baAnz = el("div");
   f.auftraggeber.parentNode.appendChild(baAnz);
+  // Kontakt aus dem ERP: verknüpft über die Kundennummer
+  var ktNummer = n.kundennr || null, ktAnz = el("div"); f.auftraggeber.parentNode.appendChild(ktAnz);
+  function ktAnzeigen(){
+    ktAnz.replaceChildren(); if(!ktNummer) return;
+    ktAnz.appendChild(el("span", { cls:"ba-link" }, ["Kontakt " + ktNummer,
+      el("button", { type:"button", title:"Verknüpfung lösen", "aria-label":"Verknüpfung mit dem Kontakt lösen", text:"✕", onclick:function(e){ e.preventDefault(); ktNummer = null; ktAnzeigen(); } })]));
+  }
+  ktAnzeigen();
+  f.auftraggeber.addEventListener("input", function(){ if(!f.auftraggeber.value.trim() && ktNummer){ ktNummer = null; ktAnzeigen(); } });
   function baAnzeigen(b){
     baAnz.replaceChildren();
     if(!baId) return;
@@ -2241,7 +2257,7 @@ function renderEdit(){
     baId = b.id; baAnzeigen(b); toast("Baustellen-Auftrag " + (b.nummer || b.auftraggeber) + " übernommen");
   }
   if(can("verwaltung")) [f.auftraggeber, f.nr, f.baustelle].forEach(function(x){ baVorschlag(x, baUebernehmen, x === f.auftraggeber ? function(k){
-    f.auftraggeber.value = k.name; if(ktAdresse(k)) f.baustelle.value = ktAdresse(k); toast("Kontakt " + k.name + " übernommen");
+    f.auftraggeber.value = k.name; if(ktAdresse(k)) f.baustelle.value = ktAdresse(k); ktNummer = k.kundennr || null; ktAnzeigen(); toast("Kontakt " + k.name + " übernommen");
   } : null); });
   var pos = [["",""]].concat(POSITIONEN.map(function(x){ return [x, x]; }));
   var zeiten = zeilenEditor([{ key:"position", label:"Position", list:"dlPos", w:120 }, { key:"name", label:"Name", list:"dlNamen", w:150 }, { key:"beginn", label:"Beginn", type:"time" },
@@ -2295,7 +2311,7 @@ function renderEdit(){
   var uebernehmen = false, danach = null;
   var w0 = wache = {
     stand: function(){
-      var o = {}; Object.keys(f).forEach(function(k){ o[k] = f[k].value; }); o.baId = baId;
+      var o = {}; Object.keys(f).forEach(function(k){ o[k] = f[k].value; }); o.baId = baId; o.kundennr = ktNummer;
       o.zeilen = [zeiten.get(), regie.get(), werk.get(), abw.get()]; o.fotosNeu = neu.length; o.fotosWeg = Object.keys(weg).filter(function(k){ return weg[k]; }); return o;
     },
     speichern: function(weiter){ danach = weiter; save.click(); danach = null; }
@@ -2332,13 +2348,18 @@ function renderEdit(){
         auftragsnummer:f.nr.value.trim(), unterschrift_name:f.sig.value.trim(), leistung:f.leistung.value.trim(), serviceauftrag_id:f.sa.value,
         zeiten:zeitenWerte, regie:regie.get(), werkstatt:werk.get(), abwesenheiten:abwWerte,
         fotos_loeschen:loeschen.map(function(x){ return x.id; }), fotos_neu:pfade };
-      return n.neu ? nachweisAnlegen(n, q) : sb.rpc("nachweis_bearbeiten", { p:q });
+      return (n.neu ? nachweisAnlegen(n, q) : sb.rpc("nachweis_bearbeiten", { p:q })).then(function(r){   // danach Verknüpfungen mit Auftrag und Kontakt
+        if(r.error) return r;
+        var v = {}, alt = n.neu ? {} : n;
+        if((baId || null) !== (alt.baustellen_auftrag_id || null)) v.baustellen_auftrag_id = baId;
+        if((ktNummer || null) !== (alt.kundennr || null)) v.kundennr = ktNummer;
+        if(!Object.keys(v).length) return r;
+        return sb.from("nachweise").update(v).eq("id", n.neu ? r.data.id : n.id).then(function(x){ if(x.error) setTimeout(function(){ toast("Gespeichert, aber die Verknüpfung nicht: " + x.error.message, true); }, 300); return r; });
+      });
     }).then(function(r){
       save.disabled = false; if(saveUeb) saveUeb.disabled = false;
       if(r.error){ if(n.neu && pfade.length) sb.storage.from("nachweise").remove(pfade); toast("Speichern nicht möglich: " + r.error.message, true); return; }
       if(wache === w0) wache = null;
-      var gespId = n.neu ? r.data && r.data.id : n.id;
-      if(gespId && (baId || null) !== (n.neu ? null : n.baustellen_auftrag_id || null)) sb.from("nachweise").update({ baustellen_auftrag_id:baId }).eq("id", gespId).then(function(x){ if(x.error) toast("Verknüpfung mit dem Baustellen-Auftrag nicht gespeichert: " + x.error.message, true); });
       if(n.neu){ toast("Nachweis angelegt"); if(current === n){ if(weiter) weiter(); else openDetail(r.data.id); } return; }
       if(loeschen.length) sb.storage.from("nachweise").remove(loeschen.map(function(x){ return x.pfad; }));
       if(ueb) return sb.from("nachweise").update({ status:"eingereicht", bemerkung_verwaltung:null }).eq("id", n.id).then(function(r2){
@@ -2349,6 +2370,7 @@ function renderEdit(){
     }, function(e){ save.disabled = false; if(saveUeb) saveUeb.disabled = false; toast("Foto-Upload fehlgeschlagen: " + (e && e.message || e), true); });
   });
   p.appendChild(el("div", { cls:"actions" }, [saveUeb, save, el("button", { cls:"btn", type:"button", text:"Abbrechen", onclick:function(){ verlassen(function(){ if(n.neu){ closeDetail(); loadList(); } else renderDetail(); }, false); } })]));
+  if(n.neu && !f.auftraggeber.value) f.auftraggeber.focus({ preventScroll:true });
   window.scrollTo(0, 0);
 }
 
@@ -2600,7 +2622,7 @@ function ktOeffnen(k){
       el("div", { cls:"actions no-print" }, [
         el("button", { cls:"btn primary", text:"Neuer Serviceauftrag", onclick:function(){
           show("service"); sa = { id:null, status:"offen", kunde:k.name, adresse:ktAdresse(k), telefon:k.telefon || "", auftragstext:"", termin:null, monteur_id:null, durchgefuehrt:"", bemerkung_intern: k.kundennr ? "Kunden-Nr. " + k.kundennr : "" }; renderService(); } }),
-        el("button", { cls:"btn primary", text:"Neuer Nachweis", onclick:function(){ show("nachweise"); neuerNachweis({ auftraggeber:k.name, adresse:ktAdresse(k) }); } }),
+        el("button", { cls:"btn primary", text:"Neuer Nachweis", onclick:function(){ show("nachweise"); neuerNachweis({ auftraggeber:k.name, adresse:ktAdresse(k), kundennr:k.kundennr }); } }),
         ktAdresse(k) ? el("a", { cls:"btn", href:"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(ktAdresse(k)), target:"_blank", rel:"noopener", text:"Karte" }) : null])
     ]));
   window.scrollTo(0, 0);
