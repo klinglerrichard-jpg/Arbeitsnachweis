@@ -302,6 +302,8 @@ tr.ausgewaehlt td{background:var(--sel)}
 #nwImpMenu{ min-width:330px; }
 .ba-link{ text-transform:none; letter-spacing:0; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:8px; margin-top:6px; padding:4px 10px; border-radius:999px; background:var(--brand-soft); font-size:.85rem; }
 .ba-link button{ background:none; border:0; cursor:pointer; color:var(--muted); font-size:1rem; padding:0; }
+.kt-box{ display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin-top:10px; }
+.kt-box>span{ flex:1 1 300px; }
 .ba-treffer .zeile select{ flex:0 0 auto; width:auto; }
 .ba-dlg .sa-form{ margin:12px 0; } .ba-dlg{ width:min(640px,calc(100vw - 24px)); }
 .ba-dlg input, .ba-dlg textarea{ font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink); text-transform:none; letter-spacing:0; font-weight:400; }
@@ -422,6 +424,7 @@ tbody tr.markiert td{background:var(--sel)}
             <button class="tab" role="tab" data-view="jahr" data-min="admin">Jahreszusammenstellung</button>
           </div>
         </div>
+        <button class="tab" role="tab" data-view="kontakte" data-min="verwaltung">Kontakte</button>
         <button class="tab" role="tab" data-view="mitarbeiter" data-min="verwaltung">Mitarbeiter</button>
         <button class="aktiv-tab" type="button" id="aktivBtn" aria-controls="aktivPanel">Aktivitäten</button>
       </nav>
@@ -570,6 +573,34 @@ tbody tr.markiert td{background:var(--sel)}
         </div>
       </div>
       <div id="saDetailWrap" class="hidden"></div>
+    </section>
+
+    <!-- KONTAKTE -->
+    <section data-pane="kontakte" class="hidden">
+      <div id="ktListWrap">
+        <div class="suche no-print" role="search"><input type="search" id="ktSuchFeld" autocomplete="off" placeholder="Alle Kontakte durchsuchen: Name, Nummer, Adresse, Telefon, E-Mail" aria-label="Alle Kontakte durchsuchen"></div>
+        <div class="head liste"><h1>Kontakte</h1><span class="sp"></span>
+          <button class="btn primary no-print" type="button" id="ktImpBtn">Kontakte importieren</button>
+          <input type="file" id="ktFile" accept=".csv" class="hidden">
+          <button class="btn print" data-print="Kontakte">Drucken</button>
+        </div>
+        <div id="ktInfo" class="msg ok no-print hidden" role="status" style="margin-bottom:14px"></div>
+        <div class="panel">
+          <div class="filters no-print"><div class="seg" id="ktArt">
+            <button class="btn" type="button" data-kart="" aria-pressed="true">Alle</button>
+            <button class="btn" type="button" data-kart="kundennr" aria-pressed="false">Kunden</button>
+            <button class="btn" type="button" data-kart="lieferantennr" aria-pressed="false">Lieferanten</button>
+            <button class="btn" type="button" data-kart="personalnr" aria-pressed="false">Personal</button>
+            <button class="btn" type="button" data-kart="sonstige" aria-pressed="false">Ohne Nummer</button>
+          </div></div>
+          <p class="a-hinweis no-print" style="padding:0 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="ktAnz" role="status"></span><button class="btn hidden" type="button" id="ktAlle">Alle anzeigen</button></p>
+          <div class="tw"><table>
+            <thead id="ktHead"><tr><th data-sort="nr">Nummer</th><th data-sort="name">Name</th><th data-sort="strasse">Straße</th><th data-sort="ort">PLZ / Ort</th><th data-sort="telefon">Telefon</th><th data-sort="email">E-Mail</th></tr></thead>
+            <tbody id="ktBody"></tbody>
+          </table></div>
+        </div>
+      </div>
+      <div id="ktDetailWrap" class="hidden"></div>
     </section>
 
     <!-- AUSWERTUNG -->
@@ -836,7 +867,7 @@ function start(){
       var sel = $("fMa"); sel.length = 1;
       profiles.forEach(function(p){ sel.appendChild(el("option", { value:p.id, text:p.name || p.email })); });
       initFilters();
-      sortKoepfe("listHead", "list", renderList); sortKoepfe("saHead", "sa", renderSaRows); markInit(); aktivInit();
+      sortKoepfe("listHead", "list", renderList); sortKoepfe("saHead", "sa", renderSaRows); ktInit(); markInit(); aktivInit();
       show(location.hash.replace("#","") || "nachweise", true);
     });
   });
@@ -882,6 +913,7 @@ function show(view, vonTab){
   if(view === "nachweise"){ closeDetail(); loadList(); }
   if(view === "auswertung") loadAuswertung();
   if(view === "mitarbeiter") renderMitarbeiter();
+  if(view === "kontakte"){ ktSchliessen(); ktLaden(); }
   if(view === "km") kmLaden();
   if(view === "jahr"){ if(jDaten && !vonTab) jZeigen(); else jLaden(); }
   if(view === "service"){ closeService(); loadService(); }
@@ -972,21 +1004,23 @@ function baLoeschen(b){
     baCache = null; baTrefferZeigen(); aktivLaden();
   });
 }
-/* Vorschläge unter einem Eingabefeld; waehle(b) übernimmt den Auftrag */
-function baVorschlag(input, waehle){
+/* Vorschläge unter einem Eingabefeld; waehle(b) übernimmt den Auftrag, waehleKontakt(k) den Kontakt (je optional) */
+function baVorschlag(input, waehle, waehleKontakt){
   var box = null, treffer = [], akt = -1;
   input.parentNode.style.position = "relative"; input.setAttribute("autocomplete", "off");
   function zu(){ if(box){ box.remove(); box = null; } akt = -1; }
   function zeigen(){
     var q = input.value.trim().toLowerCase();
     if(q.length < 2){ zu(); return; }
-    baAuftraege().then(function(liste){
-      if(input.value.trim().toLowerCase() !== q) return;
-      treffer = liste.filter(function(b){ return baOffen(b) && [b.nummer, b.auftraggeber, b.adresse].join(" ").toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+    Promise.all([waehle ? baAuftraege() : [], waehleKontakt ? kontakte() : []]).then(function(res){
+      if(input.value.trim().toLowerCase() !== q || document.activeElement !== input) return;
+      treffer = res[0].filter(function(b){ return baOffen(b) && [b.nummer, b.auftraggeber, b.adresse].join(" ").toLowerCase().indexOf(q) >= 0; }).slice(0, waehleKontakt ? 4 : 8).map(function(b){
+        return { titel:(b.nummer ? b.nummer + " · " : "") + b.auftraggeber, text:[b.adresse, b.beschreibung].filter(Boolean).join(" – ") || "Baustellen-Auftrag", nimm:function(){ waehle(b); } }; })
+        .concat(ktFinden(res[1], q).slice(0, 8).map(function(k){ return { titel:k.name, text:["Kontakt" + (k.kundennr ? " " + k.kundennr : ""), ktAdresse(k), k.telefon].filter(Boolean).join(" · "), nimm:function(){ waehleKontakt(k); } }; }));
       zu(); if(!treffer.length) return;
       box = el("div", { cls:"ba-vorschlag", role:"listbox" }, treffer.map(function(b){
-        return el("button", { type:"button", role:"option", onmousedown:function(e){ e.preventDefault(); zu(); waehle(b); } },
-          [el("b", { text:(b.nummer ? b.nummer + " · " : "") + b.auftraggeber }), el("small", { text:[b.adresse, b.beschreibung].filter(Boolean).join(" – ") || "Baustellen-Auftrag" })]);
+        return el("button", { type:"button", role:"option", onmousedown:function(e){ e.preventDefault(); zu(); b.nimm(); } },
+          [el("b", { text:b.titel }), el("small", { text:b.text })]);
       }));
       input.parentNode.appendChild(box);
     });
@@ -997,7 +1031,7 @@ function baVorschlag(input, waehle){
     if(!box) return;
     var kn = box.querySelectorAll("button");
     if(e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); akt = (akt + (e.key === "ArrowDown" ? 1 : kn.length - 1)) % kn.length; kn.forEach(function(x, i){ x.classList.toggle("akt", i === akt); }); }
-    else if(e.key === "Enter" && akt >= 0){ e.preventDefault(); var b = treffer[akt]; zu(); waehle(b); }
+    else if(e.key === "Enter" && akt >= 0){ e.preventDefault(); var b = treffer[akt]; zu(); b.nimm(); }
     else if(e.key === "Escape") zu();
   });
 }
@@ -1680,6 +1714,25 @@ function renderService(entwurf){
     feld("Kunde *", f.kunde), feld("Telefon", f.telefon), feld("Adresse", f.adresse, true), feld("Termin", f.termin), feld("Zuständiger Monteur", f.monteur),
     feld("Auftrag / Störung", f.auftragstext, true), feld("Durchgeführte Arbeiten (für den Bericht)", f.durchgefuehrt, true), feld("Interne Bemerkung", f.intern, true)
   ]));
+  baVorschlag(f.kunde, null, function(k){
+    f.kunde.value = k.name; f.adresse.value = ktAdresse(k); f.telefon.value = k.telefon || "";
+    var ohne = f.intern.value.replace(/(^|\s*·\s*|\n)Kunden-Nr\. \S+/g, "").trim();
+    f.intern.value = [ohne, k.kundennr ? "Kunden-Nr. " + k.kundennr : ""].filter(Boolean).join(" · "); ktBox();
+  });
+  var ktFeld = el("div"); p.appendChild(ktFeld);
+  function ktBox(){
+    var nr = (/Kunden-Nr\. ([^\s·]+)/.exec(f.intern.value) || [])[1];
+    if(!nr){ ktFeld.replaceChildren(); return; }
+    kontakte().then(function(liste){
+      var tr = liste.filter(function(k){ return k.kundennr === nr; }); ktFeld.replaceChildren();
+      tr.slice(0, 3).forEach(function(k){
+        ktFeld.appendChild(el("div", { cls:"note korr no-print kt-box" }, [el("span", null, [el("b", { text:"Kontakt " + nr + ": " }), [k.name, ktAdresse(k), k.telefon, k.email].filter(Boolean).join(" · ")]),
+          k.telefon && !f.telefon.value.trim() ? el("button", { cls:"btn", type:"button", text:"Telefon übernehmen", onclick:function(){ f.telefon.value = k.telefon; this.remove(); } }) : null,
+          el("button", { cls:"btn", type:"button", text:"Kontakt öffnen", onclick:function(){ verlassen(function(){ show("kontakte"); ktOeffnen(k); }); } })]));
+      });
+    });
+  }
+  ktBox();
   var danach = null, w0 = wache = {
     stand: function(){ var o = { status:a.status }; Object.keys(f).forEach(function(k){ o[k] = f[k].value; }); return o; },
     speichern: function(weiter){ danach = weiter; save.click(); danach = null; },
@@ -2187,7 +2240,9 @@ function renderEdit(){
     if(b.beschreibung && !f.leistung.value.trim()) f.leistung.placeholder = b.beschreibung;
     baId = b.id; baAnzeigen(b); toast("Baustellen-Auftrag " + (b.nummer || b.auftraggeber) + " übernommen");
   }
-  if(can("verwaltung")) [f.auftraggeber, f.nr, f.baustelle].forEach(function(x){ baVorschlag(x, baUebernehmen); });
+  if(can("verwaltung")) [f.auftraggeber, f.nr, f.baustelle].forEach(function(x){ baVorschlag(x, baUebernehmen, x === f.auftraggeber ? function(k){
+    f.auftraggeber.value = k.name; if(ktAdresse(k)) f.baustelle.value = ktAdresse(k); toast("Kontakt " + k.name + " übernommen");
+  } : null); });
   var pos = [["",""]].concat(POSITIONEN.map(function(x){ return [x, x]; }));
   var zeiten = zeilenEditor([{ key:"position", label:"Position", list:"dlPos", w:120 }, { key:"name", label:"Name", list:"dlNamen", w:150 }, { key:"beginn", label:"Beginn", type:"time" },
       { key:"ende", label:"Ende", type:"time" }, { key:"pause", label:"Pause Min.", type:"number", w:70 }, { key:"stunden", label:"Stunden", type:"number", step:"0.25", w:80 }],
@@ -2472,9 +2527,126 @@ function markInit(){
   });
 }
 
+/* ---------- Kontakte aus dem ERP (nur Büro). Jeder Import ersetzt den ganzen Bestand. ---------- */
+var KT_SPALTEN = { "kontaktart info":"art", "kundennr":"kundennr", "personalnummer":"personalnr", "fibu nummer":"fibu_nr", "anzeigename":"name", "firma":"firma", "zahlungskondition":"zahlungskondition",
+  "angelegt am":"angelegt_am", "angelegt von":"angelegt_von", "lieferantennr":"lieferantennr", "straße":"strasse", "hausnummer":"hausnummer", "postleitzahl":"plz", "ort":"ort", "land":"land",
+  "telefon geschäftlich":"telefon", "fax geschäftlich":"fax", "e-mail":"email" };
+var KT_FELDER = [["name","Anzeigename"],["firma","Firma"],["art","Kontaktart"],["kundennr","Kundennummer"],["lieferantennr","Lieferantennummer"],["personalnr","Personalnummer"],["fibu_nr","Fibu-Nummer"],
+  ["strasse","Straße"],["hausnummer","Hausnummer"],["plz","Postleitzahl"],["ort","Ort"],["land","Land"],["telefon","Telefon geschäftlich"],["fax","Fax geschäftlich"],["email","E-Mail"],
+  ["zahlungskondition","Zahlungskondition"],["angelegt_am","Angelegt am"],["angelegt_von","Angelegt von"]];
+var ktCache = null, ktArt = "", ktMax = 300;
+function kontakte(){
+  if(!can("verwaltung")) return Promise.resolve([]);
+  if(!ktCache) ktCache = alleZeilen(function(){ return sb.from("kontakte").select("*"); }).then(function(r){
+    if(r.error){ ktCache = null; toast("Kontakte konnten nicht geladen werden: " + r.error.message, true); return []; }
+    r.data.forEach(function(k){ k._such = KT_FELDER.slice(0, 15).map(function(f){ return k[f[0]] || ""; }).join(" ").toLowerCase() + " " + String(k.telefon || "").replace(/\D/g, ""); });
+    return r.data;
+  });
+  return ktCache;
+}
+function ktNr(k){ return k.kundennr || k.lieferantennr || k.personalnr || ""; }
+function ktAdresse(k){ return [[k.strasse, k.hausnummer].filter(Boolean).join(" "), [k.plz, k.ort].filter(Boolean).join(" ")].filter(Boolean).join(", "); }
+/* jedes Wort muss vorkommen; Namen, die so beginnen, zuerst */
+function ktFinden(liste, text){
+  var worte = text.toLowerCase().split(/[\s,]+/).filter(Boolean); if(!worte.length) return liste;
+  var rang = function(k){ return (String(k.name).toLowerCase().indexOf(worte[0]) === 0 ? 0 : 2) + (k.kundennr ? 0 : 1); };   // bei gleichem Namen zuerst der mit Kundennummer
+  return liste.filter(function(k){ return worte.every(function(w){ return k._such.indexOf(w) >= 0; }); }).sort(function(a, b){ return rang(a) - rang(b) || String(a.name).localeCompare(String(b.name), "de"); });
+}
+function ktSchliessen(){ $("ktDetailWrap").classList.add("hidden"); $("ktListWrap").classList.remove("hidden"); }
+function ktInit(){
+  if(!can("verwaltung")) return;
+  var t = null;
+  sortKoepfe("ktHead", "kt", ktLaden);
+  $("ktSuchFeld").addEventListener("input", function(){ clearTimeout(t); t = setTimeout(function(){ ktMax = 300; ktLaden(); }, 200); });
+  document.querySelectorAll("#ktArt [data-kart]").forEach(function(b){ b.addEventListener("click", function(){
+    ktArt = b.getAttribute("data-kart"); ktMax = 300;
+    document.querySelectorAll("#ktArt [data-kart]").forEach(function(x){ x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); ktLaden();
+  }); });
+  $("ktAlle").addEventListener("click", function(){ ktMax = Infinity; ktLaden(); });
+  $("ktImpBtn").addEventListener("click", function(){ $("ktFile").click(); });
+  $("ktFile").addEventListener("change", function(){ var d = this.files[0]; this.value = ""; if(d) ktImport(d); });
+}
+var KT_GET = { nr:ktNr, name:function(k){ return k.name; }, strasse:function(k){ return [k.strasse, k.hausnummer].filter(Boolean).join(" "); }, ort:function(k){ return [k.plz, k.ort].filter(Boolean).join(" "); },
+  telefon:function(k){ return k.telefon; }, email:function(k){ return k.email; } };
+function ktLaden(){
+  var body = $("ktBody"); if(!body.children.length) body.replaceChildren(el("tr", null, [el("td", { colspan:6, cls:"empty", text:"Lädt …" })]));
+  kontakte().then(function(alle){
+    var tr = ktFinden(alle, $("ktSuchFeld").value).filter(function(k){ return !ktArt || (ktArt === "sonstige" ? !ktNr(k) : !!k[ktArt]); });
+    var zeigen = sortieren(tr, KT_GET, SORT.kt).slice(0, ktMax), stand = alle[0];
+    $("ktAnz").textContent = (zeigen.length < tr.length ? "Die ersten " + zeigen.length + " von " : "") + tr.length.toLocaleString("de-AT") + (tr.length === 1 ? " Kontakt" : " Kontakte") +
+      (zeigen.length < tr.length ? " – Drucken und Export umfassen nur die angezeigten" : "") + (stand ? " · Stand: Import vom " + new Date(stand.importiert_am).toLocaleString("de-AT", { dateStyle:"short", timeStyle:"short" }) + " durch " + profName(stand.importiert_von) : "");
+    $("ktAlle").classList.toggle("hidden", zeigen.length === tr.length);
+    body.replaceChildren();
+    if(!zeigen.length){ body.appendChild(el("tr", null, [el("td", { colspan:6, cls:"empty", text: alle.length ? "Keine Kontakte für diese Auswahl." : "Noch keine Kontakte. Bitte oben „Kontakte importieren“ klicken und die Datei Kontakt.csv wählen." })])); return; }
+    var fr = document.createDocumentFragment();
+    zeigen.forEach(function(k){
+      fr.appendChild(el("tr", { cls:"click", tabindex:"0", onclick:function(){ ktOeffnen(k); }, onkeydown:function(e){ if(e.key === "Enter") ktOeffnen(k); } },
+        ["nr","name","strasse","ort","telefon","email"].map(function(s){ return el("td", { cls: s === "nr" || s === "telefon" ? "num" : null, text:KT_GET[s](k) || "" }); })));
+    });
+    body.appendChild(fr);
+  });
+}
+function ktOeffnen(k){
+  var w = $("ktDetailWrap"); $("ktListWrap").classList.add("hidden"); w.classList.remove("hidden");
+  var tel = String(k.telefon || "").replace(/[^\d+]/g, ""), mail = /^\S+@\S+$/.test(k.email || "") ? k.email : "";
+  w.replaceChildren(el("div", { cls:"head" }, [
+      el("button", { cls:"btn no-print", text:"← Zurück zur Liste", onclick:function(){ ktSchliessen(); ktLaden(); } }), el("h1", { text:k.name }), el("span", { cls:"sp" }),
+      el("button", { cls:"btn print no-print", text:"Drucken", onclick:function(){ $("printTitle").textContent = "Kontakt · gedruckt am " + fmtDate(iso(new Date())); window.print(); } })]),
+    el("div", { cls:"panel pad" }, [
+      el("div", { cls:"detail-grid" }, KT_FELDER.map(function(f){
+        var v = k[f[0]] || "–", ziel = f[0] === "telefon" && tel ? "tel:" + tel : f[0] === "email" && mail ? "mailto:" + mail : null;
+        return el("div", { cls:"kv" }, [el("div", { cls:"k", text:f[1] }), el("div", { cls:"v" }, [ziel ? el("a", { href:ziel, text:v }) : v])]);
+      })),
+      el("div", { cls:"actions no-print" }, [
+        el("button", { cls:"btn primary", text:"Neuer Serviceauftrag", onclick:function(){
+          show("service"); sa = { id:null, status:"offen", kunde:k.name, adresse:ktAdresse(k), telefon:k.telefon || "", auftragstext:"", termin:null, monteur_id:null, durchgefuehrt:"", bemerkung_intern: k.kundennr ? "Kunden-Nr. " + k.kundennr : "" }; renderService(); } }),
+        el("button", { cls:"btn primary", text:"Neuer Nachweis", onclick:function(){ show("nachweise"); neuerNachweis({ auftraggeber:k.name, adresse:ktAdresse(k) }); } }),
+        ktAdresse(k) ? el("a", { cls:"btn", href:"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(ktAdresse(k)), target:"_blank", rel:"noopener", text:"Karte" }) : null])
+    ]));
+  window.scrollTo(0, 0);
+}
+/* Eigener CSV-Leser: XLSX würde führende Nullen bei Telefon und Nummern entfernen */
+function ktCsv(text){
+  text = text.replace(/^\uFEFF/, "");
+  var kopf = text.split("\n")[0], tr = kopf.split(";").length >= kopf.split(",").length ? ";" : ",", zeilen = [], z = [], v = "", zitat = false;
+  for(var i = 0; i < text.length; i++){
+    var c = text[i];
+    if(zitat){ if(c === '"'){ if(text[i + 1] === '"'){ v += '"'; i++; } else zitat = false; } else v += c; }
+    else if(c === '"' && v === "") zitat = true;
+    else if(c === tr){ z.push(v); v = ""; }
+    else if(c === "\n"){ z.push(v.replace(/\r$/, "")); zeilen.push(z); z = []; v = ""; }
+    else v += c;
+  }
+  if(v || z.length){ z.push(v); zeilen.push(z); }
+  return zeilen;
+}
+function ktInfo(text, art){ var e = $("ktInfo"); e.textContent = text; e.className = "msg no-print " + (art || "ok"); }
+function ktImport(datei){
+  var b = $("ktImpBtn"); b.disabled = true; ktInfo("Importiere „" + datei.name + "“ …");
+  datei.arrayBuffer().then(function(buf){
+    var text; try{ text = new TextDecoder("utf-8", { fatal:true }).decode(buf); }catch(e){ text = new TextDecoder("windows-1252").decode(buf); }
+    var rows = ktCsv(text), kopf = (rows.shift() || []).map(function(h){ return KT_SPALTEN[h.trim().toLowerCase()] || null; });
+    if(kopf.indexOf("name") < 0 || kopf.indexOf("kundennr") < 0) throw new Error("Das ist kein Kontakt-Export (Spalten „Anzeigename“ und „KundenNr“ fehlen).");
+    var geheim = 0, liste = rows.map(function(r){
+      var k = {}; kopf.forEach(function(f, i){ var v = (r[i] || "").trim(); if(!f || !v) return; if(/passwor[td]|kennwort/i.test(v)){ geheim++; return; } k[f] = v; }); return k;
+    }).filter(function(k){ return k.name || k.firma; });
+    function senden(trotzdem){ return sb.rpc("kontakte_import", { p:liste, p_trotzdem:trotzdem }).then(function(r){
+      if(r.error) throw r.error;
+      if(r.data.rueckfrage){
+        if(window.confirm("Die Datei enthält nur " + r.data.neu + " Kontakte, gespeichert sind " + r.data.alt + ".\n\nTrotzdem alle Kontakte durch diese Datei ersetzen?")) return senden(true);
+        ktInfo("Import abgebrochen. Die bisherigen Kontakte sind unverändert.", "err"); return;
+      }
+      ktInfo(r.data.neu.toLocaleString("de-AT") + " Kontakte importiert" + (r.data.alt ? " (vorher " + r.data.alt.toLocaleString("de-AT") + ")" : "") + "." + (geheim ? " " + geheim + " Feld mit einem Passwort wurde nicht übernommen – bitte im ERP löschen." : ""));
+      ktCache = null; ktLaden();
+    }); }
+    return senden(false);
+  }).catch(function(e){ ktInfo("Import nicht möglich: " + (e && e.message || e), "err"); }).then(function(){ b.disabled = false; });
+}
+
 /* ---------- Sortieren per Klick auf die Spaltenköpfe ---------- */
 var SORT = { list:{ key:"datum", dir:-1 }, sa:{ key:"termin", dir:1 } };
 try{ var gespeichert = JSON.parse(localStorage.getItem("portal-sortierung") || "null"); if(gespeichert && gespeichert.list && gespeichert.sa) SORT = gespeichert; }catch(e){}
+if(!SORT.kt) SORT.kt = { key:"name", dir:1 };
 var STATUS_RANG = { korrektur:0, korrigiert:1, eingereicht:2, offen:2, in_bearbeitung:3, freigegeben:4, fertig_rechnung:4, hinfaellig:5 };
 function sortieren(rows, getter, s){
   var g = getter[s.key]; if(!g) return rows;
